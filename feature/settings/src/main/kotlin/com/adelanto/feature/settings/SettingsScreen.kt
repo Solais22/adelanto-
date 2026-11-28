@@ -1,0 +1,168 @@
+package com.adelanto.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adelanto.core.designsystem.components.GlassScaffold
+import com.adelanto.core.designsystem.components.GlassSheet
+import com.adelanto.core.designsystem.components.GlassTextField
+import com.adelanto.core.designsystem.components.SettingsRow
+import com.adelanto.core.designsystem.components.SheetAction
+import com.adelanto.core.designsystem.components.groupShape
+import com.adelanto.core.designsystem.icons.AdelantoIcons
+import com.adelanto.core.designsystem.motion.staggeredAppear
+import com.adelanto.core.designsystem.tokens.GlassTokens
+
+private enum class SettingsSheet { None, Name, Support }
+
+private data class Entry(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Raíz de Ajustes. [onOpenLab] es nulo en las versiones publicadas: el laboratorio de
+ * movimiento solo existe en las compilaciones de depuración.
+ */
+@Composable
+fun SettingsScreen(
+    onOpenAppearance: () -> Unit,
+    onOpenEditing: () -> Unit,
+    onOpenSaving: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenLab: (() -> Unit)?,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    var sheet by rememberSaveable { mutableStateOf(SettingsSheet.None) }
+    var name by rememberSaveable { mutableStateOf("") }
+
+    val groups = buildList {
+        add(
+            listOf(
+                Entry(AdelantoIcons.Palette, "Apariencia", "Estilo, colores y animaciones", onOpenAppearance),
+                Entry(AdelantoIcons.Text, "Edición", "Autocorrección, idioma y ortografía", onOpenEditing),
+            ),
+        )
+        add(
+            listOf(
+                Entry(AdelantoIcons.Save, "Guardado y archivos", "Guardado automático y formatos", onOpenSaving),
+                Entry(
+                    AdelantoIcons.Cloud,
+                    "Copia de seguridad y restauración",
+                    "Protege tus documentos",
+                    onOpenBackup,
+                ),
+            ),
+        )
+        add(
+            listOf(
+                Entry(AdelantoIcons.Logs, "Registros", "Actividad y errores de la app", onOpenLogs),
+                Entry(AdelantoIcons.Info, "Acerca de", "Versión, créditos y licencias", onOpenAbout),
+            ),
+        )
+        if (onOpenLab != null) {
+            add(
+                listOf(
+                    Entry(
+                        AdelantoIcons.Chart,
+                        "Laboratorio de movimiento",
+                        "Solo en depuración: rebote, píldora y deslizadores",
+                        onOpenLab,
+                    ),
+                ),
+            )
+        }
+    }
+
+    GlassScaffold(
+        title = "Ajustes",
+        overlay = {
+            GlassSheet(
+                visible = sheet == SettingsSheet.Name,
+                title = "Tu nombre",
+                onDismiss = { sheet = SettingsSheet.None },
+            ) {
+                val save: () -> Unit = {
+                    if (name.isNotBlank()) {
+                        viewModel.rename(name)
+                        sheet = SettingsSheet.None
+                    }
+                }
+                GlassTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = "Nombre",
+                    imeAction = ImeAction.Done,
+                    onImeAction = save,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SheetAction(AdelantoIcons.Check, "Guardar", onClick = save)
+            }
+            GlassSheet(
+                visible = sheet == SettingsSheet.Support,
+                title = "Apoya el desarrollo",
+                onDismiss = { sheet = SettingsSheet.None },
+            ) {
+                Text(
+                    text = "Aún no hay un canal de apoyo configurado.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        },
+    ) {
+        profile?.let { current ->
+            item(key = "perfil") {
+                ProfileCard(
+                    name = current.name,
+                    onEdit = {
+                        name = current.name
+                        sheet = SettingsSheet.Name
+                    },
+                )
+            }
+        }
+        groups.forEachIndexed { groupIndex, entries ->
+            item(key = "grupo-$groupIndex") {
+                Column(
+                    modifier = Modifier.staggeredAppear(groupIndex),
+                    verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+                ) {
+                    entries.forEachIndexed { index, entry ->
+                        SettingsRow(
+                            icon = entry.icon,
+                            title = entry.title,
+                            subtitle = entry.subtitle,
+                            shape = groupShape(index, entries.size),
+                            onClick = entry.onClick,
+                        )
+                    }
+                }
+            }
+        }
+        if (profile?.supportBarDismissed == false) {
+            item(key = "apoyo") {
+                SupportBar(
+                    onClick = { sheet = SettingsSheet.Support },
+                    onDismiss = viewModel::dismissSupportBar,
+                )
+            }
+        }
+    }
+}

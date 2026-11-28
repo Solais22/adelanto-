@@ -1,0 +1,45 @@
+package com.adelanto.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import com.adelanto.core.designsystem.components.GlassAvatar
+import com.adelanto.core.designsystem.components.GlassCard
+import com.adelanto.core.designsystem.icons.AdelantoIcons
+import com.adelanto.core.designsystem.theme.LocalGlassPalette
+import com.adelanto.core.designsystem.tokens.GlassTokens
+
+/** Tarjeta de perfil de la parte superior de Ajustes. */
+@Composable
+internal fun ProfileCard(name: String, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+    GlassCard(modifier = modifier.fillMaxWidth(), onClick = onEdit) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.M),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassAvatar(name = name, size = GlassTokens.Size.ProfileCircle)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Toca para cambiar tu nombre",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalGlassPalette.current.contentSecondary,
+                )
+            }
+            Icon(AdelantoIcons.Edit, contentDescription = null)
+        }
+    }
+}

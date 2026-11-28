@@ -1,0 +1,93 @@
+package com.adelanto.core.model.block
+
+enum class VerticalMerge { NONE, RESTART, CONTINUE }
+
+enum class BorderStyle { NONE, SINGLE, DOUBLE, DASHED }
+
+data class Border(val style: BorderStyle = BorderStyle.SINGLE, val widthEighthPoints: Int = 4, val color: Int? = null)
+
+data class CellBorders(
+    val top: Border = Border(),
+    val bottom: Border = Border(),
+    val start: Border = Border(),
+    val end: Border = Border(),
+) {
+    companion object {
+        fun all(border: Border) = CellBorders(border, border, border, border)
+    }
+}
+
+/** Celda. Puede contener párrafos e imágenes; no admite tablas anidadas. */
+data class TableCell(
+    val blocks: List<Block> = listOf(Paragraph()),
+    val gridSpan: Int = 1,
+    val verticalMerge: VerticalMerge = VerticalMerge.NONE,
+    val borders: CellBorders = CellBorders(),
+    val shading: Int? = null,
+) {
+    init {
+        require(gridSpan >= 1) { "gridSpan debe ser al menos 1" }
+        require(blocks.isNotEmpty()) { "Una celda necesita al menos un bloque" }
+        require(blocks.none { it is Table || it is PageBreak }) { "La celda no admite tablas ni saltos de página" }
+    }
+}
+
+data class TableRow(val cells: List<TableCell>, val isHeader: Boolean = false) {
+    /** Columna de la cuadrícula donde empieza la celda [cellIndex]. */
+    fun gridStart(cellIndex: Int): Int {
+        var column = 0
+        for (i in 0 until cellIndex) column += cells[i].gridSpan
+        return column
+    }
+
+    /** Índice de la celda que cubre la columna [column], o -1. */
+    fun cellIndexAt(column: Int): Int {
+        var start = 0
+        cells.forEachIndexed { index, cell ->
+            if (column >= start && column < start + cell.gridSpan) return index
+            start += cell.gridSpan
+        }
+        return -1
+    }
+
+    /** Celda que empieza exactamente en [column] y ocupa [span] columnas, o null. */
+    fun cellMatching(column: Int, span: Int): TableCell? {
+        val index = cellIndexAt(column)
+        if (index < 0 || gridStart(index) != column) return null
+        return cells[index].takeIf { it.gridSpan == span }
+    }
+}
+
+/** Tabla con cuadrícula de columnas. El constructor garantiza que las combinaciones son coherentes. */
+data class Table(val columnWidths: List<Int>, val rows: List<TableRow>) : Block {
+    val columnCount: Int get() = columnWidths.size
+
+    init {
+        require(columnWidths.isNotEmpty() && columnWidths.all { it > 0 }) { "Columnas no válidas" }
+        require(rows.isNotEmpty()) { "La tabla necesita filas" }
+        rows.forEachIndexed { r, row ->
+            require(row.cells.sumOf { it.gridSpan } == columnCount) { "La fila $r no cubre la cuadrícula" }
+            row.cells.forEachIndexed { c, cell ->
+                if (cell.verticalMerge == VerticalMerge.CONTINUE) {
+                    val above = if (r == 0) null else rows[r - 1].cellMatching(row.gridStart(c), cell.gridSpan)
+                    require(above != null && above.verticalMerge != VerticalMerge.NONE) {
+                        "Combinación vertical sin origen en fila $r, celda $c"
+                    }
+                }
+            }
+        }
+    }
+
+    fun cell(row: Int, cell: Int): TableCell = rows[row].cells[cell]
+
+    companion object {
+        fun create(rowCount: Int, columnCount: Int, totalWidth: Int): Table {
+            require(rowCount in 1..500 && columnCount in 1..63) { "Tamaño de tabla no válido" }
+            val width = maxOf(1, totalWidth / columnCount)
+            return Table(
+                columnWidths = List(columnCount) { width },
+                rows = List(rowCount) { TableRow(List(columnCount) { TableCell() }) },
+            )
+        }
+    }
+}

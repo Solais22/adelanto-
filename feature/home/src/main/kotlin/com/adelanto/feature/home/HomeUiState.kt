@@ -1,0 +1,18 @@
+package com.adelanto.feature.home
+
+import com.adelanto.data.model.DocumentSummary
+import java.time.Instant
+
+data class HomeUiState(
+    val name: String = "",
+    val query: String = "",
+    val favoritesOnly: Boolean = false,
+    /** Documento destacado: el último modificado. */
+    val featured: DocumentSummary? = null,
+    val recents: List<DocumentSummary> = emptyList(),
+    /** Resultados cuando hay búsqueda o filtro; nulo en la vista normal. */
+    val results: List<DocumentSummary>? = null,
+    val now: Instant = Instant.EPOCH,
+    /** Documento recién creado que hay que abrir. */
+    val documentToOpen: String? = null,
+)

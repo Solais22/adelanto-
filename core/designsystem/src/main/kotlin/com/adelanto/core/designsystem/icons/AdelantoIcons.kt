@@ -1,0 +1,241 @@
+package com.adelanto.core.designsystem.icons
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import com.adelanto.core.designsystem.tokens.GlassTokens
+
+private const val Viewport = 24f
+
+/** Iconos propios de trazo, dibujados sobre una cuadrícula de 24 × 24. */
+object AdelantoIcons {
+
+    val Home by lazy {
+        icon("Home") {
+            moveTo(3f, 11f); lineTo(12f, 3f); lineTo(21f, 11f)
+            roundRect(7f, 13f, 10f, 8f, 2f)
+        }
+    }
+    val Grid by lazy {
+        icon("Grid") {
+            roundRect(4f, 4f, 7f, 7f, 2.5f); roundRect(13f, 4f, 7f, 7f, 2.5f)
+            roundRect(4f, 13f, 7f, 7f, 2.5f); roundRect(13f, 13f, 7f, 7f, 2.5f)
+        }
+    }
+    val Document by lazy {
+        icon("Document") {
+            roundRect(5f, 3f, 14f, 18f, 3f)
+            moveTo(9f, 8f); lineTo(15f, 8f)
+            moveTo(9f, 12f); lineTo(15f, 12f)
+            moveTo(9f, 16f); lineTo(15f, 16f)
+        }
+    }
+    val Settings by lazy {
+        icon("Settings") {
+            circle(12f, 12f, 5f); circle(12f, 12f, 1.5f)
+            moveTo(12f, 2.5f); lineTo(12f, 5f)
+            moveTo(12f, 19f); lineTo(12f, 21.5f)
+            moveTo(2.5f, 12f); lineTo(5f, 12f)
+            moveTo(19f, 12f); lineTo(21.5f, 12f)
+            moveTo(5.3f, 5.3f); lineTo(7f, 7f)
+            moveTo(17f, 17f); lineTo(18.7f, 18.7f)
+            moveTo(5.3f, 18.7f); lineTo(7f, 17f)
+            moveTo(17f, 7f); lineTo(18.7f, 5.3f)
+        }
+    }
+    val Menu by lazy {
+        icon("Menu") {
+            moveTo(4f, 6f); lineTo(20f, 6f)
+            moveTo(6f, 12f); lineTo(18f, 12f)
+            moveTo(4f, 18f); lineTo(20f, 18f)
+        }
+    }
+    val Bell by lazy {
+        icon("Bell") {
+            moveTo(4f, 17f); lineTo(20f, 17f); lineTo(18f, 14f); lineTo(18f, 10f)
+            curveTo(18f, 2f, 6f, 2f, 6f, 10f)
+            lineTo(6f, 14f); close()
+            moveTo(10f, 20.5f); curveTo(11f, 21.8f, 13f, 21.8f, 14f, 20.5f)
+        }
+    }
+    val Search by lazy {
+        icon("Search") {
+            circle(10.5f, 10.5f, 6.5f)
+            moveTo(15.5f, 15.5f); lineTo(21f, 21f)
+        }
+    }
+    val Filter by lazy {
+        icon("Filter") {
+            moveTo(4f, 7f); lineTo(20f, 7f); circle(9f, 7f, 2f)
+            moveTo(4f, 17f); lineTo(20f, 17f); circle(15f, 17f, 2f)
+        }
+    }
+    val Edit by lazy {
+        icon("Edit") {
+            moveTo(4f, 20f); lineTo(5f, 15f); lineTo(16f, 4f); lineTo(20f, 8f)
+            lineTo(9f, 19f); close()
+            moveTo(14f, 6f); lineTo(18f, 10f)
+        }
+    }
+    val Mail by lazy {
+        icon("Mail") {
+            roundRect(3f, 6f, 18f, 12f, 2f)
+            moveTo(4f, 7.5f); lineTo(12f, 13f); lineTo(20f, 7.5f)
+        }
+    }
+    val Person by lazy {
+        icon("Person") {
+            circle(12f, 8f, 4f)
+            moveTo(4.5f, 20.5f); curveTo(5f, 13.5f, 19f, 13.5f, 19.5f, 20.5f)
+        }
+    }
+    val Chart by lazy {
+        icon("Chart") {
+            roundRect(4f, 11f, 3.5f, 9f, 1.5f)
+            roundRect(10.25f, 4f, 3.5f, 16f, 1.5f)
+            roundRect(16.5f, 8f, 3.5f, 12f, 1.5f)
+        }
+    }
+    val ArrowUpRight by lazy {
+        icon("ArrowUpRight") {
+            moveTo(7f, 17f); lineTo(17f, 7f)
+            moveTo(9f, 7f); lineTo(17f, 7f); lineTo(17f, 15f)
+        }
+    }
+    val Plus by lazy {
+        icon("Plus") {
+            moveTo(12f, 4f); lineTo(12f, 20f)
+            moveTo(4f, 12f); lineTo(20f, 12f)
+        }
+    }
+    val Back by lazy { icon("Back") { moveTo(15f, 4f); lineTo(7f, 12f); lineTo(15f, 20f) } }
+    val ChevronRight by lazy { icon("ChevronRight") { moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f) } }
+    val Check by lazy { icon("Check") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) } }
+    val Close by lazy {
+        icon("Close") {
+            moveTo(6f, 6f); lineTo(18f, 18f)
+            moveTo(18f, 6f); lineTo(6f, 18f)
+        }
+    }
+    val More by lazy {
+        icon("More") { circle(12f, 5f, 1.2f); circle(12f, 12f, 1.2f); circle(12f, 19f, 1.2f) }
+    }
+    val Star by lazy { icon("Star") { star() } }
+    val StarFilled by lazy { icon("StarFilled", filled = true) { star() } }
+    val Share by lazy {
+        icon("Share") {
+            circle(18f, 5f, 2.5f); circle(6f, 12f, 2.5f); circle(18f, 19f, 2.5f)
+            moveTo(8.3f, 10.7f); lineTo(15.7f, 6.3f)
+            moveTo(8.3f, 13.3f); lineTo(15.7f, 17.7f)
+        }
+    }
+    val Trash by lazy {
+        icon("Trash") {
+            moveTo(4f, 6.5f); lineTo(20f, 6.5f)
+            moveTo(9f, 6f); lineTo(10f, 3.5f); lineTo(14f, 3.5f); lineTo(15f, 6f)
+            moveTo(6f, 7f); lineTo(7f, 20.5f); lineTo(17f, 20.5f); lineTo(18f, 7f)
+        }
+    }
+    val Copy by lazy {
+        icon("Copy") {
+            roundRect(8f, 8f, 12f, 13f, 2.5f)
+            moveTo(5f, 15f); lineTo(4f, 15f); lineTo(4f, 3f); lineTo(15f, 3f); lineTo(15f, 5f)
+        }
+    }
+    val Palette by lazy {
+        icon("Palette") {
+            circle(12f, 12f, 9f)
+            circle(8f, 10f, 1f); circle(12f, 7.5f, 1f); circle(16f, 10f, 1f); circle(14f, 16f, 1.5f)
+        }
+    }
+    val Text by lazy {
+        icon("Text") {
+            moveTo(5f, 7f); lineTo(5f, 5f); lineTo(19f, 5f); lineTo(19f, 7f)
+            moveTo(12f, 5f); lineTo(12f, 19f)
+            moveTo(9f, 19f); lineTo(15f, 19f)
+        }
+    }
+    val Save by lazy {
+        icon("Save") {
+            roundRect(4f, 4f, 16f, 16f, 2.5f)
+            moveTo(8f, 4f); lineTo(8f, 9f); lineTo(15f, 9f); lineTo(15f, 4f)
+            roundRect(8f, 13f, 8f, 7f, 1f)
+        }
+    }
+    val Cloud by lazy {
+        icon("Cloud") {
+            moveTo(7f, 19f); curveTo(1f, 19f, 2f, 10.5f, 7f, 11f)
+            curveTo(8f, 3.5f, 17f, 4.5f, 17.5f, 11f)
+            curveTo(23f, 11f, 23f, 19f, 17f, 19f); close()
+        }
+    }
+    val Logs by lazy {
+        icon("Logs") {
+            circle(5f, 6f, 1f); circle(5f, 12f, 1f); circle(5f, 18f, 1f)
+            moveTo(9f, 6f); lineTo(20f, 6f)
+            moveTo(9f, 12f); lineTo(20f, 12f)
+            moveTo(9f, 18f); lineTo(20f, 18f)
+        }
+    }
+    val Info by lazy {
+        icon("Info") {
+            circle(12f, 12f, 9f)
+            moveTo(12f, 11f); lineTo(12f, 16.5f)
+            moveTo(12f, 7.5f); lineTo(12f, 7.7f)
+        }
+    }
+    val Heart by lazy {
+        icon("Heart") {
+            moveTo(12f, 20f)
+            curveTo(-1f, 11f, 6f, 0.5f, 12f, 7f)
+            curveTo(18f, 0.5f, 25f, 11f, 12f, 20f)
+            close()
+        }
+    }
+}
+
+private fun icon(name: String, filled: Boolean = false, draw: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = GlassTokens.Size.Icon,
+        defaultHeight = GlassTokens.Size.Icon,
+        viewportWidth = Viewport,
+        viewportHeight = Viewport,
+    ).path(
+        fill = if (filled) SolidColor(Color.Black) else null,
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = GlassTokens.Stroke.Icon.value,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+        pathBuilder = draw,
+    ).build()
+
+private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
+    moveTo(cx - r, cy)
+    arcToRelative(r, r, 0f, true, true, r * 2f, 0f)
+    arcToRelative(r, r, 0f, true, true, -r * 2f, 0f)
+    close()
+}
+
+private fun PathBuilder.roundRect(x: Float, y: Float, width: Float, height: Float, r: Float) {
+    moveTo(x + r, y)
+    lineTo(x + width - r, y)
+    arcToRelative(r, r, 0f, false, true, r, r)
+    lineTo(x + width, y + height - r)
+    arcToRelative(r, r, 0f, false, true, -r, r)
+    lineTo(x + r, y + height)
+    arcToRelative(r, r, 0f, false, true, -r, -r)
+    lineTo(x, y + r)
+    arcToRelative(r, r, 0f, false, true, r, -r)
+    close()
+}
+
+private fun PathBuilder.star() {
+    moveTo(12f, 3f); lineTo(14.7f, 8.8f); lineTo(21f, 9.6f); lineTo(16.4f, 14f)
+    lineTo(17.6f, 20.3f); lineTo(12f, 17.2f); lineTo(6.4f, 20.3f); lineTo(7.6f, 14f)
+    lineTo(3f, 9.6f); lineTo(9.3f, 8.8f); close()
+}
