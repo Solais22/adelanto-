@@ -4,14 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
@@ -45,6 +49,12 @@ fun LibraryScreen(
     var creating by rememberSaveable { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
 
+    // El campo manda: cada cambio de texto se envía al ViewModel.
+    val search = remember { TextFieldState(state.query) }
+    LaunchedEffect(search) {
+        snapshotFlow { search.text.toString() }.collect(viewModel::onQueryChange)
+    }
+
     LaunchedEffect(state.documentToOpen) {
         state.documentToOpen?.let { id ->
             viewModel.onDocumentOpened()
@@ -58,7 +68,10 @@ fun LibraryScreen(
             GlassIconButton(
                 icon = if (state.searching) AdelantoIcons.Close else AdelantoIcons.Search,
                 description = if (state.searching) "Cerrar búsqueda" else "Buscar",
-                onClick = viewModel::onToggleSearch,
+                onClick = {
+                    search.clearText()
+                    viewModel.onToggleSearch()
+                },
             )
             GlassIconButton(
                 icon = AdelantoIcons.Plus,
@@ -92,7 +105,7 @@ fun LibraryScreen(
     ) {
         if (state.searching) {
             item(key = "buscador") {
-                GlassSearchField(query = state.query, onQueryChange = viewModel::onQueryChange)
+                GlassSearchField(state = search)
             }
         }
         item(key = "filtros") {

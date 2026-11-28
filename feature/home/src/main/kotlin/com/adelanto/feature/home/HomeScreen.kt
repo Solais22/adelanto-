@@ -6,14 +6,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +54,12 @@ fun HomeScreen(
     var sheet by rememberSaveable { mutableStateOf(HomeSheet.None) }
     val zone = ZoneId.systemDefault()
     val greeting = greetingFor(state.now.atZone(zone).hour)
+
+    // El campo manda: cada cambio de texto se envía al ViewModel.
+    val search = remember { TextFieldState(state.query) }
+    LaunchedEffect(search) {
+        snapshotFlow { search.text.toString() }.collect(viewModel::onQueryChange)
+    }
 
     LaunchedEffect(state.documentToOpen) {
         state.documentToOpen?.let { id ->
@@ -162,8 +171,7 @@ fun HomeScreen(
     ) {
         item(key = "buscador") {
             GlassSearchField(
-                query = state.query,
-                onQueryChange = viewModel::onQueryChange,
+                state = search,
                 onFilterClick = { sheet = HomeSheet.Filters },
             )
         }

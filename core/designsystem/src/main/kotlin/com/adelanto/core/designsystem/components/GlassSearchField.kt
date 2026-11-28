@@ -1,6 +1,9 @@
 package com.adelanto.core.designsystem.components
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,8 +17,7 @@ import com.adelanto.core.designsystem.tokens.GlassTokens
 /** Buscador en píldora con botón opcional de filtros. */
 @Composable
 fun GlassSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "Buscar documentos…",
     onFilterClick: (() -> Unit)? = null,
@@ -24,8 +26,7 @@ fun GlassSearchField(
     val focus = LocalFocusManager.current
 
     GlassTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        state = state,
         placeholder = placeholder,
         modifier = modifier,
         imeAction = ImeAction.Search,
@@ -39,12 +40,12 @@ fun GlassSearchField(
             )
         },
         trailing = when {
-            query.isNotEmpty() -> {
+            state.text.isNotEmpty() -> {
                 {
                     GlassIconButton(
                         icon = AdelantoIcons.Close,
                         description = "Borrar búsqueda",
-                        onClick = { onQueryChange("") },
+                        onClick = { state.clearText() },
                         size = GlassTokens.Size.RoundButtonSmall,
                         elevation = GlassElevation.Flat,
                     )
@@ -69,5 +70,5 @@ fun GlassSearchField(
 @LightDarkPreviews
 @Composable
 private fun GlassSearchFieldPreview() = GlassPreview {
-    GlassSearchField(query = "", onQueryChange = {}, onFilterClick = {})
+    GlassSearchField(state = rememberTextFieldState(), onFilterClick = {})
 }

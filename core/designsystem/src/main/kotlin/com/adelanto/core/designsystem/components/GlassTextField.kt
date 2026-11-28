@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,11 +26,13 @@ import com.adelanto.core.designsystem.glass.glass
 import com.adelanto.core.designsystem.theme.LocalGlassPalette
 import com.adelanto.core.designsystem.tokens.GlassTokens
 
-/** Campo de una línea en forma de píldora, con espacio para iconos a los lados. */
+/**
+ * Campo de una línea en forma de píldora, con espacio para iconos a los lados.
+ * El texto vive en [state]: quien lo usa lo crea y lo lee o lo cambia desde ahí.
+ */
 @Composable
 fun GlassTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     placeholder: String,
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
@@ -40,17 +44,16 @@ fun GlassTextField(
     val style = MaterialTheme.typography.bodyLarge.copy(color = palette.content)
 
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = modifier
             .fillMaxWidth()
             .semantics { contentDescription = placeholder },
         textStyle = style,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(palette.content),
         keyboardOptions = KeyboardOptions(imeAction = imeAction),
-        keyboardActions = KeyboardActions(onDone = { onImeAction() }, onSearch = { onImeAction() }),
-        decorationBox = { field ->
+        onKeyboardAction = { onImeAction() },
+        decorator = { field ->
             Row(
                 modifier = Modifier
                     .glass(CircleShape, GlassElevation.Card)
@@ -61,7 +64,7 @@ fun GlassTextField(
             ) {
                 leading?.invoke()
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
+                    if (state.text.isEmpty()) {
                         Text(placeholder, style = style, color = palette.contentTertiary, maxLines = 1)
                     }
                     field()
@@ -75,5 +78,5 @@ fun GlassTextField(
 @LightDarkPreviews
 @Composable
 private fun GlassTextFieldPreview() = GlassPreview {
-    GlassTextField(value = "", onValueChange = {}, placeholder = "Nombre del documento")
+    GlassTextField(state = rememberTextFieldState(), placeholder = "Nombre del documento")
 }

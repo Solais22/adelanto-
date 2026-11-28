@@ -3,6 +3,8 @@ package com.adelanto.feature.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +53,7 @@ fun SettingsScreen(
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf(SettingsSheet.None) }
-    var name by rememberSaveable { mutableStateOf("") }
+    val name = rememberTextFieldState()
 
     val groups = buildList {
         add(
@@ -100,14 +102,14 @@ fun SettingsScreen(
                 onDismiss = { sheet = SettingsSheet.None },
             ) {
                 val save: () -> Unit = {
-                    if (name.isNotBlank()) {
-                        viewModel.rename(name)
+                    val newName = name.text.toString()
+                    if (newName.isNotBlank()) {
+                        viewModel.rename(newName)
                         sheet = SettingsSheet.None
                     }
                 }
                 GlassTextField(
-                    value = name,
-                    onValueChange = { name = it },
+                    state = name,
                     placeholder = "Nombre",
                     imeAction = ImeAction.Done,
                     onImeAction = save,
@@ -132,7 +134,7 @@ fun SettingsScreen(
                 ProfileCard(
                     name = current.name,
                     onEdit = {
-                        name = current.name
+                        name.setTextAndPlaceCursorAtEnd(current.name)
                         sheet = SettingsSheet.Name
                     },
                 )

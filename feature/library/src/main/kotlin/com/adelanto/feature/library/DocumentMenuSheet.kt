@@ -1,6 +1,8 @@
 package com.adelanto.feature.library
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +41,7 @@ internal fun DocumentMenuSheet(
     if (document != null) memory.value = document
     val shown = memory.value
     var step by rememberSaveable(shown?.id) { mutableStateOf(MenuStep.Actions) }
-    var name by rememberSaveable(shown?.id) { mutableStateOf(shown?.title.orEmpty()) }
+    val name = rememberTextFieldState()
 
     fun close() {
         step = MenuStep.Actions
@@ -55,7 +57,7 @@ internal fun DocumentMenuSheet(
         when (step) {
             MenuStep.Actions -> {
                 SheetAction(AdelantoIcons.Edit, "Cambiar nombre", onClick = {
-                    name = target.title
+                    name.setTextAndPlaceCursorAtEnd(target.title)
                     step = MenuStep.Rename
                 })
                 SheetAction(AdelantoIcons.Copy, "Duplicar", onClick = {
@@ -79,14 +81,14 @@ internal fun DocumentMenuSheet(
 
             MenuStep.Rename -> {
                 val save: () -> Unit = {
-                    if (name.isNotBlank()) {
-                        onRename(target.id, name.trim())
+                    val title = name.text.toString().trim()
+                    if (title.isNotEmpty()) {
+                        onRename(target.id, title)
                         close()
                     }
                 }
                 GlassTextField(
-                    value = name,
-                    onValueChange = { name = it },
+                    state = name,
                     placeholder = "Nombre del documento",
                     imeAction = ImeAction.Done,
                     onImeAction = save,

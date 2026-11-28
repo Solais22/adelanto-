@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -41,6 +45,12 @@ fun TemplatesScreen(
         (content / GlassTokens.Size.GridCell).toInt().coerceIn(MinColumns, MaxColumns)
     }
 
+    // El campo manda: cada cambio de texto se envía al ViewModel.
+    val search = remember { TextFieldState(state.query) }
+    LaunchedEffect(search) {
+        snapshotFlow { search.text.toString() }.collect(viewModel::onQueryChange)
+    }
+
     LaunchedEffect(state.documentToOpen) {
         state.documentToOpen?.let { id ->
             viewModel.onDocumentOpened()
@@ -54,15 +64,17 @@ fun TemplatesScreen(
             GlassIconButton(
                 icon = if (state.searching) AdelantoIcons.Close else AdelantoIcons.Search,
                 description = if (state.searching) "Cerrar búsqueda" else "Buscar plantillas",
-                onClick = viewModel::onToggleSearch,
+                onClick = {
+                    search.clearText()
+                    viewModel.onToggleSearch()
+                },
             )
         },
     ) {
         if (state.searching) {
             item(key = "buscador") {
                 GlassSearchField(
-                    query = state.query,
-                    onQueryChange = viewModel::onQueryChange,
+                    state = search,
                     placeholder = "Buscar plantillas…",
                 )
             }
