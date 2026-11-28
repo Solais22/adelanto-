@@ -1,0 +1,95 @@
+package com.amaranto.core.designsystem.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.amaranto.core.designsystem.glass.GlassElevation
+import com.amaranto.core.designsystem.glass.glass
+import com.amaranto.core.designsystem.glass.softShadow
+import com.amaranto.core.designsystem.motion.fadeSpec
+import com.amaranto.core.designsystem.motion.pressClickable
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
+import com.amaranto.core.designsystem.theme.LocalGlassSettings
+import com.amaranto.core.designsystem.tokens.GlassTokens
+
+/**
+ * Píldora seleccionable. Regla única de selección: la activa se rellena con el acento
+ * y tiene un brillo suave; las demás son vidrio muy tenue.
+ */
+@Composable
+fun GlassChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalGlassPalette.current
+    val settings = LocalGlassSettings.current
+    val fill by animateColorAsState(
+        targetValue = if (selected) {
+            palette.accent
+        } else {
+            GlassTokens.Colors.GlassWhite.copy(alpha = GlassTokens.Alpha.FaintChip)
+        },
+        animationSpec = settings.fadeSpec(),
+        label = "chip",
+    )
+    val glow = if (selected) {
+        Modifier.softShadow(
+            shape = CircleShape,
+            color = palette.accent.copy(alpha = GlassTokens.Alpha.SelectedGlow),
+            offset = GlassTokens.Space.Xxs,
+            spread = GlassTokens.Shadow.Glow,
+        )
+    } else {
+        Modifier
+    }
+
+    // La zona táctil mide 48 dp aunque la píldora visible sea más baja.
+    Box(
+        modifier = modifier
+            .pressClickable(onClick = onClick, role = Role.Tab)
+            .semantics { this.selected = selected }
+            .heightIn(min = GlassTokens.Size.Touch),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .then(glow)
+                .glass(CircleShape, GlassElevation.Flat, tint = fill)
+                .heightIn(min = GlassTokens.Size.ChipHeight)
+                .padding(horizontal = GlassTokens.Space.M),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) palette.onAccent else palette.content,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@LightDarkPreviews
+@Composable
+private fun GlassChipPreview() = GlassPreview {
+    Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S)) {
+        GlassChip(label = "Todos", selected = true, onClick = {})
+        GlassChip(label = "Favoritos", selected = false, onClick = {})
+    }
+}

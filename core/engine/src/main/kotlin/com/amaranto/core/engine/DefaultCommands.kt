@@ -1,0 +1,23 @@
+package com.amaranto.core.engine
+
+import com.amaranto.core.engine.clipboard.clipboardCommands
+import com.amaranto.core.engine.command.Command
+import com.amaranto.core.engine.format.formatCommands
+import com.amaranto.core.engine.insert.imageCommands
+import com.amaranto.core.engine.layout.layoutCommands
+import com.amaranto.core.engine.paragraph.listCommands
+import com.amaranto.core.engine.paragraph.paragraphCommands
+import com.amaranto.core.engine.review.reviewCommands
+import com.amaranto.core.engine.search.searchCommands
+import com.amaranto.core.engine.selection.selectionCommands
+import com.amaranto.core.engine.style.styleCommands
+import com.amaranto.core.engine.table.tableCommands
+import com.amaranto.core.engine.text.textCommands
+
+/** Comandos incluidos. Deshacer y rehacer los añade [Editor]. */
+object DefaultCommands {
+    fun all(): List<Command> =
+        selectionCommands() + textCommands() + clipboardCommands() + searchCommands() +
+            formatCommands() + paragraphCommands() + listCommands() + styleCommands() +
+            tableCommands() + imageCommands() + layoutCommands() + reviewCommands()
+}

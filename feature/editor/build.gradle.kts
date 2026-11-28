@@ -1,7 +1,7 @@
 plugins {
-    id("adelanto.android.feature")
+    id("amaranto.android.feature")
 }
 
 android {
-    namespace = "com.adelanto.feature.editor"
+    namespace = "com.amaranto.feature.editor"
 }

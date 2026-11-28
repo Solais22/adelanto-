@@ -1,5 +1,5 @@
 plugins {
-    id("adelanto.kotlin.library")
+    id("amaranto.kotlin.library")
 }
 
 dependencies {

@@ -29,17 +29,17 @@ echo "== core:engine"
 run_tests core/engine/src/test/kotlin engine "$out/model.jar:$out/engine.jar"
 
 echo "== lógica de la app (movimiento, datos y filtros)"
-motion=core/designsystem/src/main/kotlin/com/adelanto/core/designsystem
-data=data/src/main/kotlin/com/adelanto/data
+motion=core/designsystem/src/main/kotlin/com/amaranto/core/designsystem
+data=data/src/main/kotlin/com/amaranto/data
 "$kotlinc" \
     "$motion/tokens/MotionTokens.kt" \
     "$motion/motion/RubberBand.kt" "$motion/motion/MotionMath.kt" "$motion/motion/ScrollHideTracker.kt" \
     "$data/model" "$data/format" \
     "$data/documents/DocumentRepository.kt" "$data/documents/InMemoryDocumentRepository.kt" \
     "$data/documents/SampleDocuments.kt" "$data/documents/DocumentSearch.kt" \
-    feature/home/src/main/kotlin/com/adelanto/feature/home/Greeting.kt \
-    feature/library/src/main/kotlin/com/adelanto/feature/library/LibraryFilter.kt \
-    feature/templates/src/main/kotlin/com/adelanto/feature/templates/TemplateCatalog.kt \
+    feature/home/src/main/kotlin/com/amaranto/feature/home/Greeting.kt \
+    feature/library/src/main/kotlin/com/amaranto/feature/library/LibraryFilter.kt \
+    feature/templates/src/main/kotlin/com/amaranto/feature/templates/TemplateCatalog.kt \
     -classpath "$libs" -jvm-target 17 -d "$out/app.jar"
 mkdir "$out/app-src"
 for dir in core/designsystem data feature/home feature/library feature/templates; do

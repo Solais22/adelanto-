@@ -24,28 +24,28 @@ dependencies {
 gradlePlugin {
     plugins {
         register("kotlinLibrary") {
-            id = "adelanto.kotlin.library"
-            implementationClass = "com.adelanto.buildlogic.KotlinLibraryConventionPlugin"
+            id = "amaranto.kotlin.library"
+            implementationClass = "com.amaranto.buildlogic.KotlinLibraryConventionPlugin"
         }
         register("androidApplication") {
-            id = "adelanto.android.application"
-            implementationClass = "com.adelanto.buildlogic.AndroidApplicationConventionPlugin"
+            id = "amaranto.android.application"
+            implementationClass = "com.amaranto.buildlogic.AndroidApplicationConventionPlugin"
         }
         register("androidLibrary") {
-            id = "adelanto.android.library"
-            implementationClass = "com.adelanto.buildlogic.AndroidLibraryConventionPlugin"
+            id = "amaranto.android.library"
+            implementationClass = "com.amaranto.buildlogic.AndroidLibraryConventionPlugin"
         }
         register("androidCompose") {
-            id = "adelanto.android.compose"
-            implementationClass = "com.adelanto.buildlogic.AndroidComposeConventionPlugin"
+            id = "amaranto.android.compose"
+            implementationClass = "com.amaranto.buildlogic.AndroidComposeConventionPlugin"
         }
         register("androidHilt") {
-            id = "adelanto.android.hilt"
-            implementationClass = "com.adelanto.buildlogic.AndroidHiltConventionPlugin"
+            id = "amaranto.android.hilt"
+            implementationClass = "com.amaranto.buildlogic.AndroidHiltConventionPlugin"
         }
         register("androidFeature") {
-            id = "adelanto.android.feature"
-            implementationClass = "com.adelanto.buildlogic.AndroidFeatureConventionPlugin"
+            id = "amaranto.android.feature"
+            implementationClass = "com.amaranto.buildlogic.AndroidFeatureConventionPlugin"
         }
     }
 }

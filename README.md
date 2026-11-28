@@ -1,4 +1,4 @@
-# ADELANTO · Entrega 1
+# Amaranto · Entrega 1
 
 Interfaz de vidrio, componentes, rebote, navegación y pantallas con datos de ejemplo, sobre el
 modelo de documento y el motor de la etapa 2.1.
@@ -36,7 +36,7 @@ tools/verificar.sh      compila y prueba sin Gradle la lógica que no usa Androi
    carpeta oculta `.github`.
 2. Abre la pestaña **Actions** y entra en "Compilar APK". Se ejecuta al subir cambios; también
    puedes pulsar **Run workflow**.
-3. Al terminar, descarga **ADELANTO-apk** (un `.zip` con `app-debug.apk`) e instálalo en el
+3. Al terminar, descarga **Amaranto-apk** (un `.zip` con `app-debug.apk`) e instálalo en el
    teléfono. Android pedirá permiso para instalar apps de origen desconocido.
 4. Si falla, descarga **registro-de-compilacion** y compártelo para corregir los errores.
 
@@ -76,7 +76,7 @@ inicial. Las preferencias sí se guardan.
 
 - Cada pantalla (`GlassScaffold`) marca su fondo y su lista como **origen** del desenfoque. La
   barra superior contraída y las hojas lo **consumen** (`BackdropConsumer`).
-- `AdelantoApp` marca el `NavHost` como origen; la barra inferior y la mini barra lo consumen.
+- `AmarantoApp` marca el `NavHost` como origen; la barra inferior y la mini barra lo consumen.
 - El estado se pasa con un `CompositionLocal`. Ningún efecto lee un origen que lo contenga.
 - Las tarjetas dentro de listas no desenfocan: usan relleno translúcido.
 - Android 11 o anterior: relleno más opaco, sin desenfoque.
@@ -84,7 +84,7 @@ inicial. Las preferencias sí se guardan.
 ## Rebote
 
 `BounceOverscrollEffect` implementa `OverscrollEffect` (API estable) y se activa para toda la app con
-`LocalOverscrollFactory` en `AdelantoTheme`. La resistencia usa c = 0,55 y al soltar vuelve con un
+`LocalOverscrollFactory` en `AmarantoTheme`. La resistencia usa c = 0,55 y al soltar vuelve con un
 resorte.
 
 ## Motor de documentos (etapa 2.1)
@@ -146,4 +146,4 @@ compartida, gesto Atrás predictivo, TalkBack y rendimiento.
   estilos pertenecen al documento de origen.
 - El control de cambios al escribir y los comentarios llegan en la etapa 3.1; los comandos de
   archivo, en la 2.4; las macros, en la 3.3.
-- El nombre de paquete es `com.adelanto`; se puede cambiar.
+- El nombre de paquete es `com.amaranto`; se puede cambiar.

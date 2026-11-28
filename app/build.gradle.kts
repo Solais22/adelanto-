@@ -1,14 +1,14 @@
 plugins {
-    id("adelanto.android.application")
-    id("adelanto.android.compose")
-    id("adelanto.android.hilt")
+    id("amaranto.android.application")
+    id("amaranto.android.compose")
+    id("amaranto.android.hilt")
 }
 
 android {
-    namespace = "com.adelanto.app"
+    namespace = "com.amaranto.app"
 
     defaultConfig {
-        applicationId = "com.adelanto.app"
+        applicationId = "com.amaranto.app"
         versionCode = 1
         versionName = "0.2.0"
     }

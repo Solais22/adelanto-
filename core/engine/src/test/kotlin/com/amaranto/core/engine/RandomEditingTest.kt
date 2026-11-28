@@ -1,0 +1,101 @@
+package com.amaranto.core.engine
+
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.list.ListLabels
+import com.amaranto.core.model.position.DocPosition
+import com.amaranto.core.model.position.Selection
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Miles de comandos al azar: nada debe fallar y deshacer y rehacer deben ser exactos. */
+class RandomEditingTest {
+    private fun randomPosition(editor: Editor, random: Random): DocPosition {
+        val document = editor.document
+        val index = random.nextInt(document.blockCount)
+        return when (val block = document.block(index)) {
+            is Table -> if (random.nextInt(4) == 0) {
+                DocPosition(index, random.nextInt(2))
+            } else {
+                val row = random.nextInt(block.rows.size)
+                val cell = random.nextInt(block.rows[row].cells.size)
+                val inner = random.nextInt(block.cell(row, cell).blocks.size)
+                val length = block.cell(row, cell).blocks[inner].positionLength
+                inCell(index, row, cell, random.nextInt(length + 1))
+                    .let { it.copy(cell = it.cell!!.copy(block = inner)) }
+            }
+            else -> DocPosition(index, random.nextInt(block.positionLength + 1))
+        }
+    }
+
+    private fun randomArgs(id: String, random: Random): CommandArgs = when (id) {
+        "edit.insertText" -> CommandArgs.Text(listOf("a", " ", "hola ", "😀", "\n", "- ", "1.", "é").random(random))
+        "edit.findNext", "edit.replace", "edit.replaceAll" ->
+            CommandArgs.Find(listOf("a", "ho", " ").random(random), listOf("", "aa", "b").random(random))
+        "format.fontFamily", "image.altText", "layout.header", "layout.footer" -> CommandArgs.Text("x")
+        "format.fontSize" -> CommandArgs.Number(random.nextInt(10, 60))
+        "format.color", "format.highlight", "table.shading" -> CommandArgs.Color(random.nextInt(3))
+        "para.lineSpacing" -> CommandArgs.Number(random.nextInt(120, 480))
+        "para.spaceBefore", "para.spaceAfter", "para.indentStart", "para.indentEnd", "para.firstLineIndent" ->
+            CommandArgs.Number(random.nextInt(0, 500))
+        "style.apply" -> CommandArgs.Text(listOf("Normal", "Title", "Heading1").random(random))
+        "insert.table" -> CommandArgs.TableSize(random.nextInt(1, 4), random.nextInt(1, 4))
+        "insert.image" -> CommandArgs.Picture(Image("m", 500, 500))
+        "image.resize" -> CommandArgs.Size(200, 200)
+        else -> CommandArgs.None
+    }
+
+    /** Comandos que necesitan argumentos preparados y se prueban aparte. */
+    private val excluded = setOf(
+        "select.set", "edit.undo", "edit.redo", "style.create", "style.update", "image.crop", "image.wrap",
+        "table.borders", "layout.pageSetup", "review.accept", "review.reject",
+    )
+
+    @Test
+    fun `secuencias al azar`() {
+        repeat(150) { seed ->
+            val random = Random(seed)
+            val clock = FakeClock()
+            val editor = editor("Hola a todos", "", "Segundo párrafo 😀", clock = clock)
+            val initial = editor.document
+            val ids = editor.registry.all.map { it.id }.filterNot { it in excluded }
+            val typical = listOf("edit.insertText", "edit.deleteBackward", "edit.deleteForward", "edit.newParagraph")
+            val trace = ArrayList<String>()
+            repeat(120) {
+                clock.advance(random.nextLong(0, 1500))
+                if (random.nextInt(3) == 0) {
+                    val anchor = randomPosition(editor, random)
+                    val focus = if (random.nextBoolean()) anchor else randomPosition(editor, random)
+                    editor.execute("select.set", CommandArgs.Select(Selection(anchor, focus)))
+                    trace.add("select $anchor $focus")
+                }
+                val id = if (random.nextBoolean()) typical.random(random) else ids.random(random)
+                val args = randomArgs(id, random)
+                trace.add("$id $args")
+                try {
+                    editor.execute(id, args)
+                    editor.registry.all.forEach { editor.commandState(it.id) }
+                    ListLabels.compute(editor.document)
+                    val selection = editor.state.selection
+                    check(editor.document.clamp(selection.anchor) == selection.anchor) { "ancla no válida" }
+                    check(editor.document.clamp(selection.focus) == selection.focus) { "foco no válido" }
+                    check(editor.document.blocks.filterIsInstance<Paragraph>().none { '\n' in it.text })
+                } catch (error: Throwable) {
+                    throw AssertionError("semilla $seed: ${trace.takeLast(8).joinToString("\n")}", error)
+                }
+            }
+            val final = editor.document
+            var steps = 0
+            while (editor.canUndo) {
+                editor.execute("edit.undo")
+                steps++
+            }
+            if (steps < 200) assertEquals(initial, editor.document, "deshacer, semilla $seed")
+            while (editor.canRedo) editor.execute("edit.redo")
+            assertEquals(final, editor.document, "rehacer, semilla $seed")
+        }
+    }
+}

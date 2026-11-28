@@ -1,10 +1,10 @@
 plugins {
-    id("adelanto.android.library")
-    id("adelanto.android.hilt")
+    id("amaranto.android.library")
+    id("amaranto.android.hilt")
 }
 
 android {
-    namespace = "com.adelanto.data"
+    namespace = "com.amaranto.data"
 }
 
 dependencies {

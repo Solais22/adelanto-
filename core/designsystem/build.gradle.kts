@@ -1,10 +1,10 @@
 plugins {
-    id("adelanto.android.library")
-    id("adelanto.android.compose")
+    id("amaranto.android.library")
+    id("amaranto.android.compose")
 }
 
 android {
-    namespace = "com.adelanto.core.designsystem"
+    namespace = "com.amaranto.core.designsystem"
 }
 
 dependencies {

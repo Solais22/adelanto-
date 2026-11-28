@@ -1,0 +1,69 @@
+package com.amaranto.core.model.style
+
+enum class VerticalPosition { BASELINE, SUPERSCRIPT, SUBSCRIPT }
+
+/**
+ * Formato de carácter. `null` significa "se hereda" según la cascada de estilos.
+ * Los colores son ARGB; `null` en color o resaltado equivale a automático / sin resaltado.
+ */
+data class CharFormat(
+    val bold: Boolean? = null,
+    val italic: Boolean? = null,
+    val underline: Boolean? = null,
+    val strikethrough: Boolean? = null,
+    val verticalPosition: VerticalPosition? = null,
+    val fontFamily: String? = null,
+    val fontSizeHalfPoints: Int? = null,
+    val color: Int? = null,
+    val highlight: Int? = null,
+) {
+    /** Combina dos formatos: los valores de este tienen prioridad sobre los de [base]. */
+    fun over(base: CharFormat): CharFormat = CharFormat(
+        bold = bold ?: base.bold,
+        italic = italic ?: base.italic,
+        underline = underline ?: base.underline,
+        strikethrough = strikethrough ?: base.strikethrough,
+        verticalPosition = verticalPosition ?: base.verticalPosition,
+        fontFamily = fontFamily ?: base.fontFamily,
+        fontSizeHalfPoints = fontSizeHalfPoints ?: base.fontSizeHalfPoints,
+        color = color ?: base.color,
+        highlight = highlight ?: base.highlight,
+    )
+}
+
+enum class Alignment { START, CENTER, END, JUSTIFY }
+
+/** Referencia a una lista. `numId = 0` quita la numeración heredada del estilo (como en OOXML). */
+data class NumberingRef(val numId: Int, val level: Int = 0) {
+    init {
+        require(level in 0..8) { "El nivel de lista debe estar entre 0 y 8" }
+    }
+}
+
+/**
+ * Propiedades de párrafo en twips (1/20 de punto). `lineSpacing` usa 240 = sencillo.
+ * Una sangría de primera línea negativa es sangría francesa.
+ */
+data class ParagraphProperties(
+    val alignment: Alignment? = null,
+    val indentStart: Int? = null,
+    val indentEnd: Int? = null,
+    val firstLineIndent: Int? = null,
+    val lineSpacing: Int? = null,
+    val spaceBefore: Int? = null,
+    val spaceAfter: Int? = null,
+    val numbering: NumberingRef? = null,
+    val outlineLevel: Int? = null,
+) {
+    fun over(base: ParagraphProperties): ParagraphProperties = ParagraphProperties(
+        alignment = alignment ?: base.alignment,
+        indentStart = indentStart ?: base.indentStart,
+        indentEnd = indentEnd ?: base.indentEnd,
+        firstLineIndent = firstLineIndent ?: base.firstLineIndent,
+        lineSpacing = lineSpacing ?: base.lineSpacing,
+        spaceBefore = spaceBefore ?: base.spaceBefore,
+        spaceAfter = spaceAfter ?: base.spaceAfter,
+        numbering = numbering ?: base.numbering,
+        outlineLevel = outlineLevel ?: base.outlineLevel,
+    )
+}

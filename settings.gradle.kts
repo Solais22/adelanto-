@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ADELANTO"
+rootProject.name = "Amaranto"
 
 include(":app")
 include(":core:model", ":core:engine", ":core:designsystem", ":core:ui")

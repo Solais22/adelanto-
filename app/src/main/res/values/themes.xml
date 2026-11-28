@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Adelanto" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/adelanto_fondo</item>
+    <style name="Theme.Amaranto" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/amaranto_fondo</item>
     </style>
 </resources>

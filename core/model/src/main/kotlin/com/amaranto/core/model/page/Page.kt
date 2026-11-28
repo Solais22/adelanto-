@@ -1,0 +1,49 @@
+package com.amaranto.core.model.page
+
+import com.amaranto.core.model.block.Block
+import com.amaranto.core.model.block.Paragraph
+
+/** Tamaño del papel en vertical, en twips. */
+data class PageSize(val width: Int, val height: Int) {
+    companion object {
+        val LETTER = PageSize(12240, 15840)
+        val LEGAL = PageSize(12240, 20160)
+        val A4 = PageSize(11906, 16838)
+    }
+}
+
+enum class Orientation { PORTRAIT, LANDSCAPE }
+
+data class Margins(val top: Int = 1440, val bottom: Int = 1440, val start: Int = 1440, val end: Int = 1440) {
+    init {
+        require(top >= 0 && bottom >= 0 && start >= 0 && end >= 0) { "Los márgenes no pueden ser negativos" }
+    }
+}
+
+data class PageSetup(
+    val size: PageSize = PageSize.LETTER,
+    val orientation: Orientation = Orientation.PORTRAIT,
+    val margins: Margins = Margins(),
+) {
+    val width: Int get() = if (orientation == Orientation.PORTRAIT) size.width else size.height
+    val height: Int get() = if (orientation == Orientation.PORTRAIT) size.height else size.width
+    val contentWidth: Int get() = width - margins.start - margins.end
+    val contentHeight: Int get() = height - margins.top - margins.bottom
+
+    init {
+        require(contentWidth > 0 && contentHeight > 0) { "Los márgenes no dejan espacio para el contenido" }
+    }
+}
+
+data class HeaderFooter(val paragraphs: List<Paragraph>)
+
+data class Section(
+    val blocks: List<Block> = listOf(Paragraph()),
+    val pageSetup: PageSetup = PageSetup(),
+    val header: HeaderFooter? = null,
+    val footer: HeaderFooter? = null,
+) {
+    init {
+        require(blocks.isNotEmpty()) { "Una sección necesita al menos un bloque" }
+    }
+}

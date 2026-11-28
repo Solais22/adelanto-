@@ -1,10 +1,10 @@
 plugins {
-    id("adelanto.android.library")
-    id("adelanto.android.compose")
+    id("amaranto.android.library")
+    id("amaranto.android.compose")
 }
 
 android {
-    namespace = "com.adelanto.core.ui"
+    namespace = "com.amaranto.core.ui"
 }
 
 // Piezas de interfaz que unen los datos con el sistema de diseño y comparten varias pantallas.
