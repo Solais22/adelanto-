@@ -3,8 +3,8 @@
 Interfaz de vidrio, componentes, rebote, navegación y pantallas con datos de ejemplo, sobre el
 modelo de documento y el motor de la etapa 2.1.
 
-> El código Android **todavía no se ha compilado con Gradle**. La lógica de Kotlin puro sí se
-> compiló y probó. Ver "Comprobado y por comprobar".
+> El proyecto compila y pasa sus pruebas en GitHub Actions. **Falta probarlo en un teléfono.**
+> Ver "Comprobado y por comprobar".
 
 ## Módulos
 
@@ -128,12 +128,11 @@ Decisiones:
 
 Comprobado:
 
+- El 28 de noviembre de 2026, GitHub Actions compiló el APK de depuración sin avisos de API
+  obsoletas y las pruebas pasaron.
 - 191 pruebas con el compilador de Kotlin (74 del modelo, 81 del motor, 36 de lógica de la app).
-- El código Android no tiene errores de sintaxis, y sus importaciones de AndroidX y Haze existen en
-  las firmas publicadas (las de AndroidX, tomadas de la rama principal, no de cada versión exacta).
 
-Sin comprobar hasta compilar y ejecutar: compilación y avisos de Gradle, generación de código de
-Hilt, aspecto real del desenfoque, orígenes de desenfoque anidados, sensación del rebote, transición
+Sin comprobar hasta ejecutarla en un teléfono: aspecto real del desenfoque, orígenes de desenfoque anidados, sensación del rebote, transición
 compartida, gesto Atrás predictivo, TalkBack y rendimiento.
 
 ## Limitaciones actuales

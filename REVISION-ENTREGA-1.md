@@ -4,7 +4,7 @@
 
 | Criterio | Estado |
 |---|---|
-| `./gradlew assembleDebug` sin avisos de API obsoletas | **Sin comprobar**: falta compilar |
+| `./gradlew assembleDebug` sin avisos de API obsoletas | Cumplido en GitHub Actions (28 nov 2026) |
 | Transparencia y velocidad cambian toda la app en vivo | Programado; falta verlo en un teléfono |
 | Rebote en todas las listas y se apaga con el interruptor | Programado (se activa en el tema); falta probarlo |
 | Sin valores `.dp` / `.sp` sueltos fuera de los tokens | Cumplido (búsqueda sin resultados) |
@@ -36,7 +36,7 @@ Versiones comprobadas el 27 de noviembre de 2026. Compose queda fijado por el BO
 |---|---|---|---|
 | Android Gradle Plugin / Gradle | 9.5.1 / 9.9.2 | Kotlin integrado, `compileSdk { release(37) }` | compileSdk 37.1, targetSdk 36, minSdk 26 |
 | Kotlin / KSP | 2.4.21 / 2.3.14 | | |
-| Compose foundation | BOM | `OverscrollEffect`, `OverscrollFactory`, `LocalOverscrollFactory`, `combinedClickable`, listas | El rebote dejó de ser experimental en versiones recientes; en las antiguas la API era otra |
+| Compose foundation | BOM | `OverscrollEffect`, `OverscrollFactory`, `LocalOverscrollFactory`, `BasicTextField` con `TextFieldState`, listas | El rebote dejó de ser experimental en versiones recientes; en las antiguas la API era otra |
 | Compose animation | BOM | `spring`, `Animatable`, `AnimatedVisibility`, `SharedTransitionLayout` | La transición compartida fue experimental en versiones anteriores |
 | Compose UI y Material 3 | BOM | semántica, nodos de modificador, `LocalResources`, esquemas de color | Se evita `ModalBottomSheet` (experimental) |
 | Activity | 1.13.0 | `enableEdgeToEdge`, `SystemBarStyle`, `BackHandler` | `enableEdgeToEdge` aparece obsoleta en la rama en desarrollo: habrá que pasar a `WindowCompat` |
@@ -47,8 +47,8 @@ Versiones comprobadas el 27 de noviembre de 2026. Compose queda fijado por el BO
 | Haze | 2.1.0 | `rememberHazeState`, `hazeSource`, `hazeBlur`, `HazeBlurStyle` | La serie 2 cambió la API respecto a la 1; no se usa la variante experimental |
 | Coroutines | 1.11.0 | `Flow`, `StateFlow`, `Mutex` | |
 
-Las firmas de AndroidX se cotejaron contra la rama principal del repositorio, que puede diferir de la
-versión exacta. Las de Haze, contra la 2.1.0. Las de Hilt y Gradle solo se confirmarán al compilar.
+La compilación con estas versiones se confirmó en GitHub Actions. La primera avisó de un
+`BasicTextField` obsoleto; los campos de texto pasaron a la versión con `TextFieldState`.
 
 Posible aviso de *lint*: en `AdelantoTheme` la comprobación de Android 12 para el color dinámico pasa
 por una variable.
