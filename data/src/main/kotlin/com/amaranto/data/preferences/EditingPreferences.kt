@@ -6,9 +6,14 @@ enum class SpellLanguage(val label: String) {
     English("Inglés"),
 }
 
-/** Opciones de escritura. Se guardan ya; el editor las aplicará cuando exista. */
+/**
+ * Opciones de escritura. El editor ya usa [autocorrect] y [zoomIndicator]; el corrector y el
+ * idioma se guardan para una etapa posterior.
+ */
 data class EditingPreferences(
     val autocorrect: Boolean = true,
     val offlineSpellCheck: Boolean = true,
     val language: SpellLanguage = SpellLanguage.SpanishMexico,
+    /** Mostrar el porcentaje al cambiar el zoom de la hoja. */
+    val zoomIndicator: Boolean = true,
 )

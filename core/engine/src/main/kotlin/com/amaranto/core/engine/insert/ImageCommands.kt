@@ -8,6 +8,7 @@ import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.command.expect
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.edit.placeBlock
 import com.amaranto.core.model.position.DocPosition
@@ -49,6 +50,28 @@ private fun insertImage(state: EditorState, args: CommandArgs): CommandResult {
     return CommandResult(base.copy(document = placed.document, selection = selection, typingFormat = null))
 }
 
+/**
+ * Deja una página vacía donde está el cursor, con el cursor en ella: lo que había después
+ * pasa a la página siguiente.
+ */
+private fun insertBlankPage(state: EditorState): CommandResult? {
+    val base = state.deleteSelection()
+    val position = base.selection.start
+    if (position.cell != null) return null
+    val index = position.localIndex
+    // Al principio de una página basta con la hoja en blanco y su salto.
+    val atTop = position.offset == 0 && (index == 0 || base.document.block(index - 1) == PageBreak)
+    val (document, blank) = if (atTop) {
+        base.document.replaceBlocks(index, index, listOf(Paragraph(), PageBreak)) to index
+    } else {
+        val placed = base.document.placeBlock(position, PageBreak)
+        val after = placed.position.localIndex
+        placed.document.replaceBlocks(after, after, listOf(Paragraph(), PageBreak)) to after
+    }
+    val cursor = Selection(DocPosition(blank, 0))
+    return CommandResult(base.copy(document = document, selection = cursor, typingFormat = null))
+}
+
 private fun imageCommand(id: String, title: String, change: (Image, CommandArgs) -> Image): Command =
     command(id, title, enabled = { it.selectedImage() != null }) { state, args ->
         state.selectedImage()?.let { image ->
@@ -72,6 +95,11 @@ internal fun imageCommands(): List<Command> = listOf(
         val position = base.selection.start
         if (position.cell != null) null else CommandResult(base.after(base.document.placeBlock(position, PageBreak)))
     },
+    command(
+        "insert.blankPage",
+        "Página en blanco",
+        enabled = { it.selection.start.cell == null && it.selection.end.cell == null },
+    ) { state, _ -> insertBlankPage(state) },
     imageCommand("image.resize", "Cambiar tamaño de imagen") { image, args ->
         val size = args.expect<CommandArgs.Size>()
         image.copy(width = size.width, height = size.height)

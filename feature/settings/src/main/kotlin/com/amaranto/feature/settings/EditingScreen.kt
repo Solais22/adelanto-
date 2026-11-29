@@ -58,7 +58,8 @@ fun EditingScreen(
         }
         item(key = "nota") {
             Text(
-                text = "Tus preferencias ya se guardan. El editor las aplicará en una etapa posterior.",
+                text = "El editor ya aplica la autocorrección. El corrector y el idioma se aplicarán " +
+                    "en una etapa posterior.",
                 style = MaterialTheme.typography.bodySmall,
                 color = secondary,
             )

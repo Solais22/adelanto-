@@ -1,0 +1,193 @@
+package com.amaranto.core.engine
+
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.design.spacingPreset
+import com.amaranto.core.engine.design.styleSet
+import com.amaranto.core.engine.layout.footerText
+import com.amaranto.core.engine.layout.headerText
+import com.amaranto.core.engine.layout.pageSetup
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.page.MarginPreset
+import com.amaranto.core.model.page.Margins
+import com.amaranto.core.model.page.Orientation
+import com.amaranto.core.model.page.PageSize
+import com.amaranto.core.model.style.SpacingPreset
+import com.amaranto.core.model.style.StyleSet
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private fun Editor.size(width: Int, height: Int) = execute("layout.pageSize", CommandArgs.Size(width, height))
+
+private fun Editor.margins(margins: Margins) = execute("layout.margins", CommandArgs.PageMargins(margins))
+
+private val Editor.setup get() = state.pageSetup
+
+private fun Editor.special(kind: String) = run("para.specialIndent", kind)
+
+private fun Editor.indents(index: Int = 0) = paragraph(index).properties.let { it.indentStart to it.firstLineIndent }
+
+class PageAndDesignCommandsTest {
+
+    @Test
+    fun `cambia el tamano y los margenes de la hoja`() {
+        val editor = editor("hola")
+        assertTrue(editor.size(PageSize.A4.width, PageSize.A4.height))
+        assertTrue(editor.margins(MarginPreset.NARROW.margins))
+        assertEquals(PageSize.A4, editor.setup.size)
+        assertEquals(MarginPreset.NARROW.margins, editor.setup.margins)
+        editor.execute("edit.undo")
+        editor.execute("edit.undo")
+        assertEquals(PageSize.LETTER, editor.setup.size)
+        assertEquals(Margins(), editor.setup.margins)
+    }
+
+    @Test
+    fun `no acepta una hoja sin sitio para escribir`() {
+        val editor = editor("hola")
+        assertFalse(editor.size(0, 100))
+        assertFalse(editor.size(40000, 15840))
+        assertFalse(editor.size(2000, 15840))
+        assertFalse(editor.margins(Margins(start = 6000, end = 6000)))
+        assertFalse(editor.margins(Margins(top = 8000, bottom = 8000)))
+        assertEquals(PageSize.LETTER, editor.setup.size)
+        assertEquals(Margins(), editor.setup.margins)
+    }
+
+    @Test
+    fun `girar la hoja se niega si los margenes dejan de caber`() {
+        val editor = editor("hola")
+        // En vertical quedan 15840 - 14000 de alto; en horizontal no habría sitio.
+        assertTrue(editor.margins(Margins(top = 7000, bottom = 7000)))
+        assertFalse(editor.execute("layout.landscape"))
+        assertEquals(Orientation.PORTRAIT, editor.setup.orientation)
+        editor.margins(Margins())
+        assertTrue(editor.execute("layout.landscape"))
+        assertEquals(Orientation.LANDSCAPE, editor.setup.orientation)
+    }
+
+    @Test
+    fun `el color de pagina se pone y se quita`() {
+        val editor = editor("hola")
+        editor.execute("layout.pageColor", CommandArgs.Color(0xFFFFF4D6.toInt()))
+        assertEquals(0xFFFFF4D6.toInt(), editor.setup.color)
+        editor.execute("layout.pageColor", CommandArgs.Color(null))
+        assertNull(editor.setup.color)
+    }
+
+    @Test
+    fun `lee el texto del encabezado y del pie sin el numero de pagina`() {
+        val editor = editor("hola")
+        assertEquals("", editor.state.headerText)
+        editor.run("layout.header", "Informe\nBorrador")
+        editor.execute("layout.pageNumbers")
+        editor.run("layout.footer", "Amaranto")
+        assertEquals("Informe\nBorrador", editor.state.headerText)
+        assertEquals("Amaranto", editor.state.footerText)
+    }
+
+    @Test
+    fun `la sangria especial conserva el borde izquierdo`() {
+        val editor = editor("texto")
+        editor.run("para.indentStart", 1000)
+        assertTrue(editor.special("FIRST_LINE"))
+        assertEquals(1000 to 720, editor.indents())
+        editor.special("HANGING")
+        assertEquals(1720 to -720, editor.indents())
+        assertEquals("HANGING", editor.commandState("para.specialIndent").value)
+        editor.special("NONE")
+        assertEquals(1000 to 0, editor.indents())
+    }
+
+    @Test
+    fun `repetir la misma sangria especial conserva su medida`() {
+        val editor = editor("texto")
+        editor.run("para.firstLineIndent", 360)
+        editor.special("FIRST_LINE")
+        assertEquals(360, editor.paragraph(0).properties.firstLineIndent)
+    }
+
+    @Test
+    fun `las listas no admiten sangria especial`() {
+        val editor = editor("uno", "dos")
+        editor.select(0, 0)
+        editor.execute("para.bullets")
+        assertFalse(editor.commandState("para.specialIndent").enabled)
+        // Con una selección mixta solo cambia el párrafo normal.
+        editor.select(at(0, 0), at(1, 3))
+        editor.special("FIRST_LINE")
+        assertNull(editor.paragraph(0).properties.firstLineIndent)
+        assertEquals(720, editor.paragraph(1).properties.firstLineIndent)
+    }
+
+    @Test
+    fun `el espaciado entre parrafos cambia el estilo normal`() {
+        val editor = editor("hola")
+        assertEquals(SpacingPreset.DEFAULT, editor.state.spacingPreset)
+        // Elegir el que ya está puesto no cambia nada ni ocupa sitio en el historial.
+        assertFalse(editor.run("design.paragraphSpacing", "DEFAULT"))
+        assertTrue(editor.run("design.paragraphSpacing", "DOUBLE"))
+        assertEquals(SpacingPreset.DOUBLE, editor.state.spacingPreset)
+        val resolved = editor.document.styles
+            .resolveParagraphProperties(editor.paragraph(0).properties, editor.paragraph(0).styleId)
+        assertEquals(480, resolved.lineSpacing)
+        assertEquals(160, resolved.spaceAfter)
+        editor.execute("edit.undo")
+        assertEquals(SpacingPreset.DEFAULT, editor.state.spacingPreset)
+    }
+
+    @Test
+    fun `cada juego de estilos se reconoce despues de aplicarlo`() {
+        val editor = editor("hola")
+        assertEquals(StyleSet.DEFAULT, editor.state.styleSet)
+        for (set in StyleSet.entries.reversed()) {
+            editor.run("design.styleSet", set.name)
+            assertEquals(set, editor.state.styleSet)
+        }
+        editor.run("design.styleSet", "CLASSIC")
+        val heading = editor.document.styles.resolveCharFormat(
+            editor.paragraph(0).markFormat, null, "Heading2",
+        )
+        assertEquals("Times New Roman", heading.fontFamily)
+        assertEquals(StyleSet.CLASSIC.headingColor, heading.color)
+        assertTrue(heading.bold == true, "el juego de estilos conserva la negrita del título")
+    }
+
+    @Test
+    fun `la pagina en blanco queda entre lo de antes y lo de despues`() {
+        val editor = editor("antesdespues")
+        editor.select(0, 5)
+        assertTrue(editor.execute("insert.blankPage"))
+        assertEquals(listOf("antes", "PageBreak", "", "PageBreak", "despues"), editor.texts)
+        assertEquals(at(2, 0), editor.cursor)
+        editor.execute("edit.undo")
+        assertEquals(listOf("antesdespues"), editor.texts)
+    }
+
+    @Test
+    fun `al principio de una pagina no sobra ninguna hoja`() {
+        val editor = editor("texto")
+        editor.select(0, 0)
+        editor.execute("insert.blankPage")
+        assertEquals(listOf("", "PageBreak", "texto"), editor.texts)
+        assertEquals(at(0, 0), editor.cursor)
+
+        val second = editorOf(paragraph("uno"), PageBreak, paragraph("dos"))
+        second.select(2, 0)
+        second.execute("insert.blankPage")
+        assertEquals(listOf("uno", "PageBreak", "", "PageBreak", "dos"), second.texts)
+        assertEquals(at(2, 0), second.cursor)
+    }
+
+    @Test
+    fun `no se inserta una pagina en blanco dentro de una tabla`() {
+        val editor = editor("")
+        editor.execute("insert.table", CommandArgs.TableSize(2, 2))
+        val table = editor.document.blocks.indexOfFirst { it is Table }
+        editor.select(inCell(table, 0, 0))
+        assertFalse(editor.commandState("insert.blankPage").enabled)
+    }
+}

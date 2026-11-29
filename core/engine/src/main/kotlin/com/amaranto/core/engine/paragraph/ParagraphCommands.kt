@@ -67,6 +67,60 @@ private fun indent(state: EditorState, direction: Int): CommandResult = state.up
 
 private val MEASURE = -31680..31680
 
+/** Media pulgada: lo que sangra la primera línea o las demás al elegir una sangría especial. */
+private const val SpecialIndentStep = 720
+
+/** Sangría especial de un párrafo, como en Word. */
+enum class SpecialIndent { NONE, FIRST_LINE, HANGING }
+
+private fun specialOf(firstLine: Int): SpecialIndent = when {
+    firstLine > 0 -> SpecialIndent.FIRST_LINE
+    firstLine < 0 -> SpecialIndent.HANGING
+    else -> SpecialIndent.NONE
+}
+
+/** Los párrafos de lista toman su sangría del nivel: no admiten sangría especial. */
+private fun EditorState.indentable(): List<Paragraph> =
+    paragraphTargets().map { it.paragraph }.filter { listRef(it) == null }
+
+/**
+ * Cambia la sangría especial sin mover la línea que queda más a la izquierda. Si el párrafo
+ * ya tiene esa clase de sangría, conserva su medida.
+ */
+private fun EditorState.withSpecialIndent(paragraph: Paragraph, kind: SpecialIndent): Paragraph {
+    if (listRef(paragraph) != null) return paragraph
+    val current = effective(paragraph)
+    val first = current.firstLineIndent ?: 0
+    if (specialOf(first) == kind) return paragraph
+    val edge = (current.indentStart ?: 0) + minOf(first, 0)
+    val (start, firstLine) = when (kind) {
+        SpecialIndent.NONE -> edge to 0
+        SpecialIndent.FIRST_LINE -> edge to SpecialIndentStep
+        SpecialIndent.HANGING -> edge + SpecialIndentStep to -SpecialIndentStep
+    }
+    return paragraph.copy(
+        properties = paragraph.properties.copy(
+            indentStart = start.coerceIn(MEASURE),
+            firstLineIndent = firstLine,
+        ),
+    )
+}
+
+private val specialIndent: Command = command(
+    "para.specialIndent",
+    "Sangría especial",
+    enabled = { it.indentable().isNotEmpty() },
+    values = { state ->
+        state.indentable().map { specialOf(state.effective(it).firstLineIndent ?: 0).name }.toSet()
+    },
+) { state, args ->
+    val name = args.expect<CommandArgs.Text>().value
+    val kind = requireNotNull(SpecialIndent.entries.firstOrNull { it.name == name }) {
+        "Sangría especial desconocida: $name"
+    }
+    state.updateParagraphs { state.withSpecialIndent(it, kind) }
+}
+
 internal fun paragraphCommands(): List<Command> = listOf(
     alignment("para.alignLeft", "Alinear a la izquierda", "Ctrl+L", Alignment.START),
     alignment("para.alignCenter", "Centrar", "Ctrl+E", Alignment.CENTER),
@@ -88,4 +142,5 @@ internal fun paragraphCommands(): List<Command> = listOf(
     measure("para.firstLineIndent", "Sangría de primera línea", MEASURE, { it.firstLineIndent }) {
         copy(firstLineIndent = it)
     },
+    specialIndent,
 )

@@ -5,6 +5,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.page.Margins
 import com.amaranto.core.model.page.PageSetup
 import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.position.Selection
@@ -32,6 +33,7 @@ sealed interface CommandArgs {
     data class Wrapping(val wrap: TextWrap) : CommandArgs
     data class Borders(val borders: CellBorders) : CommandArgs
     data class Page(val setup: PageSetup) : CommandArgs
+    data class PageMargins(val margins: Margins) : CommandArgs
     data class StyleDefinition(val style: Style) : CommandArgs
     data class Revisions(val ids: Set<Int>) : CommandArgs
 }

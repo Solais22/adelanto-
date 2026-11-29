@@ -1,13 +1,17 @@
 package com.amaranto.core.engine
 
 import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.paragraph.SpecialIndent
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.list.ListLabels
+import com.amaranto.core.model.page.Margins
 import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.position.Selection
+import com.amaranto.core.model.style.SpacingPreset
+import com.amaranto.core.model.style.StyleSet
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +58,14 @@ class RandomEditingTest {
         "insert.table" -> CommandArgs.TableSize(random.nextInt(1, 4), random.nextInt(1, 4))
         "insert.image" -> CommandArgs.Picture(Image("m", 500, 500))
         "image.resize" -> CommandArgs.Size(200, 200)
+        "layout.pageSize" -> CommandArgs.Size(random.nextInt(0, 20000), random.nextInt(0, 20000))
+        "layout.margins" -> CommandArgs.PageMargins(
+            Margins(random.nextInt(0, 6000), random.nextInt(0, 6000), random.nextInt(0, 6000), random.nextInt(0, 6000)),
+        )
+        "layout.pageColor" -> CommandArgs.Color(listOf(null, -1, -2).random(random))
+        "para.specialIndent" -> CommandArgs.Text(SpecialIndent.entries.random(random).name)
+        "design.paragraphSpacing" -> CommandArgs.Text(SpacingPreset.entries.random(random).name)
+        "design.styleSet" -> CommandArgs.Text(StyleSet.entries.random(random).name)
         else -> CommandArgs.None
     }
 

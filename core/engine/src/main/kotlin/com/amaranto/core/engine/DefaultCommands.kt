@@ -2,6 +2,7 @@ package com.amaranto.core.engine
 
 import com.amaranto.core.engine.clipboard.clipboardCommands
 import com.amaranto.core.engine.command.Command
+import com.amaranto.core.engine.design.designCommands
 import com.amaranto.core.engine.format.formatCommands
 import com.amaranto.core.engine.insert.imageCommands
 import com.amaranto.core.engine.layout.layoutCommands
@@ -19,5 +20,5 @@ object DefaultCommands {
     fun all(): List<Command> =
         selectionCommands() + textCommands() + clipboardCommands() + searchCommands() +
             formatCommands() + paragraphCommands() + listCommands() + styleCommands() +
-            tableCommands() + imageCommands() + layoutCommands() + reviewCommands()
+            tableCommands() + imageCommands() + layoutCommands() + designCommands() + reviewCommands()
 }

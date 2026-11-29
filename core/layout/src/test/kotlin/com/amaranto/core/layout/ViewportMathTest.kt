@@ -32,8 +32,8 @@ class ViewportMathTest {
         // 612 pt de hoja carta en 360 dp de ancho con 8 de margen.
         val fit = ViewportMath.fitZoom(1080f, 2448f, density = 3f, padding = 24f)
         assertEquals(1080f - 48f, 2448f * ViewportMath.scale(fit, 3f), 0.01f)
-        assertEquals(0.5f, ViewportMath.minZoom(fit))
-        assertEquals(0.4f, ViewportMath.minZoom(0.4f))
+        assertEquals(0.25f, ViewportMath.minZoom(fit))
+        assertEquals(0.2f, ViewportMath.minZoom(0.2f))
     }
 
     @Test
@@ -72,7 +72,30 @@ class ViewportMathTest {
     fun `el porcentaje de zoom no cuenta la goma`() {
         assertEquals(120, ViewportMath.percent(1.2f, 0.5f))
         assertEquals(63, ViewportMath.percent(0.6288f, 0.5f))
-        assertEquals(300, ViewportMath.percent(3.4f, 0.5f))
+        assertEquals(500, ViewportMath.percent(5.4f, 0.5f))
         assertEquals(50, ViewportMath.percent(0.4f, 0.5f))
+    }
+
+    @Test
+    fun `los botones de zoom recorren los pasos sin salirse del rango`() {
+        assertEquals(110, ViewportMath.step(100, 1))
+        assertEquals(90, ViewportMath.step(100, -1))
+        // Desde un valor intermedio se va al paso vecino, no se salta uno.
+        assertEquals(67, ViewportMath.step(63, 1))
+        assertEquals(50, ViewportMath.step(63, -1))
+        assertEquals(500, ViewportMath.step(500, 1))
+        assertEquals(25, ViewportMath.step(25, -1))
+    }
+
+    @Test
+    fun `el deslizador de zoom va de 25 a 500 y vuelve al mismo valor`() {
+        assertEquals(0f, ViewportMath.sliderFraction(25))
+        assertEquals(1f, ViewportMath.sliderFraction(500))
+        assertEquals(25, ViewportMath.sliderPercent(-1f))
+        assertEquals(500, ViewportMath.sliderPercent(2f))
+        assertTrue(ViewportMath.sliderFraction(100) in 0.4f..0.55f)
+        for (percent in 25..500) {
+            assertEquals(percent, ViewportMath.sliderPercent(ViewportMath.sliderFraction(percent)))
+        }
     }
 }

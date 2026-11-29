@@ -8,7 +8,12 @@ data class PageSize(val width: Int, val height: Int) {
     companion object {
         val LETTER = PageSize(12240, 15840)
         val LEGAL = PageSize(12240, 20160)
+        val A3 = PageSize(16838, 23811)
         val A4 = PageSize(11906, 16838)
+        val A5 = PageSize(8391, 11906)
+
+        /** B4 japonés (JIS), 257 × 364 mm; distinto del B4 de la norma ISO. */
+        val JIS_B4 = PageSize(14570, 20636)
     }
 }
 
@@ -24,6 +29,8 @@ data class PageSetup(
     val size: PageSize = PageSize.LETTER,
     val orientation: Orientation = Orientation.PORTRAIT,
     val margins: Margins = Margins(),
+    /** Color de fondo de la hoja en ARGB; null es papel blanco. */
+    val color: Int? = null,
 ) {
     val width: Int get() = if (orientation == Orientation.PORTRAIT) size.width else size.height
     val height: Int get() = if (orientation == Orientation.PORTRAIT) size.height else size.width

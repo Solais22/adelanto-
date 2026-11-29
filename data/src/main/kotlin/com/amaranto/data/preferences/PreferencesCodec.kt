@@ -24,6 +24,7 @@ internal object PreferencesCodec {
     private val Autocorrect = booleanPreferencesKey("edicion.autocorreccion")
     private val SpellCheck = booleanPreferencesKey("edicion.corrector")
     private val Language = stringPreferencesKey("edicion.idioma")
+    private val ZoomIndicator = booleanPreferencesKey("edicion.indicador_zoom")
 
     private val Name = stringPreferencesKey("perfil.nombre")
     private val SupportDismissed = booleanPreferencesKey("perfil.apoyo_cerrado")
@@ -61,6 +62,7 @@ internal object PreferencesCodec {
             autocorrect = preferences[Autocorrect] ?: defaults.autocorrect,
             offlineSpellCheck = preferences[SpellCheck] ?: defaults.offlineSpellCheck,
             language = preferences[Language].toEnum(defaults.language),
+            zoomIndicator = preferences[ZoomIndicator] ?: defaults.zoomIndicator,
         )
     }
 
@@ -68,6 +70,7 @@ internal object PreferencesCodec {
         target[Autocorrect] = value.autocorrect
         target[SpellCheck] = value.offlineSpellCheck
         target[Language] = value.language.name
+        target[ZoomIndicator] = value.zoomIndicator
     }
 
     fun readProfile(preferences: Preferences): ProfilePreferences {

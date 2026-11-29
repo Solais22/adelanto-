@@ -1,6 +1,8 @@
 package com.amaranto.core.layout
 
 import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Páginas apiladas en un mismo plano, en unidades de maquetación. */
@@ -53,8 +55,11 @@ class PageStack(pages: List<PageLayout>, val gap: Float = DefaultGap) {
 
 /** Cuentas del zoom y del desplazamiento, sin nada de Android para poder probarlas. */
 object ViewportMath {
-    const val MinZoom = 0.5f
-    const val MaxZoom = 3f
+    const val MinZoom = 0.25f
+    const val MaxZoom = 5f
+
+    /** Los porcentajes por los que pasan los botones de acercar y alejar. */
+    private val Steps = intArrayOf(25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500)
     private const val RubberCoefficient = 0.55f
     private const val ZoomRubberRange = 0.35f
 
@@ -72,6 +77,26 @@ object ViewportMath {
      * que se pasa de los límites mientras se pellizca.
      */
     fun percent(zoom: Float, min: Float): Int = (zoom.coerceIn(min, MaxZoom) * 100).roundToInt()
+
+    /** El siguiente porcentaje al acercar ([direction] positivo) o al alejar. */
+    fun step(percent: Int, direction: Int): Int = if (direction > 0) {
+        Steps.firstOrNull { it > percent } ?: Steps.last()
+    } else {
+        Steps.lastOrNull { it < percent } ?: Steps.first()
+    }
+
+    /**
+     * Posición de [percent] en un deslizador de 0 a 1. Es logarítmica: así el 100 % queda
+     * hacia la mitad y no pegado al principio.
+     */
+    fun sliderFraction(percent: Int): Float {
+        val zoom = (percent / 100f).coerceIn(MinZoom, MaxZoom)
+        return ln(zoom / MinZoom) / ln(MaxZoom / MinZoom)
+    }
+
+    /** El porcentaje que corresponde a una posición del deslizador. */
+    fun sliderPercent(fraction: Float): Int =
+        (100f * MinZoom * (MaxZoom / MinZoom).pow(fraction.coerceIn(0f, 1f))).roundToInt()
 
     /** En pantallas muy estrechas el mínimo baja para que siempre se pueda ver la hoja entera. */
     fun minZoom(fit: Float): Float = minOf(MinZoom, fit)

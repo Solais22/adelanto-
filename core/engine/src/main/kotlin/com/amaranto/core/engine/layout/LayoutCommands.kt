@@ -11,14 +11,54 @@ import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Margins
 import com.amaranto.core.model.page.Orientation
+import com.amaranto.core.model.page.PageSetup
+import com.amaranto.core.model.page.PageSize
 import com.amaranto.core.model.page.Section
 import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.style.ParagraphProperties
 
+/** Espacio mínimo para el contenido al cambiar la hoja: una pulgada en cada sentido. */
+private const val MinContent = 1440
+
+/** El lado más largo que admite una hoja: 22 pulgadas. */
+private const val MaxSide = 31680
+
 /** Sección donde está el cursor. */
 private fun EditorState.section(): Section =
     document.sections[document.sectionIndexOf(selection.focus.blockIndex)]
+
+/** La configuración de la hoja donde está el cursor. */
+val EditorState.pageSetup: PageSetup get() = section().pageSetup
+
+/** El texto del encabezado donde está el cursor, sin el número de página. */
+val EditorState.headerText: String get() = textOf(section().header)
+
+/** El texto del pie donde está el cursor, sin el número de página. */
+val EditorState.footerText: String get() = textOf(section().footer)
+
+private fun textOf(part: HeaderFooter?): String =
+    part?.paragraphs.orEmpty().filterNot { it.isPageNumber() }.joinToString("\n") { it.text }
+
+/** La hoja con esos datos, o null si no queda sitio para escribir. */
+private fun PageSetup.changedTo(
+    size: PageSize = this.size,
+    orientation: Orientation = this.orientation,
+    margins: Margins = this.margins,
+): PageSetup? {
+    if (size.width !in MinContent..MaxSide || size.height !in MinContent..MaxSide) return null
+    val width = if (orientation == Orientation.PORTRAIT) size.width else size.height
+    val height = if (orientation == Orientation.PORTRAIT) size.height else size.width
+    if (width - margins.start - margins.end < MinContent) return null
+    if (height - margins.top - margins.bottom < MinContent) return null
+    return copy(size = size, orientation = orientation, margins = margins)
+}
+
+private fun EditorState.changeSetup(change: (PageSetup) -> PageSetup?): CommandResult? {
+    val setup = change(section().pageSetup) ?: return null
+    return updateSection { it.copy(pageSetup = setup) }
+}
 
 private fun EditorState.updateSection(transform: (Section) -> Section): CommandResult {
     val index = document.sectionIndexOf(selection.focus.blockIndex)
@@ -32,7 +72,7 @@ private fun orientation(id: String, title: String, value: Orientation): Command 
     title,
     toggle = { if (it.section().pageSetup.orientation == value) ToggleState.ON else ToggleState.OFF },
 ) { state, _ ->
-    state.updateSection { it.copy(pageSetup = it.pageSetup.copy(orientation = value)) }
+    state.changeSetup { it.changedTo(orientation = value) }
 }
 
 private fun Paragraph.isPageNumber() = runs.any { it.field == FieldType.PAGE_NUMBER }
@@ -67,6 +107,18 @@ internal fun layoutCommands(): List<Command> = listOf(
     },
     orientation("layout.portrait", "Orientación vertical", Orientation.PORTRAIT),
     orientation("layout.landscape", "Orientación horizontal", Orientation.LANDSCAPE),
+    command("layout.pageSize", "Tamaño de papel (en vertical, en twips)") { state, args ->
+        val size = args.expect<CommandArgs.Size>()
+        state.changeSetup { it.changedTo(size = PageSize(size.width, size.height)) }
+    },
+    command("layout.margins", "Márgenes") { state, args ->
+        val margins = args.expect<CommandArgs.PageMargins>().margins
+        state.changeSetup { it.changedTo(margins = margins) }
+    },
+    command("layout.pageColor", "Color de página") { state, args ->
+        val color = args.expect<CommandArgs.Color>().argb
+        state.updateSection { it.copy(pageSetup = it.pageSetup.copy(color = color)) }
+    },
     command("layout.header", "Editar encabezado") { state, args ->
         val text = args.expect<CommandArgs.Text>().value
         state.updateSection { it.copy(header = rewrite(it.header, text)) }
