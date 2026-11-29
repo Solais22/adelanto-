@@ -1,17 +1,19 @@
-# Amaranto · Entrega 1
+# Amaranto · Etapa 2.2
 
-Interfaz de vidrio, componentes, rebote, navegación y pantallas con datos de ejemplo, sobre el
-modelo de documento y el motor de la etapa 2.1.
+Editor de documentos para Android con interfaz de vidrio. Ya se puede escribir en la hoja, con
+zoom, selección, teclado en pantalla y físico, sobre el modelo y el motor de la etapa 2.1.
 
-> El proyecto compila y pasa sus pruebas en GitHub Actions. **Falta probarlo en un teléfono.**
-> Ver "Comprobado y por comprobar".
+> El proyecto compila y pasa sus pruebas en GitHub Actions. **El editor de la etapa 2.2 todavía no
+> se ha probado en un teléfono.** Ver "Comprobado y por comprobar". Los cambios en los documentos
+> se pierden al cerrar la app: guardar en el teléfono llega en la etapa 2.4.
 
 ## Módulos
 
 ```
 app/                    actividad, navegación, barras flotantes, transición al editor
 core/model/             documento inmutable (Kotlin puro)
-core/engine/            Editor, comandos e historial (Kotlin puro)
+core/engine/            Editor, comandos, historial y sesión de teclado (Kotlin puro)
+core/layout/            paginación, posiciones y cuentas del zoom (Kotlin puro)
 core/designsystem/      tokens, tema, vidrio, rebote, componentes e iconos
 core/ui/                piezas que unen datos y diseño (filas de documento, pestañas)
 data/                   modelos, repositorio de ejemplo y preferencias (DataStore)
@@ -19,14 +21,14 @@ feature/home/           Inicio
 feature/library/        Biblioteca
 feature/templates/      Plantillas
 feature/settings/       Ajustes, Apariencia, Edición, Acerca de y laboratorio (solo debug)
-feature/editor/         hoja vacía, destino de la transición compartida
+feature/editor/         hoja, gestos, teclado, barra de formato y búsqueda
 build-logic/            complementos de convención
 gradle/libs.versions.toml
 .github/workflows/      compilación del APK en GitHub
 tools/verificar.sh      compila y prueba sin Gradle la lógica que no usa Android
 ```
 
-`core/layout` y `core/docx` se crearán cuando tengan contenido (maquetación y archivos Word).
+`core/docx` se creará con los archivos de Word (etapa 2.4).
 
 ## Obtener el APK
 
@@ -46,7 +48,7 @@ Abre la carpeta, espera la sincronización y ejecuta la app. Necesitas una versi
 Android Gradle Plugin 9.5 y el SDK 37.1. Por terminal:
 
 ```
-./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test
+./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test
 ```
 
 El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para actualizar también el
@@ -54,23 +56,41 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 
 ## Qué probar en el teléfono
 
+### Editor (etapa 2.2)
+
+Abre **Notas de lectura** para probar con 50 páginas.
+
+| Prueba | Resultado esperado |
+|---|---|
+| Tocar el texto | Aparecen cursor, asa y teclado; la barra B I U queda sobre el teclado |
+| Escribir con Gboard: autocorrección, deslizar y dictar | El texto entra una sola vez y la palabra en curso se subraya |
+| Borrar, Enter dentro de una lista y emojis | La lista continúa; un emoji se borra completo |
+| Dos y tres toques sobre una palabra | Selecciona la palabra y luego el párrafo |
+| Mantener presionado y arrastrar | Selecciona, muestra la lupa (Android 9+) y el menú |
+| Arrastrar un asa hasta el borde | La hoja se desplaza sola y la selección crece |
+| Menú: Cortar, Copiar, Pegar, Formato… | Actúan sobre la selección; pegar en otra app funciona |
+| Pellizcar más allá de 0,5× o 3× y soltar | Se resiste y rebota hasta el límite |
+| Lanzar la hoja hasta el principio o el final | Frena con rebote |
+| Dos toques fuera del texto (margen) | Alterna entre ajustar al ancho y 100 % |
+| Menú ⋮ > Buscar | Salta a cada coincidencia y muestra "2 de 5" |
+| Teclado físico | Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+F, Ctrl+S, Tab, Shift+Tab, flechas |
+| Girar el teléfono | El texto y el cursor se conservan |
+
+### Interfaz (entrega 1)
+
 | Dónde | Prueba | Resultado esperado |
 |---|---|---|
 | Cualquier lista | Arrastrar más allá del borde y soltar | Se estira con resistencia y vuelve con un rebote |
 | Ajustes > Apariencia | Apagar "Rebote al desplazar" | Vuelve el efecto normal de Android |
 | Ajustes del sistema | Activar "Quitar animaciones" | Sin rebote ni animaciones de resorte |
-| Apariencia | Arrastrar "Transparencia del vidrio" | Cambian en vivo las barras y las hojas |
-| Apariencia | Arrastrar "Velocidad de animación" | Cambian la píldora, las transiciones y el rebote |
-| Apariencia | Cambiar tema, acento, estilo y AMOLED; reabrir la app | Los cambios se conservan |
+| Apariencia | Cambiar transparencia, velocidad, tema, acento y estilo | Cambian en vivo y se conservan |
 | Barra inferior | Tocar pestañas | La píldora se desliza y se estira |
-| Inicio o Biblioteca | Desplazar rápido hacia abajo y luego subir | Las barras se ocultan y reaparecen |
 | Biblioteca | Menú de un documento (pulsación larga) | Renombrar, duplicar, favorito, papelera con "Deshacer" |
 | Documento | Abrirlo y usar el gesto Atrás | La miniatura se transforma en la hoja y regresa |
-| Ajustes > Laboratorio | Solo en la versión debug | Rebote, píldora y deslizadores juntos |
 | Accesibilidad | TalkBack y tamaño de letra grande | Controles anunciados y nada cortado |
 
-Los datos son de ejemplo y viven en memoria: al cerrar la app los documentos vuelven al estado
-inicial. Las preferencias sí se guardan.
+Los documentos son de ejemplo y viven en memoria: al cerrar la app vuelven al estado inicial. Las
+preferencias sí se guardan.
 
 ## El vidrio y `HazeState`
 
@@ -86,6 +106,14 @@ inicial. Las preferencias sí se guardan.
 `BounceOverscrollEffect` implementa `OverscrollEffect` (API estable) y se activa para toda la app con
 `LocalOverscrollFactory` en `AmarantoTheme`. La resistencia usa c = 0,55 y al soltar vuelve con un
 resorte.
+
+## El editor (etapa 2.2)
+
+- `core:layout` reparte el documento en páginas; quien mide cada párrafo es una pieza que en
+  Android usa `StaticLayout`. Los párrafos medidos se guardan en caché.
+- Se pagina en un hilo de fondo; si se escribe más rápido, se saltan los pasos intermedios.
+- Solo se dibujan las páginas visibles y una a cada lado. El zoom se aplica al dibujar.
+- `EditorInputConnection` conecta el teclado con `EditorSession`, que no depende de Android.
 
 ## Motor de documentos (etapa 2.1)
 
@@ -128,22 +156,30 @@ Decisiones:
 
 Comprobado:
 
-- El 28 de noviembre de 2026, GitHub Actions compiló el APK de depuración sin avisos de API
-  obsoletas y las pruebas pasaron.
-- 191 pruebas con el compilador de Kotlin (74 del modelo, 81 del motor, 36 de lógica de la app).
+- El 29 de noviembre de 2026, GitHub Actions compiló el APK de depuración y las pruebas pasaron.
+- 259 pruebas con el compilador de Kotlin (74 del modelo, 112 del motor, 33 de maquetación y 40 de
+  la app).
 
-Sin comprobar hasta ejecutarla en un teléfono: aspecto real del desenfoque, orígenes de desenfoque anidados, sensación del rebote, transición
-compartida, gesto Atrás predictivo, TalkBack y rendimiento.
+Sin comprobar hasta ejecutarlo en un teléfono: teclados reales, gestos, lupa, rebote del zoom,
+fluidez con 50 páginas, aspecto del vidrio y TalkBack. La revisión de la etapa está en
+[REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md).
 
 ## Limitaciones actuales
 
-- El editor es una hoja vacía; el texto llega en la etapa 2.2.
+- Los documentos no se guardan en el teléfono hasta la etapa 2.4. Room todavía no se usa.
+- Los documentos nuevos creados desde una plantilla empiezan en blanco.
+- Las fuentes de Office no vienen incluidas: se usan las del sistema, así que los cortes de línea
+  no coinciden con Word.
+- La paginación no controla líneas viudas ni huérfanas y no parte filas de tabla.
+- Las imágenes se muestran como un hueco; los bordes dobles se dibujan sencillos.
+- El teclado no recibe la posición del cursor en pantalla (`CursorAnchorInfo`).
+- Al extender una selección con pulsación larga la hoja no se desplaza sola (con las asas sí).
+- TalkBack todavía no lee el texto de la hoja.
 - Compartir, Guardado y archivos, Copia de seguridad, Registros y el apoyo al desarrollo muestran
-  un aviso: llegan en etapas posteriores o no están configurados.
-- Room todavía no se usa.
+  un aviso.
 - No hay tablas anidadas. Los límites de grafema no cubren las reglas de sílabas hangul ni índicas.
 - Al abrir otro documento se conserva el portapapeles interno, pero sus referencias a listas y
   estilos pertenecen al documento de origen.
-- El control de cambios al escribir y los comentarios llegan en la etapa 3.1; los comandos de
-  archivo, en la 2.4; las macros, en la 3.3.
+- El control de cambios al escribir y los comentarios llegan en la etapa 3.1; las macros, en la 3.3.
+- El proyecto aún no tiene archivo de licencia.
 - El nombre de paquete es `com.amaranto`; se puede cambiar.

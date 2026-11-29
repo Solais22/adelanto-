@@ -75,6 +75,7 @@ class ViewportState(
     private var focus = Offset.Zero
     private var dragging = false
     private var animation: Job? = null
+    private var zoomAnimation: Job? = null
 
     /** Píxeles por unidad de maquetación con el zoom actual. */
     val scale: Float get() = ViewportMath.scale(zoom, density.density)
@@ -280,6 +281,7 @@ class ViewportState(
                 offsetY = fromY + (toY - fromY) * t
             }
         }
+        zoomAnimation = animation
     }
 
     private fun animate(block: suspend () -> Unit) {
@@ -303,7 +305,8 @@ class ViewportState(
 
     /** Desplaza la hoja lo justo para que el cursor quede a la vista. */
     fun reveal(caret: CaretBox) {
-        if (!ready || dragging || caret.page >= stack.count) return
+        // Un zoom a medias no se interrumpe: la hoja quedaría con una escala cualquiera.
+        if (!ready || dragging || zoomAnimation?.isActive == true || caret.page >= stack.count) return
         val top = toScreen(caret.page, caret.x, caret.top)
         val bottom = toScreen(caret.page, caret.x, caret.bottom)
         val margin = with(density) { GlassTokens.Editor.RevealMargin.toPx() }
