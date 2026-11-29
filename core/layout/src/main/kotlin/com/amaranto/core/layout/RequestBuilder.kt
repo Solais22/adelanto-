@@ -1,0 +1,138 @@
+package com.amaranto.core.layout
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.StyleSheet
+import com.amaranto.core.model.style.VerticalPosition
+
+/** Petición de medida de un párrafo y su colocación respecto al ancho disponible. */
+internal data class ParagraphPlan(
+    val request: ParagraphRequest,
+    /** Desplazamiento del borde izquierdo del párrafo respecto al del contenedor. */
+    val left: Float,
+    val spaceBefore: Float,
+    val spaceAfter: Float,
+    val label: LabelPlan? = null,
+)
+
+internal data class LabelPlan(val request: ParagraphRequest, val left: Float)
+
+private const val DefaultFontHalfPoints = 22
+private const val SingleSpacing = 240f
+private const val MinLineSpacing = 0.5f
+private const val MaxLineSpacing = 3f
+private const val MinTextWidthRatio = 2f
+
+/** Colores de los cambios controlados pendientes. */
+private const val InsertionColor = 0xFF2F6FD0.toInt()
+private const val DeletionColor = 0xFFC0392B.toInt()
+
+/** Resuelve la cascada de estilos y las sangrías de un párrafo. */
+internal object RequestBuilder {
+
+    fun style(document: Document, format: CharFormat, styleId: String?, paragraphStyleId: String): TextStyle {
+        val resolved = document.styles.resolveCharFormat(format, styleId, paragraphStyleId)
+        return TextStyle(
+            fontFamily = resolved.fontFamily.orEmpty(),
+            size = LayoutUnits.fromHalfPoints(resolved.fontSizeHalfPoints ?: DefaultFontHalfPoints),
+            bold = resolved.bold == true,
+            italic = resolved.italic == true,
+            underline = resolved.underline == true,
+            strikethrough = resolved.strikethrough == true,
+            verticalPosition = resolved.verticalPosition ?: VerticalPosition.BASELINE,
+            color = resolved.color,
+            highlight = resolved.highlight,
+        )
+    }
+
+    private fun styled(document: Document, paragraph: Paragraph, run: Run, pageNumber: Int?): StyledRun {
+        var style = style(document, run.format, run.styleId, paragraph.styleId)
+        if (run.annotations.insertion != null) style = style.copy(underline = true, color = InsertionColor)
+        if (run.annotations.deletion != null) style = style.copy(strikethrough = true, color = DeletionColor)
+        val text = if (run.field == FieldType.PAGE_NUMBER && pageNumber != null) pageNumber.toString() else run.text
+        return StyledRun(text, style)
+    }
+
+    fun plan(
+        document: Document,
+        paragraph: Paragraph,
+        availableWidth: Float,
+        label: String? = null,
+        pageNumber: Int? = null,
+        inCell: Boolean = false,
+    ): ParagraphPlan {
+        var direct = paragraph.properties
+        // Como el estilo "Tabla con cuadrícula" de Word: dentro de una celda no hay aire extra.
+        if (inCell && paragraph.styleId == StyleSheet.NORMAL) {
+            direct = direct.copy(
+                spaceAfter = direct.spaceAfter ?: 0,
+                lineSpacing = direct.lineSpacing ?: SingleSpacing.toInt(),
+            )
+        }
+        val properties = document.styles.resolveParagraphProperties(direct, paragraph.styleId)
+        val level = properties.numbering?.takeIf { it.numId != 0 }?.let { document.numbering.level(it) }
+
+        val indentStart: Float
+        val firstLine: Float
+        if (level != null) {
+            // En una lista la sangría la fija el nivel, salvo que se haya cambiado a mano.
+            indentStart = LayoutUnits.fromTwips(paragraph.properties.indentStart ?: level.indentStart)
+            firstLine = 0f
+        } else {
+            indentStart = LayoutUnits.fromTwips(properties.indentStart ?: 0)
+            firstLine = LayoutUnits.fromTwips(properties.firstLineIndent ?: 0)
+        }
+        val indentEnd = LayoutUnits.fromTwips(properties.indentEnd ?: 0)
+        val left = indentStart + minOf(0f, firstLine)
+
+        val emptyStyle = style(document, paragraph.markFormat, null, paragraph.styleId)
+        val width = maxOf(availableWidth - left - indentEnd, emptyStyle.size * MinTextWidthRatio)
+        val spacing = ((properties.lineSpacing ?: SingleSpacing.toInt()) / SingleSpacing)
+            .coerceIn(MinLineSpacing, MaxLineSpacing)
+
+        val request = ParagraphRequest(
+            runs = paragraph.runs.map { styled(document, paragraph, it, pageNumber) },
+            emptyStyle = emptyStyle,
+            width = width,
+            alignment = properties.alignment ?: Alignment.START,
+            firstLineIndent = maxOf(0f, firstLine),
+            otherLinesIndent = maxOf(0f, -firstLine),
+            lineSpacing = spacing,
+        )
+
+        val labelPlan = if (level != null && !label.isNullOrEmpty()) {
+            val first = paragraph.runs.firstOrNull()
+            // La viñeta usa el tamaño y color del texto, sin subrayado ni resaltado.
+            val labelStyle = style(
+                document,
+                first?.format ?: paragraph.markFormat,
+                first?.styleId,
+                paragraph.styleId,
+            ).copy(underline = false, strikethrough = false, highlight = null)
+            val hanging = LayoutUnits.fromTwips(level.hanging)
+            LabelPlan(
+                ParagraphRequest(
+                    runs = listOf(StyledRun(label, labelStyle)),
+                    emptyStyle = labelStyle,
+                    width = maxOf(hanging, labelStyle.size * label.length),
+                    lineSpacing = spacing,
+                ),
+                left = indentStart - hanging,
+            )
+        } else {
+            null
+        }
+
+        return ParagraphPlan(
+            request = request,
+            left = left,
+            spaceBefore = LayoutUnits.fromTwips(properties.spaceBefore ?: 0),
+            spaceAfter = LayoutUnits.fromTwips(properties.spaceAfter ?: 0),
+            label = labelPlan,
+        )
+    }
+}

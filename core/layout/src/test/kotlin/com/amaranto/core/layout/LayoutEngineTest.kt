@@ -1,0 +1,228 @@
+package com.amaranto.core.layout
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableCell
+import com.amaranto.core.model.block.TableRow
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.list.ListKind
+import com.amaranto.core.model.list.Numbering
+import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.NumberingRef
+import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.StyleSheet
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LayoutEngineTest {
+
+    @Test
+    fun `un documento vacio tiene una pagina con una linea`() {
+        val layout = layoutOf(documentOf(p("")))
+        assertEquals(1, layout.pages.size)
+        val fragment = layout.pages[0].fragments.single() as TextFragment
+        assertEquals(1, fragment.measured.lines.size)
+        assertEquals(40f, fragment.x)
+        assertEquals(40f, fragment.bounds.top)
+    }
+
+    @Test
+    fun `un parrafo largo se reparte entre paginas por lineas`() {
+        // Tres líneas de 20 caracteres en páginas de dos líneas.
+        val text = "a".repeat(19) + " " + "b".repeat(19) + " " + "c".repeat(5)
+        val layout = layoutOf(documentOf(p(text)))
+        assertEquals(2, layout.pages.size)
+        val first = layout.pages[0].fragments.single() as TextFragment
+        val second = layout.pages[1].fragments.single() as TextFragment
+        assertEquals(0 to 1, first.firstLine to first.lastLine)
+        assertEquals(2 to 2, second.firstLine to second.lastLine)
+        assertTrue(first.isStart && !first.isEnd && second.isEnd)
+        // La parte que continúa se dibuja desde el margen superior de su página.
+        assertEquals(40f, second.lineTop(2))
+    }
+
+    @Test
+    fun `el espacio entre parrafos no se aplica al principio de la pagina`() {
+        val spaced = ParagraphProperties(spaceBefore = 100)
+        val layout = layoutOf(documentOf(p("uno", spaced), p("dos", spaced)))
+        val fragments = layout.pages[0].fragments
+        assertEquals(40f, fragments[0].bounds.top)
+        assertEquals(40f + 40f + 20f, fragments[1].bounds.top)
+    }
+
+    @Test
+    fun `el salto de pagina manda lo siguiente a otra hoja`() {
+        val layout = layoutOf(documentOf(p("uno"), PageBreak, p("dos")))
+        assertEquals(2, layout.pages.size)
+        assertTrue(layout.pages[0].fragments.last() is BreakFragment)
+        assertEquals(listOf("dos"), layout.bodyText(1))
+    }
+
+    @Test
+    fun `cada seccion empieza en una pagina nueva`() {
+        val document = Document(
+            listOf(Section(listOf(p("uno")), smallPage), Section(listOf(p("dos")), smallPage)),
+            plainStyles,
+        )
+        val layout = layoutOf(document)
+        assertEquals(2, layout.pages.size)
+        assertEquals(listOf("dos"), layout.bodyText(1))
+    }
+
+    @Test
+    fun `las sangrias mueven y estrechan el parrafo`() {
+        val properties = ParagraphProperties(indentStart = 500, indentEnd = 500, firstLineIndent = -200)
+        val layout = layoutOf(documentOf(p("hola", properties)))
+        val fragment = layout.pages[0].fragments.single() as TextFragment
+        // Margen 40 + sangría 100 - francesa 40.
+        assertEquals(100f, fragment.x)
+        // 400 - 100 de la derecha - 60 a la izquierda.
+        assertEquals(240f, fragment.bounds.width)
+        assertEquals(0f, fragment.measured.caretX(0, 0))
+    }
+
+    @Test
+    fun `las listas dibujan su numero en la sangria francesa`() {
+        val (numbering, numId) = Numbering().addList(ListKind.DECIMAL)
+        val item = ParagraphProperties(numbering = NumberingRef(numId))
+        val document = documentOf(p("uno", item), p("dos", item)).copy(numbering = numbering)
+        val layout = layoutOf(document)
+        val fragments = layout.pages.flatMap { it.fragments }.filterIsInstance<TextFragment>()
+        val labels = fragments.filter { it.role == TextRole.LIST_LABEL }
+        assertEquals(listOf("1.", "2."), labels.map { it.text })
+        val body = fragments.first { it.role == TextRole.BODY }
+        // 720 twips de sangría = 144 unidades; la etiqueta queda 72 a la izquierda.
+        assertEquals(40f + 144f, body.x)
+        assertEquals(body.x - 72f, labels.first().x)
+        assertEquals(body.lineTop(0), labels.first().lineTop(0))
+    }
+
+    @Test
+    fun `una imagen se reduce hasta caber y pasa a la pagina siguiente si hace falta`() {
+        val layout = layoutOf(documentOf(p("uno"), Image("m", width = 4000, height = 1000)))
+        assertEquals(2, layout.pages.size)
+        val image = layout.pages[1].fragments.single() as ImageFragment
+        assertEquals(400f, image.bounds.width)
+        assertEquals(100f, image.bounds.height)
+    }
+
+    @Test
+    fun `las tablas colocan cada celda en su columna`() {
+        val table = Table(
+            columnWidths = listOf(1000, 1000),
+            rows = listOf(
+                TableRow(listOf(TableCell(listOf(p("A"))), TableCell(listOf(p("B"))))),
+                TableRow(listOf(TableCell(listOf(p("C"))), TableCell(listOf(p("D"))))),
+            ),
+        )
+        val layout = layoutOf(documentOf(table))
+        val cells = layout.pages.flatMap { it.fragments }.filterIsInstance<CellFragment>()
+        assertEquals(4, cells.size)
+        assertEquals(cells[0].bounds.right, cells[1].bounds.left)
+        assertEquals(1, layout.pages.size)
+        assertEquals(listOf("A", "B", "C", "D"), layout.bodyText(0))
+    }
+
+    @Test
+    fun `una tabla ancha se encoge y las filas saltan de pagina enteras`() {
+        val row = TableRow(listOf(TableCell(listOf(p("x"))), TableCell(listOf(p("y")))))
+        val table = Table(listOf(2000, 2000), listOf(row, row, row))
+        val layout = layoutOf(documentOf(table))
+        assertEquals(2, layout.pages.size)
+        val last = layout.pages[1].fragments.filterIsInstance<CellFragment>().last()
+        assertEquals(440f, last.bounds.right)
+    }
+
+    @Test
+    fun `una celda combinada hacia abajo no repite el borde ni el contenido`() {
+        val table = Table(
+            listOf(1000),
+            listOf(
+                TableRow(listOf(TableCell(listOf(p("A")), verticalMerge = VerticalMerge.RESTART))),
+                TableRow(listOf(TableCell(listOf(p("")), verticalMerge = VerticalMerge.CONTINUE))),
+            ),
+        )
+        val layout = layoutOf(documentOf(table))
+        val cells = layout.pages.flatMap { it.fragments }.filterIsInstance<CellFragment>()
+        assertNull(cells[0].bottom)
+        assertNull(cells[1].top)
+        assertNotNull(cells[1].bottom)
+        assertEquals(listOf("A"), layout.bodyText(0))
+    }
+
+    @Test
+    fun `encabezado y pie se repiten con el numero de pagina`() {
+        val footer = HeaderFooter(
+            listOf(
+                Paragraph(
+                    listOf(Run("1", field = FieldType.PAGE_NUMBER)),
+                    properties = ParagraphProperties(alignment = Alignment.CENTER),
+                ),
+            ),
+        )
+        val document = Document(
+            listOf(
+                Section(
+                    listOf(p("uno"), PageBreak, p("dos")),
+                    smallPage,
+                    header = HeaderFooter(listOf(p("Informe"))),
+                    footer = footer,
+                ),
+            ),
+            plainStyles,
+        )
+        val layout = layoutOf(document)
+        val margins = layout.pages.map { page ->
+            page.fragments.filterIsInstance<TextFragment>().filter { it.role != TextRole.BODY }.map { it.text }
+        }
+        assertEquals(listOf(listOf("Informe", "1"), listOf("Informe", "2")), margins)
+    }
+
+    @Test
+    fun `los cambios controlados se ven marcados`() {
+        val document = documentOf(p("a")).let {
+            val revision = com.amaranto.core.model.review.Revision(1, "x", 0)
+            val annotations = com.amaranto.core.model.review.RunAnnotations(deletion = revision)
+            it.replaceBlock(0, Paragraph(listOf(Run("a", annotations = annotations))))
+        }
+        val engine = LayoutEngine { request ->
+            assertTrue(request.runs.single().style.strikethrough)
+            MonoMeasurer.measure(request)
+        }
+        engine.layout(document)
+        assertEquals(1, engine.measureCount)
+    }
+
+    @Test
+    fun `al editar solo se vuelve a medir el parrafo que cambio`() {
+        val engine = LayoutEngine(MonoMeasurer)
+        val document = documentOf(*Array(30) { p("párrafo $it") })
+        engine.layout(document)
+        assertEquals(30, engine.measureCount)
+        engine.layout(document.replaceBlock(3, p("distinto")))
+        assertEquals(31, engine.measureCount)
+        // Dos párrafos idénticos comparten la medida.
+        engine.layout(document.replaceBlock(3, p("párrafo 4")))
+        assertEquals(31, engine.measureCount)
+    }
+
+    @Test
+    fun `cambiar un estilo vuelve a medir`() {
+        val engine = LayoutEngine(MonoMeasurer)
+        val document = documentOf(p("uno"))
+        engine.layout(document)
+        val bigger = plainStyles.copy(defaultCharFormat = StyleSheet.DEFAULT_CHAR.copy(fontSizeHalfPoints = 40))
+        engine.layout(document.copy(styles = bigger))
+        assertEquals(2, engine.measureCount)
+    }
+}

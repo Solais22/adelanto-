@@ -23,6 +23,7 @@ import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.position.Selection
 import com.amaranto.core.model.text.Graphemes
+import com.amaranto.core.model.text.substringByCodePoints
 
 /** Escribe [text] sobre la selección; cada salto de línea crea un párrafo. */
 internal fun EditorState.type(text: String): EditorState {
@@ -54,6 +55,49 @@ private fun insertText(state: EditorState, args: CommandArgs): CommandResult? {
     val next = state.type(text)
     val grouping = if ('\n' in text) Grouping.None else Grouping.Typing(text)
     val list = if (text == " " && state.selection.isCollapsed) next.autoList() else null
+    return CommandResult(next, grouping, followUp = list)
+}
+
+/**
+ * Sustituye un tramo por otro texto, que es lo que hace un teclado al componer o corregir.
+ * Dentro de un párrafo solo cambia lo que de verdad es distinto, para conservar el formato
+ * del resto.
+ */
+private fun replaceText(state: EditorState, args: CommandArgs): CommandResult? {
+    val request = args.expect<CommandArgs.Replace>()
+    var from = request.range.start
+    var to = request.range.end
+    var insert = request.text.replace("\r\n", "\n")
+    var kept = 0
+    val paragraph = state.document.paragraphAt(from)
+    if (paragraph != null && '\n' !in insert && from.copy(offset = 0) == to.copy(offset = 0)) {
+        val old = paragraph.text.substringByCodePoints(from.offset, to.offset).codePoints().toArray()
+        val new = insert.codePoints().toArray()
+        val shortest = minOf(old.size, new.size)
+        var prefix = 0
+        while (prefix < shortest && old[prefix] == new[prefix]) prefix++
+        var suffix = 0
+        while (suffix < shortest - prefix && old[old.size - 1 - suffix] == new[new.size - 1 - suffix]) suffix++
+        from = from.copy(offset = from.offset + prefix)
+        to = to.copy(offset = to.offset - suffix)
+        insert = String(new, prefix, new.size - prefix - suffix)
+        kept = suffix
+    }
+    if (from == to && insert.isEmpty()) {
+        val end = Selection(from.copy(offset = from.offset + kept))
+        if (state.selection == end) return null
+        return CommandResult(state.copy(selection = end, typingFormat = null))
+    }
+    // El formato elegido a mano solo vale si se escribe justo donde está el cursor.
+    val typing = state.typingFormat.takeIf { state.selection == Selection(from) }
+    val base = state.copy(selection = Selection(from, to), typingFormat = typing)
+    var next = if (insert.isEmpty()) base.deleteSelection() else base.type(insert)
+    if (kept > 0) {
+        val cursor = next.selection.start
+        next = next.copy(selection = Selection(cursor.copy(offset = cursor.offset + kept)))
+    }
+    val grouping = if ('\n' in insert) Grouping.None else Grouping.Typing(insert)
+    val list = if (insert == " " && request.range.isEmpty) next.autoList() else null
     return CommandResult(next, grouping, followUp = list)
 }
 
@@ -161,6 +205,7 @@ private fun deleteForward(state: EditorState): CommandResult? {
 
 internal fun textCommands(): List<Command> = listOf(
     command("edit.insertText", "Escribir texto", execute = ::insertText),
+    command("edit.replaceText", "Sustituir texto", execute = ::replaceText),
     command("edit.newParagraph", "Nuevo párrafo", "Enter") { state, _ -> newParagraph(state) },
     command("edit.deleteBackward", "Borrar hacia atrás", "Backspace") { state, _ -> deleteBackward(state) },
     command("edit.deleteForward", "Borrar hacia delante", "Delete") { state, _ -> deleteForward(state) },

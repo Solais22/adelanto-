@@ -1,0 +1,358 @@
+package com.amaranto.core.layout
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.list.ListLabels
+import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.position.CellAddress
+import com.amaranto.core.model.position.DocPosition
+import java.util.IdentityHashMap
+
+/**
+ * Reparte un documento en páginas. Recuerda las medidas de la pasada anterior, así que al
+ * escribir solo se vuelve a medir el párrafo que cambió. No es seguro entre hilos: úsese
+ * siempre desde el mismo hilo de fondo.
+ */
+class LayoutEngine(private val measurer: ParagraphMeasurer) {
+
+    private var measured = HashMap<ParagraphRequest, MeasuredParagraph>()
+    private var used = HashMap<ParagraphRequest, MeasuredParagraph>()
+
+    /** Párrafos medidos de verdad desde que se creó el motor. */
+    var measureCount: Int = 0
+        private set
+
+    fun layout(document: Document): DocumentLayout {
+        used = HashMap(measured.size)
+        val labels = ListLabels.compute(document)
+        val pages = ArrayList<PageBuilder>()
+        var blockIndex = 0
+        document.sections.forEachIndexed { sectionIndex, section ->
+            startSection(pages, sectionIndex, section)
+            for (block in section.blocks) {
+                val position = DocPosition(blockIndex, 0)
+                when (block) {
+                    is Paragraph -> placeParagraph(pages, document, block, position, labels[position])
+                    is PageBreak -> placeBreak(pages, position)
+                    is Image -> placeImage(pages, block, position)
+                    is Table -> placeTable(pages, document, block, blockIndex, labels)
+                }
+                blockIndex++
+            }
+        }
+        pages.forEachIndexed { index, page -> placeHeaderAndFooter(document, page, index) }
+        measured = used
+        return DocumentLayout(document, pages.map { PageLayout(it.section.pageSetup, it.fragments) })
+    }
+
+    private fun measure(request: ParagraphRequest): MeasuredParagraph =
+        used[request] ?: (
+            measured[request] ?: measurer.measure(request).also { measureCount++ }
+            ).also { used[request] = it }
+
+    /** Página en construcción. [y] es donde empieza el siguiente elemento. */
+    private class PageBuilder(val sectionIndex: Int, val section: Section) {
+        private val setup = section.pageSetup
+        val contentLeft = LayoutUnits.fromTwips(setup.margins.start)
+        val contentTop = LayoutUnits.fromTwips(setup.margins.top)
+        val contentWidth = LayoutUnits.fromTwips(setup.contentWidth)
+        val contentHeight = LayoutUnits.fromTwips(setup.contentHeight)
+        val limit = contentTop + contentHeight
+        val fragments = ArrayList<Fragment>()
+        var y = contentTop
+        var hasContent = false
+
+        fun next() = PageBuilder(sectionIndex, section)
+    }
+
+    private fun startSection(pages: MutableList<PageBuilder>, index: Int, section: Section) {
+        val current = pages.lastOrNull()
+        val page = PageBuilder(index, section)
+        // Una página que aún está en blanco adopta la sección nueva.
+        if (current != null && !current.hasContent) pages[pages.lastIndex] = page else pages.add(page)
+    }
+
+    private fun newPage(pages: MutableList<PageBuilder>): PageBuilder = pages.last().next().also { pages.add(it) }
+
+    private fun placeParagraph(
+        pages: MutableList<PageBuilder>,
+        document: Document,
+        paragraph: Paragraph,
+        position: DocPosition,
+        label: String?,
+    ) {
+        var page = pages.last()
+        val plan = RequestBuilder.plan(document, paragraph, page.contentWidth, label)
+        val result = measure(plan.request)
+        if (page.hasContent) page.y += plan.spaceBefore
+        val lines = result.lines
+        var first = 0
+        while (first < lines.size) {
+            val top = lines[first].top
+            fun bottomOf(line: Int): Float {
+                val bottom = if (line == lines.lastIndex) maxOf(result.height, lines[line].bottom) else lines[line].bottom
+                return page.y + bottom - top
+            }
+            if (bottomOf(first) > page.limit + Tolerance && page.hasContent) {
+                page = newPage(pages)
+                continue
+            }
+            var last = first
+            while (last < lines.lastIndex && bottomOf(last + 1) <= page.limit + Tolerance) last++
+            val bottom = bottomOf(last)
+            val x = page.contentLeft + plan.left
+            if (first == 0) plan.label?.let { page.fragments.add(labelFragment(it, result, position, page)) }
+            page.fragments.add(
+                TextFragment(
+                    position = position,
+                    text = paragraph.text,
+                    measured = result,
+                    firstLine = first,
+                    lastLine = last,
+                    x = x,
+                    paragraphTop = page.y - top,
+                    bounds = LayoutRect(x, page.y, x + plan.request.width, page.y + lines[last].bottom - top),
+                ),
+            )
+            page.hasContent = true
+            page.y = bottom
+            first = last + 1
+            if (first < lines.size) page = newPage(pages)
+        }
+        page.y += plan.spaceAfter
+    }
+
+    /** Viñeta o número, alineado con la línea base de la primera línea. */
+    private fun labelFragment(
+        label: LabelPlan,
+        text: MeasuredParagraph,
+        position: DocPosition,
+        page: PageBuilder,
+    ): TextFragment = labelFragment(label, text, position, page.contentLeft, page.y)
+
+    private fun labelFragment(
+        label: LabelPlan,
+        text: MeasuredParagraph,
+        position: DocPosition,
+        containerLeft: Float,
+        paragraphTop: Float,
+    ): TextFragment {
+        val result = measure(label.request)
+        val textLine = text.lines.first()
+        val labelLine = result.lines.first()
+        val top = paragraphTop + (textLine.baseline - textLine.top) - labelLine.baseline
+        val x = containerLeft + label.left
+        return TextFragment(
+            position = position,
+            text = label.request.text,
+            measured = result,
+            firstLine = 0,
+            lastLine = 0,
+            x = x,
+            paragraphTop = top,
+            bounds = LayoutRect(x, top + labelLine.top, x + label.request.width, top + labelLine.bottom),
+            role = TextRole.LIST_LABEL,
+        )
+    }
+
+    private fun placeBreak(pages: MutableList<PageBuilder>, position: DocPosition) {
+        val page = pages.last()
+        val top = minOf(page.y, page.limit - BreakHeight)
+        page.fragments.add(
+            BreakFragment(
+                position,
+                LayoutRect(page.contentLeft, top, page.contentLeft + page.contentWidth, top + BreakHeight),
+            ),
+        )
+        page.hasContent = true
+        newPage(pages)
+    }
+
+    private fun fit(image: Image, maxWidth: Float, maxHeight: Float): Pair<Float, Float> {
+        val width = LayoutUnits.fromTwips(image.width)
+        val height = LayoutUnits.fromTwips(image.height)
+        val scale = minOf(1f, maxWidth / width, maxHeight / height)
+        return width * scale to height * scale
+    }
+
+    private fun placeImage(pages: MutableList<PageBuilder>, image: Image, position: DocPosition) {
+        var page = pages.last()
+        var size = fit(image, page.contentWidth, page.contentHeight)
+        if (page.y + size.second > page.limit + Tolerance && page.hasContent) {
+            page = newPage(pages)
+            size = fit(image, page.contentWidth, page.contentHeight)
+        }
+        val (width, height) = size
+        page.fragments.add(
+            ImageFragment(position, image, LayoutRect(page.contentLeft, page.y, page.contentLeft + width, page.y + height)),
+        )
+        page.hasContent = true
+        page.y += height
+    }
+
+    /** Contenido de una celda, con posiciones relativas a la parte superior de la fila. */
+    private class CellContent(val height: Float, val place: (top: Float, into: MutableList<Fragment>) -> Unit)
+
+    private fun layoutCell(
+        document: Document,
+        table: Table,
+        blockIndex: Int,
+        row: Int,
+        cell: Int,
+        left: Float,
+        width: Float,
+        labels: Map<DocPosition, String>,
+    ): CellContent {
+        val source = table.cell(row, cell)
+        if (source.verticalMerge == VerticalMerge.CONTINUE) return CellContent(0f) { _, _ -> }
+        val inner = maxOf(1f, width - 2 * CellPadding)
+        val innerLeft = left + CellPadding
+        val items = ArrayList<(Float, MutableList<Fragment>) -> Unit>()
+        var height = 0f
+        source.blocks.forEachIndexed { index, block ->
+            val position = DocPosition(blockIndex, 0, CellAddress(row, cell, index))
+            when (block) {
+                is Paragraph -> {
+                    val plan = RequestBuilder.plan(document, block, inner, labels[position], inCell = true)
+                    val result = measure(plan.request)
+                    height += plan.spaceBefore
+                    val offset = height
+                    items.add { top, into ->
+                        val y = top + offset
+                        plan.label?.let { into.add(labelFragment(it, result, position, innerLeft, y)) }
+                        val x = innerLeft + plan.left
+                        into.add(
+                            TextFragment(
+                                position = position,
+                                text = block.text,
+                                measured = result,
+                                firstLine = 0,
+                                lastLine = result.lines.lastIndex,
+                                x = x,
+                                paragraphTop = y,
+                                bounds = LayoutRect(x, y, x + plan.request.width, y + result.height),
+                            ),
+                        )
+                    }
+                    height += result.height + plan.spaceAfter
+                }
+                is Image -> {
+                    val (w, h) = fit(block, inner, Float.MAX_VALUE)
+                    val offset = height
+                    items.add { top, into ->
+                        val y = top + offset
+                        into.add(ImageFragment(position, block, LayoutRect(innerLeft, y, innerLeft + w, y + h)))
+                    }
+                    height += h
+                }
+                // Las celdas no admiten tablas ni saltos de página.
+                is Table, is PageBreak -> Unit
+            }
+        }
+        return CellContent(height) { top, into -> items.forEach { it(top, into) } }
+    }
+
+    /** Las filas no se parten entre páginas; una más alta que la página sobresale por abajo. */
+    private fun placeTable(
+        pages: MutableList<PageBuilder>,
+        document: Document,
+        table: Table,
+        blockIndex: Int,
+        labels: Map<DocPosition, String>,
+    ) {
+        var page = pages.last()
+        val widths = table.columnWidths.map { LayoutUnits.fromTwips(it) }
+        val scale = minOf(1f, page.contentWidth / widths.sum())
+        val edges = widths.runningFold(0f) { sum, width -> sum + width * scale }
+        table.rows.forEachIndexed { r, row ->
+            val columns = row.cells.indices.map { c ->
+                val start = row.gridStart(c)
+                edges[start] to edges[start + row.cells[c].gridSpan]
+            }
+            val contents = row.cells.indices.map { c ->
+                val (from, to) = columns[c]
+                layoutCell(document, table, blockIndex, r, c, page.contentLeft + from, to - from, labels)
+            }
+            val height = maxOf(contents.maxOf { it.height }, MinRowHeight)
+            if (page.y + height > page.limit + Tolerance && page.hasContent) page = newPage(pages)
+            row.cells.forEachIndexed { c, cell ->
+                val (from, to) = columns[c]
+                val below = table.rows.getOrNull(r + 1)?.cellMatching(row.gridStart(c), cell.gridSpan)
+                page.fragments.add(
+                    CellFragment(
+                        position = DocPosition(blockIndex, 0, CellAddress(r, c, 0)),
+                        bounds = LayoutRect(page.contentLeft + from, page.y, page.contentLeft + to, page.y + height),
+                        shading = cell.shading,
+                        top = cell.borders.top.takeIf { cell.verticalMerge != VerticalMerge.CONTINUE },
+                        bottom = cell.borders.bottom.takeIf { below?.verticalMerge != VerticalMerge.CONTINUE },
+                        start = cell.borders.start,
+                        end = cell.borders.end,
+                    ),
+                )
+                contents[c].place(page.y, page.fragments)
+            }
+            page.hasContent = true
+            page.y += height
+        }
+    }
+
+    private fun placeHeaderAndFooter(document: Document, page: PageBuilder, index: Int) {
+        val setup = page.section.pageSetup
+        val number = index + 1
+        page.section.header?.let { header ->
+            placeMargin(document, page, header, number, HeaderDistance, TextRole.HEADER)
+        }
+        page.section.footer?.let { footer ->
+            val height = footer.paragraphs.sumOf {
+                measure(RequestBuilder.plan(document, it, page.contentWidth, pageNumber = number).request)
+                    .height.toDouble()
+            }.toFloat()
+            val top = LayoutUnits.fromTwips(setup.height) - HeaderDistance - height
+            placeMargin(document, page, footer, number, top, TextRole.FOOTER)
+        }
+    }
+
+    private fun placeMargin(
+        document: Document,
+        page: PageBuilder,
+        content: HeaderFooter,
+        number: Int,
+        top: Float,
+        role: TextRole,
+    ) {
+        var y = top
+        for (paragraph in content.paragraphs) {
+            val plan = RequestBuilder.plan(document, paragraph, page.contentWidth, pageNumber = number)
+            val result = measure(plan.request)
+            val x = page.contentLeft + plan.left
+            page.fragments.add(
+                TextFragment(
+                    position = DocPosition(0, 0),
+                    text = plan.request.text,
+                    measured = result,
+                    firstLine = 0,
+                    lastLine = result.lines.lastIndex,
+                    x = x,
+                    paragraphTop = y,
+                    bounds = LayoutRect(x, y, x + plan.request.width, y + result.height),
+                    role = role,
+                ),
+            )
+            y += result.height
+        }
+    }
+
+    private companion object {
+        const val Tolerance = 0.5f
+        val BreakHeight = LayoutUnits.fromTwips(240)
+        val CellPadding = LayoutUnits.fromTwips(108)
+        val MinRowHeight = LayoutUnits.fromTwips(200)
+        val HeaderDistance = LayoutUnits.fromTwips(720)
+    }
+}

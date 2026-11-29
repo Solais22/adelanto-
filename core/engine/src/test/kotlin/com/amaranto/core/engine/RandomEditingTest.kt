@@ -6,6 +6,7 @@ import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.list.ListLabels
 import com.amaranto.core.model.position.DocPosition
+import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.position.Selection
 import kotlin.random.Random
 import kotlin.test.Test
@@ -31,7 +32,15 @@ class RandomEditingTest {
         }
     }
 
-    private fun randomArgs(id: String, random: Random): CommandArgs = when (id) {
+    private fun randomArgs(id: String, editor: Editor, random: Random): CommandArgs = when (id) {
+        "edit.replaceText" -> {
+            val first = randomPosition(editor, random)
+            val second = if (random.nextBoolean()) first else randomPosition(editor, random)
+            CommandArgs.Replace(
+                DocRange(minOf(first, second), maxOf(first, second)),
+                listOf("", "a", " ", "hola", "😀", "\n", "x\ny").random(random),
+            )
+        }
         "edit.insertText" -> CommandArgs.Text(listOf("a", " ", "hola ", "😀", "\n", "- ", "1.", "é").random(random))
         "edit.findNext", "edit.replace", "edit.replaceAll" ->
             CommandArgs.Find(listOf("a", "ho", " ").random(random), listOf("", "aa", "b").random(random))
@@ -73,7 +82,7 @@ class RandomEditingTest {
                     trace.add("select $anchor $focus")
                 }
                 val id = if (random.nextBoolean()) typical.random(random) else ids.random(random)
-                val args = randomArgs(id, random)
+                val args = randomArgs(id, editor, random)
                 trace.add("$id $args")
                 try {
                     editor.execute(id, args)

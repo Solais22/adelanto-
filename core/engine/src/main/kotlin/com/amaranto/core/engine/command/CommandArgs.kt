@@ -6,6 +6,7 @@ import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.page.PageSetup
+import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.position.Selection
 import com.amaranto.core.model.search.SearchOptions
 import com.amaranto.core.model.style.Style
@@ -17,6 +18,7 @@ sealed interface CommandArgs {
     data class Number(val value: Int) : CommandArgs
     data class Color(val argb: Int?) : CommandArgs
     data class Select(val selection: Selection) : CommandArgs
+    data class Replace(val range: DocRange, val text: String) : CommandArgs
     data class Fragment(val blocks: List<Block>) : CommandArgs
     data class Find(
         val query: String,

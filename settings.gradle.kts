@@ -18,7 +18,7 @@ dependencyResolutionManagement {
 rootProject.name = "Amaranto"
 
 include(":app")
-include(":core:model", ":core:engine", ":core:designsystem", ":core:ui")
+include(":core:model", ":core:engine", ":core:layout", ":core:designsystem", ":core:ui")
 include(":data")
 include(":feature:home", ":feature:library", ":feature:templates", ":feature:settings", ":feature:editor")
-// core:layout y core:docx se crean cuando tengan contenido (maquetación y archivos Word).
+// core:docx se crea cuando tenga contenido (archivos Word, etapa 2.4).
