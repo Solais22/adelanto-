@@ -219,6 +219,9 @@ object GlassTokens {
         val RibbonMaxHeight = 232.dp
         /** Alto máximo de la bandeja que se despliega sobre la píldora del teclado. */
         val TrayMaxHeight = 160.dp
+        /** Lado de cada casilla de la cuadrícula de tabla y su esquina. */
+        val TableCell = 28.dp
+        val TableCellCorner = 6.dp
         val PagePadding = 16.dp
         /** Hueco bajo la última hoja para que el indicador de página no tape el texto. */
         val PillSpace = 56.dp

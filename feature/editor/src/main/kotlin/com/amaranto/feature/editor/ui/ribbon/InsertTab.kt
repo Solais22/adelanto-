@@ -1,7 +1,21 @@
 package com.amaranto.feature.editor.ui.ribbon
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.designsystem.motion.pressClickable
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
+import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.feature.editor.ui.EditorDialog
@@ -11,6 +25,10 @@ private val TableRows = 1..20
 
 /** Más columnas no caben con comodidad en una hoja vista en el teléfono. */
 private val TableColumns = 1..8
+
+/** Lo que se puede elegir de un toque; lo que pase de aquí, con los botones de más y menos. */
+private const val GridRows = 4
+private const val GridColumns = 7
 
 @Composable
 internal fun InsertTab(host: EditorHost) {
@@ -71,7 +89,19 @@ internal fun InsertTab(host: EditorHost) {
 private fun TableSection(host: EditorHost) {
     val ribbon = host.ui.ribbon
     val state = host.state("insert.table")
-    RibbonSection("Tabla") {
+    RibbonSection("Tabla · ${ribbon.tableColumns} × ${ribbon.tableRows}") {
+        TableGrid(ribbon)
+        // El botón va junto a la cuadrícula para que se vea sin desplazar el panel.
+        RibbonRow {
+            RibbonPill(
+                "Insertar tabla",
+                onClick = {
+                    host.run("insert.table", CommandArgs.TableSize(ribbon.tableRows, ribbon.tableColumns))
+                },
+                icon = AmarantoIcons.Table,
+                enabled = state.enabled,
+            )
+        }
         RibbonRow {
             Stepper(
                 name = "filas",
@@ -87,15 +117,48 @@ private fun TableSection(host: EditorHost) {
                 onMore = { ribbon.tableColumns = (ribbon.tableColumns + 1).coerceIn(TableColumns) },
             )
         }
-        RibbonRow {
-            RibbonPill(
-                "Insertar tabla",
-                onClick = {
-                    host.run("insert.table", CommandArgs.TableSize(ribbon.tableRows, ribbon.tableColumns))
-                },
-                icon = AmarantoIcons.Table,
-                enabled = state.enabled,
-            )
+    }
+}
+
+/**
+ * Cuadrícula para elegir el tamaño: tocar una casilla marca desde la esquina hasta ella. Los
+ * lectores de pantalla la pasan por alto y usan los botones de filas y columnas.
+ */
+@Composable
+private fun TableGrid(ribbon: RibbonState) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(GlassTokens.Editor.TableCellCorner)
+    Column(
+        modifier = Modifier
+            .padding(horizontal = GlassTokens.Space.S)
+            .clearAndSetSemantics { },
+        verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+    ) {
+        repeat(GridRows) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs)) {
+                repeat(GridColumns) { column ->
+                    val chosen = row < ribbon.tableRows && column < ribbon.tableColumns
+                    Box(
+                        Modifier
+                            .pressClickable(
+                                onClick = {
+                                    ribbon.tableRows = row + 1
+                                    ribbon.tableColumns = column + 1
+                                },
+                            )
+                            .size(GlassTokens.Editor.TableCell)
+                            .background(
+                                if (chosen) {
+                                    palette.accent
+                                } else {
+                                    GlassTokens.Colors.GlassWhite.copy(alpha = GlassTokens.Alpha.FaintChip)
+                                },
+                                shape,
+                            )
+                            .border(GlassTokens.Stroke.Hairline, palette.divider, shape),
+                    )
+                }
+            }
         }
     }
 }
