@@ -1,11 +1,11 @@
-# Amaranto · Etapa 2.2
+# Amaranto · Etapa 2.3
 
-Editor de documentos para Android con interfaz de vidrio. Ya se puede escribir en la hoja, con
-zoom, selección, teclado en pantalla y físico, sobre el modelo y el motor de la etapa 2.1.
+Editor de documentos para Android con interfaz de vidrio. Se escribe en la hoja, con zoom,
+selección y teclado en pantalla o físico, y se da formato con la cinta de herramientas.
 
-> El proyecto compila y pasa sus pruebas en GitHub Actions. **El editor de la etapa 2.2 todavía no
-> se ha probado en un teléfono.** Ver "Comprobado y por comprobar". Los cambios en los documentos
-> se pierden al cerrar la app: guardar en el teléfono llega en la etapa 2.4.
+> El proyecto compila y pasa sus pruebas en GitHub Actions. **El editor (etapas 2.2 y 2.3) todavía
+> no se ha probado en un teléfono.** Ver "Comprobado y por comprobar". Los cambios en los
+> documentos se pierden al cerrar la app: guardar en el teléfono llega en la etapa 2.4.
 
 ## Módulos
 
@@ -21,7 +21,7 @@ feature/home/           Inicio
 feature/library/        Biblioteca
 feature/templates/      Plantillas
 feature/settings/       Ajustes, Apariencia, Edición, Acerca de y laboratorio (solo debug)
-feature/editor/         hoja, gestos, teclado, barra de formato y búsqueda
+feature/editor/         hoja, gestos, teclado, cinta, píldora del teclado y búsqueda
 build-logic/            complementos de convención
 gradle/libs.versions.toml
 .github/workflows/      compilación del APK en GitHub
@@ -56,23 +56,40 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 
 ## Qué probar en el teléfono
 
+### Cinta de herramientas (etapa 2.3)
+
+| Prueba | Resultado esperado |
+|---|---|
+| Tocar una pestaña y volver a tocarla | El panel se abre y se recoge |
+| Seleccionar texto y usar Inicio | El formato se aplica y los botones muestran lo que está puesto |
+| Con el teclado abierto, deslizar la píldora | Pasan las páginas de herramientas |
+| Píldora: color, resaltado, estilos, alineación y símbolo | Se despliegan encima sin cerrar el teclado |
+| Píldora: «Más herramientas» y «Tabla» | Se cierra el teclado y se abre la cinta |
+| Insertar > tocar la cuadrícula e «Insertar tabla» | Aparece la tabla; dentro de ella salen sus herramientas |
+| Disposición > márgenes, orientación y tamaño | La hoja cambia al momento |
+| Disposición > márgenes a medida, escribiendo «2,5» | Se acepta la coma decimal |
+| Diseño > juego de estilos y color de página | Cambian los títulos, la letra y el fondo |
+| Vista > deslizador y botones de zoom | De 25 % a 500 % |
+| Barra superior > buscar, y luego «Reemplazar…» | Reemplaza una coincidencia o todas |
+| Atrás con herramientas abiertas | Cierra una cosa cada vez antes de salir |
+
 ### Editor (etapa 2.2)
 
 Abre **Notas de lectura** para probar con 50 páginas.
 
 | Prueba | Resultado esperado |
 |---|---|
-| Tocar el texto | Aparecen cursor, asa y teclado; la barra B I U queda sobre el teclado |
+| Tocar el texto | Aparecen cursor, asa y teclado; la píldora queda sobre el teclado |
 | Escribir con Gboard: autocorrección, deslizar y dictar | El texto entra una sola vez y la palabra en curso se subraya |
 | Borrar, Enter dentro de una lista y emojis | La lista continúa; un emoji se borra completo |
 | Dos y tres toques sobre una palabra | Selecciona la palabra y luego el párrafo |
 | Mantener presionado y arrastrar | Selecciona, muestra la lupa (Android 9+) y el menú |
 | Arrastrar un asa hasta el borde | La hoja se desplaza sola y la selección crece |
 | Menú: Cortar, Copiar, Pegar, Formato… | Actúan sobre la selección; pegar en otra app funciona |
-| Pellizcar más allá de 0,5× o 3× y soltar | Se resiste y rebota hasta el límite |
+| Pellizcar más allá de 25 % o 500 % y soltar | Se resiste y rebota hasta el límite |
 | Lanzar la hoja hasta el principio o el final | Frena con rebote |
 | Dos toques fuera del texto (margen) | Alterna entre ajustar al ancho y 100 % |
-| Menú ⋮ > Buscar | Salta a cada coincidencia y muestra "2 de 5" |
+| Barra superior > Buscar | Salta a cada coincidencia y muestra "2 de 5" |
 | Teclado físico | Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+F, Ctrl+S, Tab, Shift+Tab, flechas |
 | Girar el teléfono | El texto y el cursor se conservan |
 
@@ -137,12 +154,13 @@ hilos.
 | `select.` | set, all, word, sentence, paragraph |
 | `edit.` | insertText, newParagraph, deleteBackward, deleteForward, copy, cut, paste, findNext, replace, replaceAll, undo, redo |
 | `format.` | bold, italic, underline, strikethrough, superscript, subscript, fontFamily, fontSize, color, highlight, clear, copy, paste, uppercase, lowercase, capitalize |
-| `para.` | alignLeft, alignCenter, alignRight, justify, indentIncrease, indentDecrease, lineSpacing, spaceBefore, spaceAfter, indentStart, indentEnd, firstLineIndent, bullets, numbering, letters, restartNumbering |
+| `para.` | alignLeft, alignCenter, alignRight, justify, indentIncrease, indentDecrease, lineSpacing, spaceBefore, spaceAfter, indentStart, indentEnd, firstLineIndent, specialIndent, bullets, numbering, letters, restartNumbering |
 | `style.` | apply, create, update |
-| `insert.` | table, image, pageBreak |
+| `insert.` | table, image, pageBreak, blankPage |
 | `table.` | insertRowBelow, insertColumnRight, deleteRow, deleteColumn, delete, mergeCells, splitCell, shading, borders, headerRow |
 | `image.` | resize, rotate, crop, wrap, altText |
-| `layout.` | pageSetup, portrait, landscape, header, footer, pageNumbers |
+| `layout.` | pageSetup, portrait, landscape, pageSize, margins, pageColor, header, footer, pageNumbers |
+| `design.` | paragraphSpacing, styleSet |
 | `review.` | acceptAll, rejectAll, accept, reject |
 
 Decisiones:
@@ -159,11 +177,12 @@ Decisiones:
 Comprobado:
 
 - El 29 de noviembre de 2026, GitHub Actions compiló el APK de depuración y las pruebas pasaron.
-- 263 pruebas con el compilador de Kotlin (74 del modelo, 113 del motor, 34 de maquetación y 42 de
+- 289 pruebas con el compilador de Kotlin (85 del modelo, 126 del motor, 36 de maquetación y 42 de
   la app).
 
 Sin comprobar hasta ejecutarlo en un teléfono: teclados reales, gestos, lupa, rebote del zoom,
-fluidez con 50 páginas, aspecto del vidrio y TalkBack. La revisión de la etapa está en
+fluidez con 50 páginas, aspecto del vidrio y TalkBack. Las revisiones están en
+[REVISION-ETAPA-2.3.md](REVISION-ETAPA-2.3.md) y
 [REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md). Los errores corregidos después y el reparto de
 las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 

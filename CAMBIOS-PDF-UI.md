@@ -25,6 +25,9 @@ propone el PDF.
 
 ## Funciones que faltan, por etapa
 
+La etapa 2.3 ya está programada. Qué entró y qué no de su fila está en
+[REVISION-ETAPA-2.3.md](REVISION-ETAPA-2.3.md).
+
 «Ya hay comando» significa que el motor sabe hacerlo y falta el botón.
 
 | Etapa | Qué entra del PDF |
