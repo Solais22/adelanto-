@@ -28,13 +28,13 @@ internal fun ProfileCard(name: String, onEdit: () -> Unit, modifier: Modifier = 
             GlassAvatar(name = name, size = GlassTokens.Size.ProfileCircle)
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = name,
+                    text = name.ifBlank { "Tu nombre" },
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "Toca para cambiar tu nombre",
+                    text = if (name.isBlank()) "Toca para añadirlo" else "Toca para cambiar tu nombre",
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalGlassPalette.current.contentSecondary,
                 )

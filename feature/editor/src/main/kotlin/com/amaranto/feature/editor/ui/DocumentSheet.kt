@@ -5,9 +5,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.IntSize
 import com.amaranto.core.designsystem.glass.GlassElevation
 import com.amaranto.core.designsystem.glass.glass
 import com.amaranto.core.designsystem.motion.fadeSpec
+import com.amaranto.core.designsystem.motion.pressClickable
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
@@ -54,11 +57,13 @@ import com.amaranto.core.layout.DocumentLayout
 import com.amaranto.core.model.position.Selection
 import com.amaranto.feature.editor.LoadState
 import com.amaranto.feature.editor.canvas.CanvasContext
+import com.amaranto.feature.editor.canvas.ViewportState
 import com.amaranto.feature.editor.canvas.documentGestures
 import com.amaranto.feature.editor.canvas.drawDocument
 import com.amaranto.feature.editor.input.documentInput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
 
 /**
  * El marco de vidrio con las hojas del documento, el indicador de página y los avisos.
@@ -151,7 +156,13 @@ fun DocumentSheet(
                 )
             }
         }
-        Notice(ui.notice, Modifier.align(Alignment.TopCenter))
+        Column(
+            modifier = Modifier.align(Alignment.TopCenter),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ZoomIndicator(context.viewport)
+            Notice(ui.notice)
+        }
         PageIndicator(context, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -263,6 +274,61 @@ private fun PageIndicator(context: CanvasContext, modifier: Modifier = Modifier)
             .glass(CircleShape, GlassElevation.Card, tint = palette.accent)
             .padding(horizontal = GlassTokens.Space.M, vertical = GlassTokens.Space.Xs),
     )
+}
+
+/**
+ * El porcentaje de zoom: aparece al pellizcar o al pedir otro zoom y se retira solo un poco
+ * después. Al tocarlo alterna entre ajustar al ancho y el 100 %.
+ */
+@Composable
+private fun ZoomIndicator(viewport: ViewportState, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    val settings = LocalGlassSettings.current
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(viewport) {
+        val atStart = viewport.zoomChanges
+        snapshotFlow { viewport.pinching to viewport.zoomChanges }
+            // Al abrir el documento no ha cambiado nada todavía.
+            .dropWhile { (pinching, changes) -> !pinching && changes == atStart }
+            .collectLatest { (pinching, _) ->
+                shown = true
+                if (!pinching) {
+                    delay(MotionTokens.ZoomIndicatorMillis.toLong())
+                    shown = false
+                }
+            }
+    }
+    AnimatedVisibility(
+        visible = shown,
+        modifier = modifier,
+        enter = fadeIn(settings.fadeSpec()),
+        exit = fadeOut(settings.fadeSpec()),
+    ) {
+        val percent by remember(viewport) { derivedStateOf { viewport.zoomPercent } }
+        Box(
+            modifier = Modifier
+                .pressClickable(
+                    onClick = viewport::toggleZoom,
+                    onClickLabel = "Alternar entre ajustar al ancho y 100 %",
+                )
+                .sizeIn(minWidth = GlassTokens.Size.Touch, minHeight = GlassTokens.Size.Touch)
+                .padding(top = GlassTokens.Space.S),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Text(
+                text = "$percent %",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.content,
+                modifier = Modifier
+                    .glass(
+                        shape = CircleShape,
+                        elevation = GlassElevation.Card,
+                        tint = palette.sheet.copy(alpha = GlassTokens.Alpha.SheetTint),
+                    )
+                    .padding(horizontal = GlassTokens.Space.M, vertical = GlassTokens.Space.Xs),
+            )
+        }
+    }
 }
 
 /** Mensaje breve sobre la hoja. */

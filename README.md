@@ -87,6 +87,8 @@ Abre **Notas de lectura** para probar con 50 páginas.
 | Barra inferior | Tocar pestañas | La píldora se desliza y se estira |
 | Biblioteca | Menú de un documento (pulsación larga) | Renombrar, duplicar, favorito, papelera con "Deshacer" |
 | Documento | Abrirlo y usar el gesto Atrás | La miniatura se transforma en la hoja y regresa |
+| Pestañas | Desde Biblioteca, arrastrar desde el borde sin soltar y regresar el dedo | La pantalla se encoge con el dedo y vuelve; la barra no cambia |
+| Editor | Pellizcar la hoja y tocar el porcentaje | Aparece el porcentaje; al tocarlo alterna ancho y 100 % |
 | Accesibilidad | TalkBack y tamaño de letra grande | Controles anunciados y nada cortado |
 
 Los documentos son de ejemplo y viven en memoria: al cerrar la app vuelven al estado inicial. Las
@@ -157,12 +159,13 @@ Decisiones:
 Comprobado:
 
 - El 29 de noviembre de 2026, GitHub Actions compiló el APK de depuración y las pruebas pasaron.
-- 260 pruebas con el compilador de Kotlin (74 del modelo, 113 del motor, 33 de maquetación y 40 de
+- 263 pruebas con el compilador de Kotlin (74 del modelo, 113 del motor, 34 de maquetación y 42 de
   la app).
 
 Sin comprobar hasta ejecutarlo en un teléfono: teclados reales, gestos, lupa, rebote del zoom,
 fluidez con 50 páginas, aspecto del vidrio y TalkBack. La revisión de la etapa está en
-[REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md).
+[REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md). Los errores corregidos después y el reparto de
+las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 
 ## Limitaciones actuales
 

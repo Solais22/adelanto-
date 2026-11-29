@@ -32,13 +32,12 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.ui.MainDestination
 import com.amaranto.data.model.DocumentSummary
 
-/** Las cuatro pantallas principales muestran además la mini barra. */
-private fun isTopRoute(route: String?): Boolean =
-    MainDestination.entries.any { it.route == route }
+/** Solo Inicio muestra la mini barra: en las listas taparía los documentos. */
+private fun showsMiniBar(route: String?): Boolean = route == Routes.Home
 
 /** Espacio que cada ruta deja libre al final para las barras flotantes. */
 private fun bottomPaddingFor(route: String): Dp = when {
-    isTopRoute(route) ->
+    showsMiniBar(route) ->
         GlassTokens.Size.NavHeight + GlassTokens.Size.MiniBarHeight + GlassTokens.Space.M
     destinationOf(route) != null -> GlassTokens.Size.NavHeight + GlassTokens.Space.S
     else -> GlassTokens.Space.None
@@ -81,7 +80,7 @@ internal fun AmarantoApp(
                             visible = destination != null &&
                                 (chrome.barsVisible || route == Routes.Appearance),
                             selected = destination ?: lastDestination,
-                            miniDocument = lastDocument.takeIf { isTopRoute(route) },
+                            miniDocument = lastDocument.takeIf { showsMiniBar(route) },
                             onSelect = navController::openTab,
                             onContinue = { id ->
                                 onDocumentOpened(id)

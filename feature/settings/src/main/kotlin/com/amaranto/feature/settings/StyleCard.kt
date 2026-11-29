@@ -32,7 +32,7 @@ import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.data.preferences.StyleChoice
 
-/** Selector Material | Glass (Beta): la opción activa es una píldora de acento con marca. */
+/** Selector Glass | Material: la opción activa es una píldora de acento con marca. */
 @Composable
 internal fun StyleCard(
     selected: StyleChoice,
@@ -45,18 +45,18 @@ internal fun StyleCard(
             .selectableGroup(),
         contentPadding = PaddingValues(GlassTokens.Space.S),
     ) {
-        StyleOption("Material", beta = false, selected = selected == StyleChoice.Material) {
-            onSelect(StyleChoice.Material)
+        StyleOption("Glass", badge = "Predeterminado", selected = selected == StyleChoice.Glass) {
+            onSelect(StyleChoice.Glass)
         }
         GlassDivider(Modifier.padding(horizontal = GlassTokens.Space.M, vertical = GlassTokens.Space.Xs))
-        StyleOption("Glass", beta = true, selected = selected == StyleChoice.Glass) {
-            onSelect(StyleChoice.Glass)
+        StyleOption("Material", badge = null, selected = selected == StyleChoice.Material) {
+            onSelect(StyleChoice.Material)
         }
     }
 }
 
 @Composable
-private fun StyleOption(label: String, beta: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun StyleOption(label: String, badge: String?, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalGlassPalette.current
     val color = if (selected) palette.onAccent else palette.content
     val fill = if (selected) {
@@ -76,7 +76,7 @@ private fun StyleOption(label: String, beta: Boolean, selected: Boolean, onClick
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = color)
-        if (beta) GlassBadge("Beta", color = color)
+        if (badge != null) GlassBadge(badge, color = color)
         Spacer(Modifier.weight(1f))
         if (selected) {
             Box(

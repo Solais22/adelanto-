@@ -31,11 +31,16 @@ object MotionTokens {
     // Editor.
     const val CaretBlinkMillis = 530
     const val NoticeMillis = 2_500
+    const val ZoomIndicatorMillis = 1_200
 
     // Transiciones de navegación.
     const val ForwardScale = 0.96f
     const val PredictiveExitScale = 0.90f
     const val PredictiveSlideFraction = 0.12f
+    // Tramo de animación que recorre el gesto Atrás y punto a partir del cual se desvanece
+    // la pantalla que se va: antes de él sigue siendo la que se ve.
+    const val BackGestureMillis = 350
+    const val BackGestureFadeStart = 0.8f
 
     // Rango del control "Velocidad de animación" (porcentaje).
     const val SpeedMinPercent = 50

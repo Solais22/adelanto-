@@ -6,6 +6,7 @@ import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +58,14 @@ class ViewportState(
     var moving by mutableStateOf(false)
         private set
 
+    /** Dos dedos están sobre la hoja cambiando el zoom. */
+    var pinching by mutableStateOf(false)
+        private set
+
+    /** Cuenta los cambios de zoom que terminan o se piden: el indicador reaparece con cada uno. */
+    var zoomChanges by mutableIntStateOf(0)
+        private set
+
     var size by mutableStateOf(IntSize.Zero)
         private set
 
@@ -81,6 +90,8 @@ class ViewportState(
     val scale: Float get() = ViewportMath.scale(zoom, density.density)
 
     private val minZoom: Float get() = ViewportMath.minZoom(fit)
+
+    val zoomPercent: Int get() = ViewportMath.percent(zoom, minZoom)
 
     private val padding: Float get() = with(density) { GlassTokens.Editor.PagePadding.toPx() }
 
@@ -184,6 +195,7 @@ class ViewportState(
     }
 
     fun pinch(zoomChange: Float, centroid: Offset, pan: Offset) {
+        pinching = true
         val before = scale
         rawZoom = (rawZoom * zoomChange)
             .coerceIn(minZoom / RawZoomSlack, ViewportMath.MaxZoom * RawZoomSlack)
@@ -202,6 +214,10 @@ class ViewportState(
     /** Al levantar los dedos: inercia, y rebote de lo que se haya pasado de los límites. */
     fun endGesture(velocity: Offset) {
         dragging = false
+        if (pinching) {
+            pinching = false
+            zoomChanges++
+        }
         val targetZoom = zoom.coerceIn(minZoom, ViewportMath.MaxZoom)
         if (abs(targetZoom - zoom) > 1e-4f) {
             animateZoom(targetZoom, focus, MotionTokens.BounceDamping)
@@ -244,12 +260,15 @@ class ViewportState(
         damping = if (settings.bounceActive) MotionTokens.BounceDamping else 1f,
     )
 
-    /** Doble toque fuera del texto: alterna entre ajustar al ancho y el 100 %. */
+    /** Alterna entre ajustar al ancho y el 100 % dejando quieto el punto [around]. */
     fun toggleZoom(around: Offset) {
         stop()
         val target = if (abs(zoom - fit) < ZoomTolerance) 1f else fit
         animateZoom(target, around, MotionTokens.GeneralDamping)
     }
+
+    /** La misma alternancia, alrededor del centro de la pantalla. */
+    fun toggleZoom() = toggleZoom(Offset(size.width / 2f, size.height / 2f))
 
     fun fitWidth() {
         stop()
@@ -262,6 +281,7 @@ class ViewportState(
     }
 
     private fun animateZoom(target: Float, around: Offset, damping: Float) {
+        zoomChanges++
         val fromZoom = zoom
         val fromX = offsetX
         val fromY = offsetY

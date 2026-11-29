@@ -73,7 +73,8 @@ internal object PreferencesCodec {
     fun readProfile(preferences: Preferences): ProfilePreferences {
         val defaults = ProfilePreferences()
         return ProfilePreferences(
-            name = preferences[Name]?.takeIf { it.isNotBlank() } ?: defaults.name,
+            name = preferences[Name]?.takeIf { it.isNotBlank() && it != OldPlaceholderName }
+                ?: defaults.name,
             supportBarDismissed = preferences[SupportDismissed] ?: defaults.supportBarDismissed,
         )
     }
@@ -82,6 +83,9 @@ internal object PreferencesCodec {
         target[Name] = value.name.trim()
         target[SupportDismissed] = value.supportBarDismissed
     }
+
+    /** Relleno que las primeras versiones llegaban a guardar como si fuera un nombre. */
+    private const val OldPlaceholderName = "Nombre"
 
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default

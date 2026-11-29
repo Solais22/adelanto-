@@ -1,6 +1,7 @@
 package com.amaranto.core.layout
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Páginas apiladas en un mismo plano, en unidades de maquetación. */
 class PageStack(pages: List<PageLayout>, val gap: Float = DefaultGap) {
@@ -65,6 +66,12 @@ object ViewportMath {
         if (contentWidth <= 0f || density <= 0f) return 1f
         return ((viewportWidth - 2 * padding) / (contentWidth * scale(1f, density))).coerceIn(0.1f, MaxZoom)
     }
+
+    /**
+     * Porcentaje que se enseña: el entero más cercano al zoom, sin contar el tramo de goma
+     * que se pasa de los límites mientras se pellizca.
+     */
+    fun percent(zoom: Float, min: Float): Int = (zoom.coerceIn(min, MaxZoom) * 100).roundToInt()
 
     /** En pantallas muy estrechas el mínimo baja para que siempre se pueda ver la hoja entera. */
     fun minZoom(fit: Float): Float = minOf(MinZoom, fit)

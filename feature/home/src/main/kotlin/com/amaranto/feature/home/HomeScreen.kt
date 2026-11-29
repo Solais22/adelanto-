@@ -53,7 +53,7 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf(HomeSheet.None) }
     val zone = ZoneId.systemDefault()
-    val greeting = greetingFor(state.now.atZone(zone).hour)
+    val heading = headingFor(state.now.atZone(zone).hour, state.name)
 
     // El campo manda: cada cambio de texto se envía al ViewModel.
     val search = remember { TextFieldState(state.query) }
@@ -88,7 +88,7 @@ fun HomeScreen(
         "${DateLabels.day(document.updatedAt, state.now, zone)} · ${DateLabels.pages(document.pageCount)}"
 
     GlassScaffold(
-        title = state.name,
+        title = heading.title,
         navigationIcon = menuButton,
         actions = { headerActions() },
         header = {
@@ -103,13 +103,15 @@ fun HomeScreen(
                     headerActions()
                 }
                 Column {
+                    heading.overline?.let { greeting ->
+                        Text(
+                            text = greeting,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = LocalGlassPalette.current.contentSecondary,
+                        )
+                    }
                     Text(
-                        text = greeting,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = LocalGlassPalette.current.contentSecondary,
-                    )
-                    Text(
-                        text = state.name,
+                        text = heading.title,
                         style = MaterialTheme.typography.headlineLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

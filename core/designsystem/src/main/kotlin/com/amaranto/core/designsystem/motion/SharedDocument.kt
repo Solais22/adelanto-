@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
@@ -24,14 +26,23 @@ fun Modifier.sharedDocument(key: String): Modifier {
     val settings = LocalGlassSettings.current
     val shared = LocalSharedTransitionScope.current
     val visibility = LocalScreenVisibilityScope.current
+    val backGesture = LocalBackGesture.current
     if (shared == null || visibility == null || settings.animationsRemoved) return this
 
     return with(shared) {
         this@sharedDocument.sharedBounds(
             sharedContentState = rememberSharedContentState(key),
             animatedVisibilityScope = visibility,
+            // Ningún fundido dura más que el recorrido del gesto Atrás: si lo hiciera,
+            // el resto de la transición dejaría de seguir al dedo en proporción.
+            enter = fadeIn(settings.backGestureSpec()),
+            exit = fadeOut(settings.backGestureSpec()),
             boundsTransform = BoundsTransform { _, _ ->
-                settings.motionSpring(visibilityThreshold = Rect.VisibilityThreshold)
+                if (backGesture.seeking) {
+                    settings.backGestureSpec()
+                } else {
+                    settings.motionSpring(visibilityThreshold = Rect.VisibilityThreshold)
+                }
             },
         )
     }

@@ -67,4 +67,12 @@ class ViewportMathTest {
         assertEquals(30f, ViewportMath.reveal(0f, -10f, 10f, 500f, 20f))
         assertEquals(-80f, ViewportMath.reveal(0f, 100f, 900f, 500f, 20f))
     }
+
+    @Test
+    fun `el porcentaje de zoom no cuenta la goma`() {
+        assertEquals(120, ViewportMath.percent(1.2f, 0.5f))
+        assertEquals(63, ViewportMath.percent(0.6288f, 0.5f))
+        assertEquals(300, ViewportMath.percent(3.4f, 0.5f))
+        assertEquals(50, ViewportMath.percent(0.4f, 0.5f))
+    }
 }

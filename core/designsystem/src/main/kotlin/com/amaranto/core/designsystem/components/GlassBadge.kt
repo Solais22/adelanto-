@@ -15,7 +15,7 @@ import com.amaranto.core.designsystem.glass.glass
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 
-/** Etiqueta pequeña en píldora ("Beta", "Sugerido"). */
+/** Etiqueta pequeña en píldora ("Predeterminado", "Sugerido"). */
 @Composable
 fun GlassBadge(
     text: String,
@@ -35,4 +35,4 @@ fun GlassBadge(
 
 @LightDarkPreviews
 @Composable
-private fun GlassBadgePreview() = GlassPreview { GlassBadge("Beta") }
+private fun GlassBadgePreview() = GlassPreview { GlassBadge("Sugerido") }

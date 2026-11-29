@@ -1,7 +1,8 @@
 package com.amaranto.app.navigation
 
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -12,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -22,7 +22,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.amaranto.app.BuildConfig
 import com.amaranto.core.designsystem.components.LocalBottomBarPadding
+import com.amaranto.core.designsystem.motion.LocalBackGesture
 import com.amaranto.core.designsystem.motion.LocalScreenVisibilityScope
+import com.amaranto.core.designsystem.motion.backGestureSpec
 import com.amaranto.core.designsystem.motion.fadeSpec
 import com.amaranto.core.designsystem.motion.motionSpring
 import com.amaranto.core.designsystem.theme.LocalGlassSettings
@@ -59,28 +61,49 @@ internal fun AmarantoNavHost(
         navController.openDocument(id, origin)
     }
 
+    // La transición compartida necesita saber si la está dirigiendo el gesto Atrás.
+    val backGesture = LocalBackGesture.current
+    fun <T> choose(fromGesture: Boolean = false, spec: () -> T): T {
+        backGesture.seeking = fromGesture
+        return spec()
+    }
+
     NavHost(
         navController = navController,
         startDestination = Routes.Home,
         modifier = modifier,
         enterTransition = {
-            fadeIn(settings.fadeSpec()) +
-                scaleIn(settings.motionSpring(), initialScale = MotionTokens.ForwardScale)
+            choose {
+                fadeIn(settings.fadeSpec()) +
+                    scaleIn(settings.motionSpring(), initialScale = MotionTokens.ForwardScale)
+            }
         },
-        exitTransition = { fadeOut(settings.fadeSpec()) },
-        popEnterTransition = { fadeIn(settings.fadeSpec()) },
+        exitTransition = { choose { fadeOut(settings.fadeSpec()) } },
+        popEnterTransition = { choose { fadeIn(settings.fadeSpec()) } },
         popExitTransition = {
-            fadeOut(settings.fadeSpec()) +
-                scaleOut(settings.motionSpring(), targetScale = MotionTokens.ForwardScale)
+            choose {
+                fadeOut(settings.fadeSpec()) +
+                    scaleOut(settings.motionSpring(), targetScale = MotionTokens.ForwardScale)
+            }
         },
-        // Atrás predictivo: la pantalla que se va se encoge y se desliza con el gesto.
-        predictivePopEnterTransition = { fadeIn(settings.fadeSpec()) },
-        predictivePopExitTransition = {
-            scaleOut(settings.motionSpring(), targetScale = MotionTokens.PredictiveExitScale) +
-                slideOutHorizontally(
-                    settings.motionSpring(visibilityThreshold = IntOffset.VisibilityThreshold),
-                ) { width -> (width * MotionTokens.PredictiveSlideFraction).roundToInt() } +
-                fadeOut(settings.fadeSpec())
+        // Atrás predictivo: la pantalla anterior espera debajo y la actual, todavía opaca,
+        // se encoge y se aparta en proporción al gesto. Solo se desvanece al final.
+        predictivePopEnterTransition = { choose(fromGesture = true) { EnterTransition.None } },
+        predictivePopExitTransition = { edge ->
+            choose(fromGesture = true) {
+                val fade = fadeOut(settings.backGestureSpec(from = MotionTokens.BackGestureFadeStart))
+                if (settings.animationsRemoved) {
+                    fade
+                } else {
+                    // Se aparta hacia el lado contrario al borde desde el que se desliza.
+                    val direction = if (edge == BackEventCompat.EDGE_RIGHT) -1 else 1
+                    scaleOut(settings.backGestureSpec(), targetScale = MotionTokens.PredictiveExitScale) +
+                        slideOutHorizontally(settings.backGestureSpec()) { width ->
+                            direction * (width * MotionTokens.PredictiveSlideFraction).roundToInt()
+                        } +
+                        fade
+                }
+            }
         },
     ) {
         screen(Routes.Home, bottomPadding) {

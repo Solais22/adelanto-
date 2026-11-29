@@ -23,7 +23,7 @@ fun GlassAvatar(
     modifier: Modifier = Modifier,
     size: Dp = GlassTokens.Size.Avatar,
     onClick: (() -> Unit)? = null,
-    description: String = "Perfil de $name",
+    description: String = if (name.isBlank()) "Perfil" else "Perfil de $name",
 ) {
     val background = GlassTokens.Colors.DocPink
     val clickable = if (onClick != null) Modifier.pressClickable(onClick = onClick) else Modifier
