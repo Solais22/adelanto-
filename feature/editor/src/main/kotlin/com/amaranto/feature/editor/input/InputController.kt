@@ -48,7 +48,7 @@ class InputController(
             restart()
         }
 
-    var language: Locale = Locale("es", "MX")
+    var language: Locale = Locale.forLanguageTag("es-MX")
 
     private val listener: (SessionChange) -> Unit = { change ->
         if (!change.fromKeyboard && change.cancelledComposing) {

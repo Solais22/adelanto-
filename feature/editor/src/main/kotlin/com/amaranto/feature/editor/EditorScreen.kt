@@ -109,7 +109,10 @@ fun EditorScreen(
     SideEffect {
         viewport.settings = settings
         input.onFocusNeeded = { focusRequester.requestFocus() }
-        input.onFind = ui::openFind
+        input.onFind = {
+            canvas.ui.menuVisible = false
+            ui.openFind()
+        }
         input.onSave = { ui.notify(SaveNotice) }
     }
     LaunchedEffect(input, autocorrect) { input.autocorrect = autocorrect }
@@ -214,7 +217,7 @@ fun EditorScreen(
                         .weight(1f)
                         .widthIn(max = GlassTokens.Size.MaxContentWidth)
                         .fillMaxWidth()
-                        .padding(horizontal = GlassTokens.Space.S)
+                        .padding(horizontal = GlassTokens.Space.M)
                         .padding(bottom = GlassTokens.Space.S),
                 )
                 AnimatedVisibility(

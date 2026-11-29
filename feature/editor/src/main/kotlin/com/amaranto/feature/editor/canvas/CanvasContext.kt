@@ -16,8 +16,10 @@ import com.amaranto.feature.editor.input.InputController
 
 enum class Handle { START, END, CARET }
 
-/** Dónde está un asa en la pantalla y el punto de su cursor. */
-data class HandlePlace(val handle: Handle, val center: Offset, val caretMiddle: Offset)
+/** Dónde está un asa en la pantalla y los extremos del cursor al que va unida. */
+data class HandlePlace(val handle: Handle, val center: Offset, val caretTop: Offset, val caretBottom: Offset) {
+    val caretMiddle: Offset get() = (caretTop + caretBottom) / 2f
+}
 
 /** Un asa que se está arrastrando. */
 class HandleDrag(
@@ -84,7 +86,10 @@ class CanvasContext(
         return viewport.toScreen(box.page, box.x, box.top) to viewport.toScreen(box.page, box.x, box.bottom)
     }
 
-    /** Asas visibles, con la del final primero porque gana si se superponen. */
+    /**
+     * Asas visibles, con la del final primero porque gana si se superponen. Como en el diseño
+     * de referencia, la del final va encima de la línea y las demás debajo.
+     */
     fun handles(radius: Float): List<HandlePlace> {
         val selection = session.state.selection
         val wanted = when {
@@ -94,7 +99,8 @@ class CanvasContext(
         }
         return wanted.mapNotNull { (handle, position) ->
             val (top, bottom) = caretOnScreen(position) ?: return@mapNotNull null
-            HandlePlace(handle, bottom + Offset(0f, radius), Offset(bottom.x, (top.y + bottom.y) / 2))
+            val center = if (handle == Handle.END) top - Offset(0f, radius) else bottom + Offset(0f, radius)
+            HandlePlace(handle, center, top, bottom)
         }
     }
 

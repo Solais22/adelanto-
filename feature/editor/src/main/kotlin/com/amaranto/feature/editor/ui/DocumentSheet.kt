@@ -51,6 +51,7 @@ import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.designsystem.tokens.MotionTokens
 import com.amaranto.core.layout.DocumentLayout
+import com.amaranto.core.model.position.Selection
 import com.amaranto.feature.editor.LoadState
 import com.amaranto.feature.editor.canvas.CanvasContext
 import com.amaranto.feature.editor.canvas.documentGestures
@@ -174,28 +175,45 @@ private fun CaretBlink(focused: Boolean, revision: () -> Int, show: (Boolean) ->
     }
 }
 
+/** Lo que, al cambiar, puede dejar el cursor fuera de la vista. */
+private data class CaretSurroundings(
+    val selection: Selection,
+    val layout: DocumentLayout?,
+    val pages: Int,
+    val contentHeight: Float,
+    val viewHeight: Int,
+)
+
 /**
  * Mantiene el cursor a la vista cuando se mueve, cuando cambia el texto o cuando el teclado
- * le quita sitio a la hoja.
+ * le quita sitio a la hoja. Si la hoja gana sitio no se mueve: quien se había desplazado
+ * para leer sigue donde estaba.
  */
 @Composable
 private fun RevealCaret(context: CanvasContext, layout: State<DocumentLayout?>, revision: () -> Int) {
     LaunchedEffect(context) {
+        var previous: CaretSurroundings? = null
         snapshotFlow {
             revision()
             // Las páginas colocadas y el alto cambian después de paginar: también cuentan.
-            listOf(
+            CaretSurroundings(
                 context.session.state.selection,
                 layout.value,
-                context.viewport.stack,
+                context.viewport.stack.count,
+                context.viewport.stack.height,
                 context.viewport.size.height,
             )
-        }.collect {
-                val current = layout.value ?: return@collect
-                // Mientras un dedo arrastra, la hoja la mueve el arrastre.
-                if (context.ui.drag != null || context.ui.magnifier.isSpecified) return@collect
-                current.caret(context.session.state.selection.focus)?.let(context.viewport::reveal)
-            }
+        }.collect { now ->
+            val before = previous
+            previous = now
+            val onlyGrew = before != null && now.viewHeight >= before.viewHeight &&
+                now.copy(viewHeight = before.viewHeight) == before
+            val current = now.layout
+            if (onlyGrew || current == null) return@collect
+            // Mientras un dedo arrastra, la hoja la mueve el arrastre.
+            if (context.ui.drag != null || context.ui.magnifier.isSpecified) return@collect
+            current.caret(now.selection.focus)?.let(context.viewport::reveal)
+        }
     }
 }
 

@@ -78,6 +78,10 @@ fun DrawScope.drawDocument(context: CanvasContext, layout: DocumentLayout, accen
     }
     val radius = GlassTokens.Editor.HandleRadius.toPx()
     for (place in context.handles(radius)) {
+        // El trazo une cada asa con su extremo de la selección.
+        if (place.handle != Handle.CARET) {
+            drawLine(accent, place.caretTop, place.caretBottom, strokeWidth = GlassTokens.Editor.CaretWidth.toPx())
+        }
         drawCircle(accent, radius, place.center)
         drawCircle(
             GlassTokens.Colors.Paper,

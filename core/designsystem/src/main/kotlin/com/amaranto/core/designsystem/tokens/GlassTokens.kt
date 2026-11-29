@@ -212,7 +212,7 @@ object GlassTokens {
 
     /** Medidas del editor: la hoja, el cursor, las asas, la lupa y el menú. */
     object Editor {
-        val PagePadding = 12.dp
+        val PagePadding = 16.dp
         /** Hueco bajo la última hoja para que el indicador de página no tape el texto. */
         val PillSpace = 56.dp
         val PageCorner = 6.dp

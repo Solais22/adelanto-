@@ -80,7 +80,7 @@ fun ContextMenu(
     ) { measurables, constraints ->
         val margin = GlassTokens.Space.S.roundToPx()
         val gap = GlassTokens.Editor.MenuGap.roundToPx()
-        // Debajo de la selección hay que dejar sitio a las asas.
+        // Hay una asa encima del final de la selección y otra debajo del principio.
         val handles = (GlassTokens.Editor.HandleRadius * 2).roundToPx()
         val child = Constraints(maxWidth = max(0, constraints.maxWidth - 2 * margin))
         val placeables = measurables.map { it.measure(child) }
@@ -93,7 +93,7 @@ fun ContextMenu(
             for (placeable in placeables) {
                 val x = (anchor.center.x - placeable.width / 2f).roundToInt()
                     .coerceIn(margin, max(margin, constraints.maxWidth - placeable.width - margin))
-                var y = anchor.top.roundToInt() - gap - placeable.height
+                var y = anchor.top.roundToInt() - handles - gap - placeable.height
                 if (y < area.top) y = anchor.bottom.roundToInt() + handles + gap
                 val lowest = max(area.top.roundToInt(), area.bottom.roundToInt() - placeable.height)
                 placeable.place(x, y.coerceIn(area.top.roundToInt(), lowest))
