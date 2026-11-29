@@ -110,7 +110,14 @@ private fun MeasureRow(
 
 private fun field(twips: Int) = TextFieldState(Measures.cmText(twips))
 
-private fun TextFieldState.twips(): Int? = Measures.parseCm(text.toString())
+/**
+ * Lo escrito, en twips. Si el campo no se tocó conserva [original]: los centímetros van
+ * redondeados y convertirlos de vuelta cambiaría un poco la medida.
+ */
+private fun TextFieldState.twips(original: Int): Int? {
+    val written = text.toString()
+    return if (written == Measures.cmText(original)) original else Measures.parseCm(written)
+}
 
 @Composable
 fun MarginsSheet(host: EditorHost) {
@@ -131,11 +138,14 @@ fun MarginsSheet(host: EditorHost) {
         MeasureRow("Izquierdo", start, "Derecho", end)
         SheetError(error)
         SheetAction(AmarantoIcons.Check, "Aplicar", {
-            val values = listOf(top, bottom, start, end).map { it.twips() }
-            if (values.any { it == null }) {
+            val t = top.twips(margins.top)
+            val b = bottom.twips(margins.bottom)
+            val s = start.twips(margins.start)
+            val e = end.twips(margins.end)
+            if (t == null || b == null || s == null || e == null) {
                 error = BadNumber
             } else {
-                val next = Margins(values[0]!!, values[1]!!, values[2]!!, values[3]!!)
+                val next = Margins(t, b, s, e)
                 val changed = host.run("layout.margins", CommandArgs.PageMargins(next))
                 if (!changed && host.session.state.pageSetup.margins != next) error = NoRoomNotice else dismiss()
             }
@@ -160,19 +170,14 @@ fun PaperSheet(host: EditorHost) {
         SheetNote("Medidas de la hoja en vertical, hasta ${Measures.cmText(Measures.twipsFromCm(Measures.MaxCm))} cm")
         SheetError(error)
         SheetAction(AmarantoIcons.Check, "Aplicar", {
-            val w = width.twips()
-            val h = height.twips()
+            val w = width.twips(size.width)
+            val h = height.twips(size.height)
             if (w == null || h == null) {
                 error = BadNumber
             } else {
-                // Si no se tocó un campo, se conserva la medida exacta que había.
-                val exact = CommandArgs.Size(
-                    if (width.text.toString() == Measures.cmText(size.width)) size.width else w,
-                    if (height.text.toString() == Measures.cmText(size.height)) size.height else h,
-                )
-                val changed = host.run("layout.pageSize", exact)
+                val changed = host.run("layout.pageSize", CommandArgs.Size(w, h))
                 val current = host.session.state.pageSetup.size
-                if (!changed && (current.width != exact.width || current.height != exact.height)) {
+                if (!changed && (current.width != w || current.height != h)) {
                     error = NoRoomNotice
                 } else {
                     dismiss()

@@ -229,7 +229,7 @@ private fun RevealCaret(context: CanvasContext, layout: State<DocumentLayout?>, 
             // no vuelve de golpe al cursor.
             val onlyShrunk = before != null && now.viewHeight < before.viewHeight &&
                 now.copy(viewHeight = before.viewHeight) == before
-            if (onlyShrunk && !context.viewport.isVisible(caret, before!!.viewHeight)) return@collect
+            if (onlyShrunk && !context.viewport.isVisible(caret, before.viewHeight)) return@collect
             context.viewport.reveal(caret)
         }
     }

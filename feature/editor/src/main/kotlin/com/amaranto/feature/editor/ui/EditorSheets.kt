@@ -27,7 +27,10 @@ private fun OptionsSheet(host: EditorHost) {
     }
 
     GlassSheet(visible = ui.dialog == EditorDialog.OPTIONS, title = "Opciones", onDismiss = dismiss) {
-        SheetAction(AmarantoIcons.Redo, "Rehacer", closing { session.execute("edit.redo") })
+        // Solo se ofrece cuando hay algo que rehacer.
+        if (host.state("edit.redo").enabled) {
+            SheetAction(AmarantoIcons.Redo, "Rehacer", closing { session.execute("edit.redo") })
+        }
         SheetAction(AmarantoIcons.Search, "Buscar y reemplazar", closing { ui.openFind(replace = true) })
         SheetAction(
             AmarantoIcons.SelectAll,
