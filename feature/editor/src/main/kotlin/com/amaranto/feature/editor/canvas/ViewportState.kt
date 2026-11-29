@@ -85,6 +85,7 @@ class ViewportState(
     private var dragging = false
     private var animation: Job? = null
     private var zoomAnimation: Job? = null
+    private var jumpAnimation: Job? = null
 
     /** Píxeles por unidad de maquetación con el zoom actual. */
     val scale: Float get() = ViewportMath.scale(zoom, density.density)
@@ -280,6 +281,26 @@ class ViewportState(
         animateZoom(1f, Offset(size.width / 2f, size.height / 2f), MotionTokens.GeneralDamping)
     }
 
+    /** Lleva el zoom a [percent] por ciento con la animación de siempre. */
+    fun zoomTo(percent: Int) {
+        if (!ready) return
+        stop()
+        val target = (percent / 100f).coerceIn(minZoom, ViewportMath.MaxZoom)
+        animateZoom(target, Offset(size.width / 2f, size.height / 2f), MotionTokens.GeneralDamping)
+    }
+
+    /** Pone el zoom en [percent] al instante, para seguir al dedo en el deslizador. */
+    fun setZoom(percent: Int) {
+        if (!ready) return
+        stop()
+        val before = scale
+        zoom = (percent / 100f).coerceIn(minZoom, ViewportMath.MaxZoom)
+        offsetX = ViewportMath.zoomOffset(offsetX, size.width / 2f, before, scale)
+        offsetY = ViewportMath.zoomOffset(offsetY, size.height / 2f, before, scale)
+        clamp()
+        zoomChanges++
+    }
+
     private fun animateZoom(target: Float, around: Offset, damping: Float) {
         zoomChanges++
         val fromZoom = zoom
@@ -326,7 +347,8 @@ class ViewportState(
     /** Desplaza la hoja lo justo para que el cursor quede a la vista. */
     fun reveal(caret: CaretBox) {
         // Un zoom a medias no se interrumpe: la hoja quedaría con una escala cualquiera.
-        if (!ready || dragging || zoomAnimation?.isActive == true || caret.page >= stack.count) return
+        if (!ready || dragging || zoomAnimation?.isActive == true || jumpAnimation?.isActive == true) return
+        if (caret.page >= stack.count) return
         val top = toScreen(caret.page, caret.x, caret.top)
         val bottom = toScreen(caret.page, caret.x, caret.bottom)
         val margin = with(density) { GlassTokens.Editor.RevealMargin.toPx() }
@@ -336,6 +358,30 @@ class ViewportState(
         val targetY = ViewportMath.reveal(offsetY, top.y, bottom.y, size.height.toFloat(), margin)
             .coerceIn(rangeY(scale))
         if (targetX == offsetX && targetY == offsetY) return
+        scrollTo(targetX, targetY)
+    }
+
+    /** Sube la hoja hasta dejar [caret] cerca del borde de arriba, para ir a un título. */
+    fun showAtTop(caret: CaretBox) {
+        if (!ready || dragging || caret.page >= stack.count) return
+        val top = toScreen(caret.page, caret.x, caret.top)
+        val margin = with(density) { GlassTokens.Editor.RevealMargin.toPx() }
+        val targetX = ViewportMath.reveal(offsetX, top.x, top.x, size.width.toFloat(), padding)
+            .coerceIn(rangeX(scale))
+        val targetY = (offsetY + margin - top.y).coerceIn(rangeY(scale))
+        scrollTo(targetX, targetY)
+        jumpAnimation = animation
+    }
+
+    /** Si [caret] se ve en una hoja de [height] píxeles de alto. */
+    fun isVisible(caret: CaretBox, height: Int): Boolean {
+        if (!ready || caret.page >= stack.count) return false
+        val top = toScreen(caret.page, caret.x, caret.top).y
+        val bottom = toScreen(caret.page, caret.x, caret.bottom).y
+        return bottom > 0f && top < height
+    }
+
+    private fun scrollTo(targetX: Float, targetY: Float) {
         stop()
         val fromX = offsetX
         val fromY = offsetY

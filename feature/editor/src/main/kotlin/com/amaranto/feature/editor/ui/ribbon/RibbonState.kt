@@ -1,0 +1,92 @@
+package com.amaranto.feature.editor.ui.ribbon
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Pestañas de la cinta. Las que aún no tienen ninguna función no se muestran. */
+enum class RibbonTab(val label: String) {
+    HOME("Inicio"),
+    INSERT("Insertar"),
+    DESIGN("Diseño"),
+    LAYOUT("Disposición"),
+    REVIEW("Revisar"),
+    VIEW("Vista"),
+}
+
+/** Elecciones que necesitan todo el panel; se vuelve de ellas a la pestaña. */
+enum class RibbonPage(val title: String) {
+    FONT("Fuente"),
+    TEXT_COLOR("Color de letra"),
+    HIGHLIGHT("Resaltado"),
+    CELL_SHADING("Color de celda"),
+    SYMBOLS("Símbolo"),
+    DATE("Fecha y hora"),
+}
+
+/** Lo que se despliega sobre la píldora del teclado. */
+enum class PillTray { TEXT_COLOR, HIGHLIGHT, STYLES, ALIGNMENT, SYMBOLS }
+
+private const val DefaultTableSide = 3
+
+/** Qué pestaña está abierta y con qué valores a medio elegir. */
+@Stable
+class RibbonState {
+    var tab by mutableStateOf(RibbonTab.HOME)
+        private set
+
+    /** El panel está desplegado; recogido solo se ven las pestañas. */
+    var expanded by mutableStateOf(false)
+        private set
+
+    var page by mutableStateOf<RibbonPage?>(null)
+        private set
+
+    var tray by mutableStateOf<PillTray?>(null)
+
+    var tableRows by mutableIntStateOf(DefaultTableSide)
+
+    var tableColumns by mutableIntStateOf(DefaultTableSide)
+
+    /** Tocar una pestaña la abre; tocar la que está abierta recoge el panel. */
+    fun select(next: RibbonTab) {
+        if (next == tab && expanded) {
+            collapse()
+        } else {
+            tab = next
+            page = null
+            expanded = true
+        }
+    }
+
+    fun open(next: RibbonTab, onPage: RibbonPage? = null) {
+        tab = next
+        page = onPage
+        expanded = true
+        tray = null
+    }
+
+    fun show(next: RibbonPage) {
+        page = next
+    }
+
+    fun closePage() {
+        page = null
+    }
+
+    fun collapse() {
+        expanded = false
+        page = null
+    }
+
+    fun toggleTray(next: PillTray) {
+        tray = if (tray == next) null else next
+    }
+
+    /** Atrás: primero sale de la subpágina y luego recoge el panel. */
+    fun back() {
+        if (page != null) closePage() else collapse()
+    }
+}

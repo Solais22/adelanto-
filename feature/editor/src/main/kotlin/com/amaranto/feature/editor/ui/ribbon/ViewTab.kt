@@ -1,0 +1,99 @@
+package com.amaranto.feature.editor.ui.ribbon
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import com.amaranto.core.designsystem.components.GlassSlider
+import com.amaranto.core.designsystem.components.ToggleRow
+import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
+import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.layout.ViewportMath
+import com.amaranto.feature.editor.ui.BarButton
+import com.amaranto.feature.editor.ui.EditorDialog
+import com.amaranto.feature.editor.ui.EditorHost
+import kotlin.math.roundToInt
+
+/** Pasos del deslizador de zoom: suficientes para que no se note a saltos. */
+private const val SliderSteps = 1000
+
+@Composable
+internal fun ViewTab(
+    host: EditorHost,
+    zoomIndicator: Boolean,
+    onZoomIndicator: (Boolean) -> Unit,
+) {
+    ZoomSection(host)
+    ToggleRow(
+        title = "Mostrar indicador de zoom",
+        checked = zoomIndicator,
+        onCheckedChange = onZoomIndicator,
+        modifier = Modifier.padding(horizontal = GlassTokens.Space.S),
+    )
+    RibbonSection("Navegación") {
+        RibbonRow {
+            RibbonPill(
+                "Panel de navegación",
+                onClick = { host.ui.dialog = EditorDialog.OUTLINE },
+                icon = AmarantoIcons.Logs,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ZoomSection(host: EditorHost) {
+    val viewport = host.context.viewport
+    // La lectura es estado de Compose: solo esta sección se recompone al cambiar el zoom.
+    val percent = host.observe("zoom") { viewport.zoomPercent }
+    fun position(value: Int) = (ViewportMath.sliderFraction(value) * SliderSteps).roundToInt()
+
+    RibbonSection("Zoom") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BarButton(
+                AmarantoIcons.Minus,
+                "Alejar",
+                onClick = { viewport.zoomTo(ViewportMath.step(percent, -1)) },
+            )
+            GlassSlider(
+                value = position(percent),
+                range = 0..SliderSteps,
+                onValueChange = { viewport.setZoom(ViewportMath.sliderPercent(it.toFloat() / SliderSteps)) },
+                description = "Zoom",
+                modifier = Modifier.weight(1f),
+                valueText = { "${ViewportMath.sliderPercent(it.toFloat() / SliderSteps)} %" },
+            )
+            BarButton(
+                AmarantoIcons.Plus,
+                "Acercar",
+                onClick = { viewport.zoomTo(ViewportMath.step(percent, 1)) },
+            )
+            Text(
+                text = "$percent %",
+                style = MaterialTheme.typography.labelLarge,
+                color = LocalGlassPalette.current.content,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier
+                    .widthIn(min = GlassTokens.Size.Touch)
+                    .padding(end = GlassTokens.Space.Xs),
+            )
+        }
+        RibbonRow {
+            RibbonPill("Ajustar al ancho", onClick = viewport::fitWidth, icon = AmarantoIcons.FitWidth)
+            RibbonPill("Tamaño real", onClick = viewport::actualSize, icon = AmarantoIcons.ActualSize)
+        }
+    }
+}

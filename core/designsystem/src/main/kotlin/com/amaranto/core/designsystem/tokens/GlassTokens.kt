@@ -91,6 +91,9 @@ object GlassTokens {
 
     /** Proporciones sin unidad. */
     object Fraction {
+        /** Parte de la pantalla que el panel de herramientas puede ocupar como máximo. */
+        const val RibbonMaxHeight = 0.32f
+
         /** Parte de la pantalla que una hoja inferior puede ocupar como máximo. */
         const val SheetMaxHeight = 0.85f
 
@@ -212,6 +215,10 @@ object GlassTokens {
 
     /** Medidas del editor: la hoja, el cursor, las asas, la lupa y el menú. */
     object Editor {
+        /** Alto del panel de herramientas en un teléfono en vertical: unas cuatro filas. */
+        val RibbonMaxHeight = 232.dp
+        /** Alto máximo de la bandeja que se despliega sobre la píldora del teclado. */
+        val TrayMaxHeight = 160.dp
         val PagePadding = 16.dp
         /** Hueco bajo la última hoja para que el indicador de página no tape el texto. */
         val PillSpace = 56.dp

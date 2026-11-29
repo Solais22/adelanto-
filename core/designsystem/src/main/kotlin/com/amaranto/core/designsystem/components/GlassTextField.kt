@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import com.amaranto.core.designsystem.glass.GlassElevation
 import com.amaranto.core.designsystem.glass.glass
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
@@ -36,9 +37,11 @@ fun GlassTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
-    onImeAction: () -> Unit = {},
+    /** Qué hace la tecla de acción; sin esto hace lo suyo (pasar de campo, cerrar). */
+    onImeAction: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     val palette = LocalGlassPalette.current
     val style = MaterialTheme.typography.bodyLarge.copy(color = palette.content)
@@ -51,8 +54,10 @@ fun GlassTextField(
         textStyle = style,
         lineLimits = TextFieldLineLimits.SingleLine,
         cursorBrush = SolidColor(palette.content),
-        keyboardOptions = KeyboardOptions(imeAction = imeAction),
-        onKeyboardAction = { onImeAction() },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        onKeyboardAction = { performDefault ->
+            if (onImeAction != null) onImeAction() else performDefault()
+        },
         decorator = { field ->
             Row(
                 modifier = Modifier

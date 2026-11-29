@@ -60,20 +60,23 @@ import com.amaranto.feature.editor.input.SystemClipboard
 import com.amaranto.feature.editor.ui.ContextMenu
 import com.amaranto.feature.editor.ui.DocumentSheet
 import com.amaranto.feature.editor.ui.EditorBounds
-import com.amaranto.feature.editor.ui.EditorPanel
+import com.amaranto.feature.editor.ui.EditorDialog
+import com.amaranto.feature.editor.ui.EditorHost
 import com.amaranto.feature.editor.ui.EditorSheets
 import com.amaranto.feature.editor.ui.EditorTopBar
 import com.amaranto.feature.editor.ui.EditorUiState
 import com.amaranto.feature.editor.ui.FindBar
-import com.amaranto.feature.editor.ui.KeyboardBar
+import com.amaranto.feature.editor.ui.KeyboardPill
+import com.amaranto.feature.editor.ui.ribbon.Ribbon
+import com.amaranto.feature.editor.ui.ribbon.RibbonTab
 import kotlinx.coroutines.delay
 
 /** Aviso de Ctrl+S: hasta la etapa 2.4 los documentos solo viven en memoria. */
 private const val SaveNotice = "Los cambios se conservan mientras la app esté abierta"
 
 /**
- * Editor de un documento: barra superior, hoja con zoom y, con el teclado abierto, la barra de
- * formato. [origin] identifica el elemento tocado en la pantalla anterior, para la transición.
+ * Editor de un documento: barra superior, hoja con zoom y, debajo, la cinta de herramientas
+ * o, con el teclado abierto, la píldora. [origin] identifica el elemento tocado en la pantalla anterior, para la transición.
  */
 @Composable
 fun EditorScreen(
@@ -84,6 +87,7 @@ fun EditorScreen(
     val title by viewModel.title.collectAsStateWithLifecycle()
     val layout = viewModel.layout.collectAsStateWithLifecycle()
     val autocorrect by viewModel.autocorrect.collectAsStateWithLifecycle()
+    val zoomIndicator by viewModel.zoomIndicator.collectAsStateWithLifecycle()
     val settings = LocalGlassSettings.current
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -103,6 +107,7 @@ fun EditorScreen(
         CanvasContext(viewModel.session, input, viewport, CanvasState()) { viewModel.layout.value }
     }
     val ui = remember { EditorUiState() }
+    val host = remember(canvas, ui) { EditorHost(canvas, ui, { viewModel.revision }, input.clipboard) }
     val focusRequester = remember { FocusRequester() }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
@@ -148,12 +153,24 @@ fun EditorScreen(
         }
     }
 
-    BackHandler(enabled = ui.findVisible || canvas.ui.menuVisible) {
-        if (canvas.ui.menuVisible) canvas.ui.menuVisible = false else ui.closeFind()
-    }
-
     val imeInsets = WindowInsets.ime
     val keyboardOpen by remember(density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
+    val ribbon = ui.ribbon
+
+    // La bandeja de la píldora no sobrevive al teclado.
+    LaunchedEffect(keyboardOpen) { if (!keyboardOpen) ribbon.tray = null }
+
+    // Atrás cierra una cosa cada vez: el menú, la búsqueda, la bandeja o las herramientas.
+    val toolsOpen = if (keyboardOpen) ribbon.tray != null else ribbon.expanded
+    BackHandler(enabled = ui.findVisible || canvas.ui.menuVisible || toolsOpen) {
+        when {
+            canvas.ui.menuVisible -> canvas.ui.menuVisible = false
+            ui.findVisible -> ui.closeFind()
+            keyboardOpen -> ribbon.tray = null
+            else -> ribbon.back()
+        }
+    }
+
     val backdrop = rememberBackdropState()
     val bounds = remember { EditorBounds() }
 
@@ -178,11 +195,12 @@ fun EditorScreen(
             ) {
                 EditorTopBar(
                     title = title,
+                    host = host,
                     onBack = onBack,
                     onMore = {
                         canvas.ui.menuVisible = false
                         input.hideKeyboard()
-                        ui.panel = EditorPanel.ACTIONS
+                        ui.dialog = EditorDialog.OPTIONS
                     },
                 )
                 AnimatedVisibility(
@@ -219,9 +237,10 @@ fun EditorScreen(
                         .fillMaxWidth()
                         .padding(horizontal = GlassTokens.Space.M)
                         .padding(bottom = GlassTokens.Space.S),
+                    zoomIndicator = zoomIndicator,
                 )
                 AnimatedVisibility(
-                    // Con el teclado escribiendo en la búsqueda, esta barra no tiene sentido.
+                    // Con el teclado escribiendo en la búsqueda, la píldora no tiene sentido.
                     visible = keyboardOpen && ui.documentFocused,
                     enter = expandVertically(
                         settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
@@ -230,10 +249,28 @@ fun EditorScreen(
                         settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
                     ) + fadeOut(settings.fadeSpec()),
                 ) {
-                    KeyboardBar(
-                        session = viewModel.session,
-                        revision = { viewModel.revision },
+                    KeyboardPill(
+                        host = host,
+                        onMore = {
+                            input.hideKeyboard()
+                            ribbon.open(RibbonTab.HOME)
+                        },
                         onHideKeyboard = input::hideKeyboard,
+                    )
+                }
+                AnimatedVisibility(
+                    visible = !keyboardOpen,
+                    enter = expandVertically(
+                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
+                    ) + fadeIn(settings.fadeSpec()),
+                    exit = shrinkVertically(
+                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
+                    ) + fadeOut(settings.fadeSpec()),
+                ) {
+                    Ribbon(
+                        host = host,
+                        zoomIndicator = zoomIndicator,
+                        onZoomIndicator = viewModel::setZoomIndicator,
                     )
                 }
             }
@@ -248,15 +285,10 @@ fun EditorScreen(
                 onFormat = {
                     canvas.ui.menuVisible = false
                     input.hideKeyboard()
-                    ui.panel = EditorPanel.FORMAT
+                    ribbon.open(RibbonTab.HOME)
                 },
             )
-            EditorSheets(
-                state = ui,
-                context = canvas,
-                revision = { viewModel.revision },
-                clipboard = input.clipboard,
-            )
+            EditorSheets(host)
         }
     }
 }

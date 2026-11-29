@@ -1,0 +1,227 @@
+package com.amaranto.feature.editor.ui.ribbon
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.amaranto.core.designsystem.glass.GlassElevation
+import com.amaranto.core.designsystem.glass.glass
+import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.designsystem.motion.pressClickable
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
+import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.feature.editor.ui.BarButton
+
+/** Una fila de controles que se desplaza de lado, con rebote en los extremos. */
+@Composable
+internal fun RibbonRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** Un grupo de controles con su rótulo. */
+@Composable
+internal fun RibbonSection(title: String, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xxs),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalGlassPalette.current.contentSecondary,
+            modifier = Modifier
+                .padding(start = GlassTokens.Space.S)
+                .semantics { heading() },
+        )
+        content()
+    }
+}
+
+/** Separación entre dos grupos de botones de una misma fila. */
+@Composable
+internal fun RibbonDivider() {
+    Box(
+        Modifier
+            .padding(horizontal = GlassTokens.Space.Xxs)
+            .size(GlassTokens.Stroke.Hairline, GlassTokens.Size.Icon)
+            .background(LocalGlassPalette.current.divider),
+    )
+}
+
+/**
+ * Píldora que ejecuta una acción. Con [selected] distinto de null es una elección y se
+ * rellena con el acento cuando es la puesta.
+ */
+@Composable
+internal fun RibbonPill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    selected: Boolean? = null,
+    enabled: Boolean = true,
+    trailing: ImageVector? = null,
+    description: String? = null,
+) {
+    val palette = LocalGlassPalette.current
+    val on = selected == true
+    val color = if (on) palette.onAccent else palette.content
+    Box(
+        modifier = modifier
+            .pressClickable(onClick = onClick, enabled = enabled, role = Role.Button)
+            .semantics {
+                if (selected != null) this.selected = selected
+                if (description != null) contentDescription = description
+            }
+            .sizeIn(minWidth = GlassTokens.Size.Touch, minHeight = GlassTokens.Size.Touch),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .alpha(if (enabled) 1f else GlassTokens.Alpha.Disabled)
+                .glass(
+                    shape = CircleShape,
+                    elevation = GlassElevation.Flat,
+                    tint = if (on) {
+                        palette.accent
+                    } else {
+                        GlassTokens.Colors.GlassWhite.copy(alpha = GlassTokens.Alpha.FaintChip)
+                    },
+                )
+                .heightIn(min = GlassTokens.Size.ChipHeight)
+                .padding(horizontal = GlassTokens.Space.M),
+            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, Modifier.size(GlassTokens.Size.IconSmall), tint = color)
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+            if (trailing != null) {
+                Icon(trailing, contentDescription = null, Modifier.size(GlassTokens.Size.IconSmall), tint = color)
+            }
+        }
+    }
+}
+
+/** Un valor con sus botones para bajarlo y subirlo. [name] dice de qué valor se trata. */
+@Composable
+internal fun Stepper(
+    name: String,
+    value: String,
+    onLess: () -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        BarButton(AmarantoIcons.Minus, "Disminuir $name", onClick = onLess, enabled = enabled)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = LocalGlassPalette.current.content,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .widthIn(min = GlassTokens.Size.IconLarge)
+                .semantics { contentDescription = "$name: $value" },
+        )
+        BarButton(AmarantoIcons.Plus, "Aumentar $name", onClick = onMore, enabled = enabled)
+    }
+}
+
+/** Abre una paleta: el icono y, debajo, una raya con el color que hay puesto. */
+@Composable
+internal fun ColorButton(
+    icon: ImageVector,
+    description: String,
+    current: Int?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier, contentAlignment = Alignment.BottomCenter) {
+        BarButton(icon, description, onClick = onClick)
+        Box(
+            Modifier
+                .offset(y = -GlassTokens.Space.Xs)
+                .size(GlassTokens.Size.Icon, GlassTokens.Space.Xs)
+                .background(
+                    current?.let { Color(it) } ?: LocalGlassPalette.current.contentTertiary,
+                    CircleShape,
+                ),
+        )
+    }
+}
+
+/** Una muestra de color; null es "sin color". */
+@Composable
+internal fun Swatch(color: Int?, name: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    Box(
+        modifier = Modifier
+            .pressClickable(onClick = onClick)
+            .semantics {
+                contentDescription = name
+                this.selected = selected
+            }
+            .size(GlassTokens.Size.Touch),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(GlassTokens.Size.Swatch)
+                .border(
+                    width = if (selected) GlassTokens.Stroke.SwatchRing else GlassTokens.Stroke.Hairline,
+                    color = if (selected) palette.accent else palette.divider,
+                    shape = CircleShape,
+                )
+                .padding(GlassTokens.Space.Xs)
+                .background(color?.let { Color(it) } ?: Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (color == null) {
+                Icon(
+                    AmarantoIcons.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(GlassTokens.Size.IconSmall),
+                    tint = palette.contentSecondary,
+                )
+            }
+        }
+    }
+}

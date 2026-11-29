@@ -1,6 +1,7 @@
 package com.amaranto.feature.editor.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.input.EditorSession
 import com.amaranto.core.model.search.SearchOptions
 import com.amaranto.core.model.search.TextSearch
+import com.amaranto.feature.editor.ui.ribbon.RibbonPill
 
 /** Selecciona la siguiente coincidencia y dice cuál es de cuántas. */
 private fun findNext(session: EditorSession, query: String): String? {
@@ -41,7 +43,27 @@ private fun findNext(session: EditorSession, query: String): String? {
     return "$number de ${matches.size}"
 }
 
-/** Campo de búsqueda bajo la barra superior. */
+/**
+ * Reemplaza la coincidencia seleccionada y pasa a la siguiente (si no hay ninguna
+ * seleccionada, la busca). Con [all] las reemplaza todas.
+ */
+private fun replace(session: EditorSession, query: String, replacement: String, all: Boolean): String? {
+    val pattern = TextSearch.compile(query, SearchOptions()) ?: return null
+    val matches = TextSearch.find(session.state.document, pattern)
+    if (matches.isEmpty()) return "Sin resultados"
+    val args = CommandArgs.Find(query, replacement)
+    if (all) {
+        session.execute("edit.replaceAll", args)
+        return if (matches.size == 1) "1 cambiado" else "${matches.size} cambiados"
+    }
+    val replaces = matches.any { it.range == session.state.selection.range }
+    session.execute("edit.replace", args)
+    if (!replaces) return "Encontrado"
+    val left = TextSearch.find(session.state.document, pattern).size
+    return if (left == 0) "No quedan más" else "Cambiado"
+}
+
+/** Campo de búsqueda bajo la barra superior, con el de reemplazo si se pide. */
 @Composable
 fun FindBar(state: EditorUiState, session: EditorSession, onClose: () -> Unit) {
     val palette = LocalGlassPalette.current
@@ -68,44 +90,68 @@ fun FindBar(state: EditorUiState, session: EditorSession, onClose: () -> Unit) {
         }
     }
 
-    Row(
+    val swap = { all: Boolean ->
+        val query = state.findField.text.toString()
+        val replacement = state.replaceField.text.toString()
+        state.findResult = replace(session, query, replacement, all)?.let { FindResult(query, it) }
+    }
+
+    Column(
         modifier = Modifier
             .widthIn(max = GlassTokens.Size.MaxContentWidth)
             .fillMaxWidth()
             .padding(horizontal = GlassTokens.Space.S)
             .padding(bottom = GlassTokens.Space.S),
-        horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
     ) {
-        GlassTextField(
-            state = state.findField,
-            placeholder = "Buscar en el documento",
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(focus),
-            imeAction = ImeAction.Search,
-            onImeAction = search,
-            leading = {
-                Icon(
-                    AmarantoIcons.Search,
-                    contentDescription = null,
-                    modifier = Modifier.size(GlassTokens.Size.IconSmall),
-                    tint = palette.contentSecondary,
-                )
-            },
-            trailing = count,
-        )
-        GlassIconButton(
-            AmarantoIcons.ChevronDown,
-            "Buscar siguiente",
-            onClick = search,
-            size = GlassTokens.Size.RoundButtonSmall,
-        )
-        GlassIconButton(
-            AmarantoIcons.Close,
-            "Cerrar búsqueda",
-            onClick = onClose,
-            size = GlassTokens.Size.RoundButtonSmall,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassTextField(
+                state = state.findField,
+                placeholder = "Buscar en el documento",
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focus),
+                imeAction = ImeAction.Search,
+                onImeAction = search,
+                leading = {
+                    Icon(
+                        AmarantoIcons.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(GlassTokens.Size.IconSmall),
+                        tint = palette.contentSecondary,
+                    )
+                },
+                trailing = count,
+            )
+            GlassIconButton(
+                AmarantoIcons.ChevronDown,
+                "Buscar siguiente",
+                onClick = search,
+                size = GlassTokens.Size.RoundButtonSmall,
+            )
+            GlassIconButton(
+                AmarantoIcons.Close,
+                "Cerrar búsqueda",
+                onClick = onClose,
+                size = GlassTokens.Size.RoundButtonSmall,
+            )
+        }
+        if (state.replaceVisible) {
+            GlassTextField(
+                state = state.replaceField,
+                placeholder = "Reemplazar por",
+                imeAction = ImeAction.Done,
+                onImeAction = { swap(false) },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs)) {
+                RibbonPill("Reemplazar", onClick = { swap(false) })
+                RibbonPill("Reemplazar todo", onClick = { swap(true) })
+            }
+        } else {
+            RibbonPill("Reemplazar…", onClick = { state.replaceVisible = true })
+        }
     }
 }

@@ -1,0 +1,170 @@
+package com.amaranto.feature.editor.ui.ribbon
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
+import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.command.ToggleState
+import com.amaranto.core.engine.layout.pageSetup
+import com.amaranto.core.model.page.MarginPreset
+import com.amaranto.core.model.page.Margins
+import com.amaranto.core.model.page.Measures
+import com.amaranto.core.model.page.PageSize
+import com.amaranto.core.model.page.PaperPreset
+import com.amaranto.feature.editor.ui.EditorDialog
+import com.amaranto.feature.editor.ui.EditorHost
+
+/** Medio centímetro, aproximadamente: el paso de las sangrías izquierda y derecha. */
+private const val IndentStep = 283
+private const val MaxIndent = 31680
+
+/** Aviso cuando una medida deja la hoja sin sitio para escribir. */
+internal const val NoRoomNotice = "No cabe: la hoja se quedaría sin sitio para escribir"
+
+private fun describe(margins: Margins) = "Superior ${Measures.cmText(margins.top)} · " +
+    "inferior ${Measures.cmText(margins.bottom)} · izquierdo ${Measures.cmText(margins.start)} · " +
+    "derecho ${Measures.cmText(margins.end)} cm"
+
+private fun describe(size: PageSize) =
+    "${Measures.cmText(size.width)} × ${Measures.cmText(size.height)} cm"
+
+/** Texto pequeño que dice el valor puesto ahora. */
+@Composable
+private fun CurrentValue(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalGlassPalette.current.contentSecondary,
+        modifier = Modifier.padding(horizontal = GlassTokens.Space.S),
+    )
+}
+
+@Composable
+internal fun LayoutTab(host: EditorHost) {
+    MarginsSection(host)
+    RibbonSection("Orientación") {
+        RibbonRow {
+            RibbonPill(
+                "Vertical",
+                onClick = { if (!host.run("layout.portrait")) host.notifyIfOff("layout.portrait") },
+                icon = AmarantoIcons.Portrait,
+                selected = host.state("layout.portrait").toggle == ToggleState.ON,
+            )
+            RibbonPill(
+                "Horizontal",
+                onClick = { if (!host.run("layout.landscape")) host.notifyIfOff("layout.landscape") },
+                icon = AmarantoIcons.Landscape,
+                selected = host.state("layout.landscape").toggle == ToggleState.ON,
+            )
+        }
+    }
+    PaperSection(host)
+    RibbonSection("Saltos") {
+        RibbonRow {
+            RibbonPill(
+                "Salto de página",
+                onClick = { host.run("insert.pageBreak") },
+                icon = AmarantoIcons.PageBreak,
+                enabled = host.state("insert.pageBreak").enabled,
+            )
+        }
+    }
+    IndentSection(host)
+    SpacingSection(host)
+}
+
+/** Si una orientación no se pudo poner es porque los márgenes no caben girados. */
+private fun EditorHost.notifyIfOff(command: String) {
+    if (session.editor.commandState(command).toggle != ToggleState.ON) ui.notify(NoRoomNotice)
+}
+
+@Composable
+private fun MarginsSection(host: EditorHost) {
+    val margins = host.observe { state.pageSetup.margins }
+    val preset = MarginPreset.of(margins)
+    RibbonSection("Márgenes") {
+        RibbonRow {
+            MarginPreset.entries.forEach { option ->
+                RibbonPill(
+                    label = option.label,
+                    onClick = {
+                        val changed = host.run("layout.margins", CommandArgs.PageMargins(option.margins))
+                        if (!changed && host.session.state.pageSetup.margins != option.margins) {
+                            host.ui.notify(NoRoomNotice)
+                        }
+                    },
+                    selected = option == preset,
+                )
+            }
+            RibbonPill(
+                "Personalizados",
+                onClick = { host.ui.dialog = EditorDialog.MARGINS },
+                selected = preset == null,
+            )
+        }
+        CurrentValue(describe(margins))
+    }
+}
+
+@Composable
+private fun PaperSection(host: EditorHost) {
+    val size = host.observe { state.pageSetup.size }
+    val preset = PaperPreset.of(size)
+    RibbonSection("Tamaño") {
+        RibbonRow {
+            PaperPreset.entries.forEach { option ->
+                RibbonPill(
+                    label = option.label,
+                    onClick = {
+                        val args = CommandArgs.Size(option.size.width, option.size.height)
+                        val changed = host.run("layout.pageSize", args)
+                        if (!changed && host.session.state.pageSetup.size != option.size) {
+                            host.ui.notify(NoRoomNotice)
+                        }
+                    },
+                    selected = option == preset,
+                    description = "${option.label}, ${option.dimensions}",
+                )
+            }
+            RibbonPill(
+                "Personalizado",
+                onClick = { host.ui.dialog = EditorDialog.PAPER },
+                selected = preset == null,
+            )
+        }
+        CurrentValue(describe(size))
+    }
+}
+
+@Composable
+private fun IndentSection(host: EditorHost) {
+    val start = host.state("para.indentStart").value?.toIntOrNull()
+    val end = host.state("para.indentEnd").value?.toIntOrNull()
+    fun change(command: String, current: Int?, direction: Int) {
+        val next = ((current ?: 0) + direction * IndentStep).coerceIn(0, MaxIndent)
+        host.run(command, CommandArgs.Number(next))
+    }
+    fun text(twips: Int?) = twips?.let { "${Measures.cmText(it)} cm" } ?: "–"
+    RibbonSection("Sangría izquierda y derecha") {
+        RibbonRow {
+            Stepper(
+                name = "sangría izquierda",
+                value = text(start),
+                onLess = { change("para.indentStart", start, -1) },
+                onMore = { change("para.indentStart", start, 1) },
+            )
+            RibbonDivider()
+            Stepper(
+                name = "sangría derecha",
+                value = text(end),
+                onLess = { change("para.indentEnd", end, -1) },
+                onMore = { change("para.indentEnd", end, 1) },
+            )
+        }
+    }
+}

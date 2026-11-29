@@ -45,7 +45,7 @@ enum class LoadState { LOADING, READY, MISSING }
 class EditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val documents: DocumentRepository,
-    preferences: PreferencesRepository,
+    private val preferences: PreferencesRepository,
 ) : ViewModel() {
 
     val documentId: String = checkNotNull(savedState[DocumentIdArgument]) {
@@ -83,6 +83,15 @@ class EditorViewModel @Inject constructor(
     val autocorrect: StateFlow<Boolean> = preferences.editing
         .map { it.autocorrect }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Si se enseña el porcentaje al cambiar el zoom. */
+    val zoomIndicator: StateFlow<Boolean> = preferences.editing
+        .map { it.zoomIndicator }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setZoomIndicator(shown: Boolean) {
+        viewModelScope.launch { preferences.updateEditing { it.copy(zoomIndicator = shown) } }
+    }
 
     /** Subir y bajar de línea necesita saber dónde se cortaron las líneas. */
     val lineNavigator: LineNavigator = object : LineNavigator {

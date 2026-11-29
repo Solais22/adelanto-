@@ -6,27 +6,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.amaranto.feature.editor.ui.ribbon.RibbonState
 
-/** Hojas inferiores del editor. */
-enum class EditorPanel { ACTIONS, FORMAT }
+/** Ventanas que se abren sobre el editor. */
+enum class EditorDialog { OPTIONS, HEADER_FOOTER, MARGINS, PAPER, OUTLINE }
 
-/** Resultado de una búsqueda, junto a lo que se buscó. */
+/** Resultado de una búsqueda o de un reemplazo, junto a lo que se buscó. */
 data class FindResult(val query: String, val message: String)
 
-/** Estado de lo que rodea a la hoja: búsqueda, paneles y avisos. */
+/** Estado de lo que rodea a la hoja: cinta, búsqueda, ventanas y avisos. */
 @Stable
 class EditorUiState {
-    /** El panel abierto; null si no hay ninguno. */
-    var panel by mutableStateOf<EditorPanel?>(null)
+    /** La ventana abierta; null si no hay ninguna. */
+    var dialog by mutableStateOf<EditorDialog?>(null)
+
+    val ribbon = RibbonState()
 
     var findVisible by mutableStateOf(false)
         private set
+
+    /** La búsqueda enseña también el campo para reemplazar. */
+    var replaceVisible by mutableStateOf(false)
 
     /** Cambia cada vez que se pide buscar, para devolver el foco al campo. */
     var findRequest by mutableIntStateOf(0)
         private set
 
     val findField = TextFieldState()
+
+    val replaceField = TextFieldState()
 
     var findResult by mutableStateOf<FindResult?>(null)
 
@@ -36,13 +44,15 @@ class EditorUiState {
     var notice by mutableStateOf<String?>(null)
         private set
 
-    fun openFind() {
+    fun openFind(replace: Boolean = false) {
         findVisible = true
+        if (replace) replaceVisible = true
         findRequest++
     }
 
     fun closeFind() {
         findVisible = false
+        replaceVisible = false
         findResult = null
     }
 

@@ -97,7 +97,7 @@ private fun DrawScope.drawPage(page: PageLayout, scale: Float, accent: Color) {
     val corner = GlassTokens.Editor.PageCorner.toPx() / scale
     // La hoja siempre es opaca para que el texto se lea bien.
     drawRoundRect(
-        GlassTokens.Colors.Paper,
+        page.setup.color?.let { Color(it) } ?: GlassTokens.Colors.Paper,
         size = Size(page.width, page.height),
         cornerRadius = CornerRadius(corner, corner),
     )

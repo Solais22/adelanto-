@@ -1,6 +1,5 @@
 package com.amaranto.feature.editor.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,25 +22,28 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
  * El diseño final dirá "Guardado automático"; hasta que se guarde en el teléfono (etapa 2.4)
  * se dice lo que de verdad ocurre.
  */
-private const val StorageStatus = "Se conserva hasta cerrar la app"
+private const val StorageStatus = "Sin guardar"
 
-/** Barra superior: atrás, nombre del documento y más opciones. */
+/** Barra superior: atrás, nombre del documento, buscar, ajustar al ancho, deshacer y más. */
 @Composable
-fun EditorTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
+fun EditorTopBar(title: String, host: EditorHost, onBack: () -> Unit, onMore: () -> Unit) {
     val palette = LocalGlassPalette.current
     Row(
         modifier = Modifier
             .widthIn(max = GlassTokens.Size.MaxContentWidth)
             .fillMaxWidth()
-            .padding(horizontal = GlassTokens.Space.M, vertical = GlassTokens.Space.S),
-        horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S),
+            .padding(horizontal = GlassTokens.Space.Xs, vertical = GlassTokens.Space.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassIconButton(AmarantoIcons.Back, "Atrás", onClick = onBack)
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        GlassIconButton(AmarantoIcons.Back, "Atrás", onClick = onBack, size = GlassTokens.Size.RoundButtonSmall)
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = GlassTokens.Space.Xs),
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = palette.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -55,6 +57,11 @@ fun EditorTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        GlassIconButton(AmarantoIcons.More, "Más opciones", onClick = onMore)
+        BarButton(AmarantoIcons.Search, "Buscar", onClick = { host.ui.openFind() })
+        BarButton(AmarantoIcons.FitWidth, "Ajustar al ancho", onClick = host.context.viewport::fitWidth)
+        CommandButton(
+            host.session, host.revision, "edit.undo", AmarantoIcons.Undo, "Deshacer", toggles = false,
+        )
+        BarButton(AmarantoIcons.More, "Más opciones", onClick = onMore)
     }
 }

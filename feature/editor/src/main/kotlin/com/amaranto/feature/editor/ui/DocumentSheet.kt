@@ -83,6 +83,7 @@ fun DocumentSheet(
     sheetModifier: Modifier,
     canvasModifier: Modifier,
     modifier: Modifier = Modifier,
+    zoomIndicator: Boolean = true,
 ) {
     val palette = LocalGlassPalette.current
     val haptics = LocalHapticFeedback.current
@@ -160,7 +161,7 @@ fun DocumentSheet(
             modifier = Modifier.align(Alignment.TopCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ZoomIndicator(context.viewport)
+            if (zoomIndicator) ZoomIndicator(context.viewport)
             Notice(ui.notice)
         }
         PageIndicator(context, Modifier.align(Alignment.BottomCenter))
@@ -223,7 +224,13 @@ private fun RevealCaret(context: CanvasContext, layout: State<DocumentLayout?>, 
             if (onlyGrew || current == null) return@collect
             // Mientras un dedo arrastra, la hoja la mueve el arrastre.
             if (context.ui.drag != null || context.ui.magnifier.isSpecified) return@collect
-            current.caret(now.selection.focus)?.let(context.viewport::reveal)
+            val caret = current.caret(now.selection.focus) ?: return@collect
+            // Abrir las herramientas encoge la hoja: quien estaba leyendo en otro sitio
+            // no vuelve de golpe al cursor.
+            val onlyShrunk = before != null && now.viewHeight < before.viewHeight &&
+                now.copy(viewHeight = before.viewHeight) == before
+            if (onlyShrunk && !context.viewport.isVisible(caret, before!!.viewHeight)) return@collect
+            context.viewport.reveal(caret)
         }
     }
 }

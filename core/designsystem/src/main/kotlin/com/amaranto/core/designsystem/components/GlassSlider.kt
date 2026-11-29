@@ -52,6 +52,8 @@ fun GlassSlider(
     description: String,
     modifier: Modifier = Modifier,
     onValueChangeFinished: () -> Unit = {},
+    /** Lo que se lee en voz alta como valor actual. */
+    valueText: (Int) -> String = { "$it %" },
 ) {
     val palette = LocalGlassPalette.current
     val settings = LocalGlassSettings.current
@@ -83,7 +85,7 @@ fun GlassSlider(
             .height(GlassTokens.Size.Touch)
             .semantics {
                 contentDescription = description
-                stateDescription = "$value %"
+                stateDescription = valueText(value)
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = value.toFloat(),
                     range = range.first.toFloat()..range.last.toFloat(),

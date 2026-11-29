@@ -1,0 +1,49 @@
+package com.amaranto.feature.editor.ui.ribbon
+
+import androidx.compose.runtime.Composable
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.layout.pageSetup
+import com.amaranto.core.model.style.SpacingPreset
+import com.amaranto.core.model.style.StyleSet
+import com.amaranto.feature.editor.ui.EditorHost
+
+@Composable
+internal fun DesignTab(host: EditorHost) {
+    val set = host.state("design.styleSet").value
+    RibbonSection("Juego de estilos") {
+        RibbonRow {
+            StyleSet.entries.forEach { option ->
+                RibbonPill(
+                    label = option.label,
+                    onClick = { host.run("design.styleSet", CommandArgs.Text(option.name)) },
+                    selected = option.name == set,
+                )
+            }
+        }
+    }
+    val spacing = host.state("design.paragraphSpacing").value
+    RibbonSection("Espaciado entre párrafos") {
+        RibbonRow {
+            SpacingPreset.entries.forEach { option ->
+                RibbonPill(
+                    label = option.label,
+                    onClick = { host.run("design.paragraphSpacing", CommandArgs.Text(option.name)) },
+                    selected = option.name == spacing,
+                )
+            }
+        }
+    }
+    val page = host.observe { state.pageSetup.color }
+    RibbonSection("Color de página") {
+        RibbonRow {
+            Swatch(null, "Sin color", selected = page == null) {
+                host.run("layout.pageColor", CommandArgs.Color(null))
+            }
+            Palettes.page.forEach { color ->
+                Swatch(color.argb, color.name, selected = page == color.argb) {
+                    host.run("layout.pageColor", CommandArgs.Color(color.argb))
+                }
+            }
+        }
+    }
+}
