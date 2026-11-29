@@ -1,5 +1,6 @@
 package com.amaranto.data.documents
 
+import com.amaranto.core.model.Document
 import com.amaranto.data.model.DocumentSummary
 import com.amaranto.data.model.TemplateKind
 import java.time.Instant
@@ -12,9 +13,15 @@ import kotlinx.coroutines.flow.update
 class InMemoryDocumentRepository(
     private val clock: () -> Instant = Instant::now,
     initial: List<DocumentSummary> = sampleDocuments(clock()),
+    private val contentFor: (DocumentSummary) -> Document = ::sampleContent,
 ) : DocumentRepository {
 
-    private data class Entry(val summary: DocumentSummary, val trashed: Boolean = false)
+    /** [content] es null mientras nadie haya abierto ni guardado el documento. */
+    private data class Entry(
+        val summary: DocumentSummary,
+        val trashed: Boolean = false,
+        val content: Document? = null,
+    )
 
     private val entries = MutableStateFlow(initial.map { Entry(it) })
     private var nextNumber = 1
@@ -51,7 +58,8 @@ class InMemoryDocumentRepository(
     }
 
     override suspend fun duplicate(id: String) {
-        val original = entries.value.firstOrNull { it.summary.id == id }?.summary ?: return
+        val source = entry(id) ?: return
+        val original = source.summary
         val copy = original.copy(
             id = newId(),
             title = uniqueTitle("${original.title} (copia)"),
@@ -59,7 +67,7 @@ class InMemoryDocumentRepository(
             favorite = false,
             shared = false,
         )
-        entries.update { it + Entry(copy) }
+        entries.update { it + Entry(copy, content = source.content ?: contentFor(original)) }
     }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) =
@@ -68,6 +76,27 @@ class InMemoryDocumentRepository(
     override suspend fun moveToTrash(id: String) = change(id) { it.copy(trashed = true) }
 
     override suspend fun restore(id: String) = change(id) { it.copy(trashed = false) }
+
+    override suspend fun content(id: String): Document? {
+        val current = entry(id) ?: return null
+        current.content?.let { return it }
+        val created = contentFor(current.summary)
+        change(id) { it.copy(content = it.content ?: created) }
+        return entry(id)?.content
+    }
+
+    override suspend fun saveContent(id: String, content: Document, pageCount: Int) = change(id) { entry ->
+        val modified = entry.content != null && entry.content != content
+        entry.copy(
+            content = content,
+            summary = entry.summary.copy(
+                pageCount = pageCount,
+                updatedAt = if (modified) clock() else entry.summary.updatedAt,
+            ),
+        )
+    }
+
+    private fun entry(id: String): Entry? = entries.value.firstOrNull { it.summary.id == id }
 
     private fun change(id: String, transform: (Entry) -> Entry) {
         entries.update { all -> all.map { if (it.summary.id == id) transform(it) else it } }

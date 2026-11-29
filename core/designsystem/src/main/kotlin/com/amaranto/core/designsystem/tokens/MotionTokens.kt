@@ -28,6 +28,10 @@ object MotionTokens {
     const val StaggerMaxItems = 10
     const val StaggerOffsetFraction = 0.25f
 
+    // Editor.
+    const val CaretBlinkMillis = 530
+    const val NoticeMillis = 2_500
+
     // Transiciones de navegación.
     const val ForwardScale = 0.96f
     const val PredictiveExitScale = 0.90f

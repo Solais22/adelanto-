@@ -1,0 +1,279 @@
+package com.amaranto.feature.editor.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.magnifier
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import com.amaranto.core.designsystem.glass.GlassElevation
+import com.amaranto.core.designsystem.glass.glass
+import com.amaranto.core.designsystem.motion.fadeSpec
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
+import com.amaranto.core.designsystem.theme.LocalGlassSettings
+import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.designsystem.tokens.MotionTokens
+import com.amaranto.core.layout.DocumentLayout
+import com.amaranto.feature.editor.LoadState
+import com.amaranto.feature.editor.canvas.CanvasContext
+import com.amaranto.feature.editor.canvas.documentGestures
+import com.amaranto.feature.editor.canvas.drawDocument
+import com.amaranto.feature.editor.input.documentInput
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+/**
+ * El marco de vidrio con las hojas del documento, el indicador de página y los avisos.
+ *
+ * [layout] es la última paginación y [revision] cambia con cada edición: ambos se leen al
+ * dibujar, así que escribir no vuelve a componer la pantalla.
+ */
+@Composable
+fun DocumentSheet(
+    context: CanvasContext,
+    layout: State<DocumentLayout?>,
+    loadState: LoadState,
+    revision: () -> Int,
+    focusRequester: FocusRequester,
+    ui: EditorUiState,
+    onSize: (IntSize) -> Unit,
+    sheetModifier: Modifier,
+    canvasModifier: Modifier,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalGlassPalette.current
+    val haptics = LocalHapticFeedback.current
+    var caretOn by remember { mutableStateOf(false) }
+    // Solo interesa saber si ya hay algo que mostrar, no cada paginación.
+    val paginating by remember(layout) { derivedStateOf { layout.value == null } }
+
+    CaretBlink(ui.documentFocused, revision) { caretOn = it }
+    RevealCaret(context, layout, revision)
+    AutoScroll(context)
+
+    Box(modifier) {
+        Box(
+            modifier = sheetModifier
+                .fillMaxSize()
+                .glass(RoundedCornerShape(GlassTokens.Radius.Card), GlassElevation.Flat),
+            contentAlignment = Alignment.Center,
+        ) {
+            // El orden importa: la entrada de texto y las teclas van antes del foco.
+            Spacer(
+                Modifier
+                    .fillMaxSize()
+                    .then(canvasModifier)
+                    .onSizeChanged(onSize)
+                    .focusRequester(focusRequester)
+                    .documentInput(context.input) { ui.documentFocused = it }
+                    .onKeyEvent { context.input.handleKey(it.nativeKeyEvent) }
+                    .focusable()
+                    // La lupa no existe antes de Android 9: allí no hace nada.
+                    .magnifier(
+                        sourceCenter = { context.ui.magnifier },
+                        magnifierCenter = {
+                            val at = context.ui.magnifier
+                            if (at.isSpecified) {
+                                at - Offset(0f, GlassTokens.Editor.MagnifierLift.toPx())
+                            } else {
+                                Offset.Unspecified
+                            }
+                        },
+                        zoom = GlassTokens.Editor.MagnifierZoom,
+                        size = DpSize(GlassTokens.Editor.MagnifierWidth, GlassTokens.Editor.MagnifierHeight),
+                        cornerRadius = GlassTokens.Editor.MagnifierHeight / 2,
+                        elevation = GlassTokens.Editor.MagnifierElevation,
+                    )
+                    .pointerInput(context) {
+                        documentGestures(context) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    }
+                    .semantics { contentDescription = "Hoja del documento" }
+                    .drawBehind {
+                        revision()
+                        val current = layout.value ?: return@drawBehind
+                        drawDocument(context, current, palette.accent, caretOn)
+                    },
+            )
+            val message = when {
+                loadState == LoadState.MISSING -> "Este documento ya no existe"
+                paginating -> "Abriendo…"
+                else -> null
+            }
+            if (message != null) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = palette.content,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(GlassTokens.Space.L)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+        Notice(ui.notice, Modifier.align(Alignment.TopCenter))
+        PageIndicator(context, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** El cursor parpadea mientras la hoja tiene el foco y se queda fijo justo tras cada cambio. */
+@Composable
+private fun CaretBlink(focused: Boolean, revision: () -> Int, show: (Boolean) -> Unit) {
+    LaunchedEffect(focused) {
+        if (!focused) {
+            show(false)
+            return@LaunchedEffect
+        }
+        snapshotFlow { revision() }.collectLatest {
+            while (true) {
+                show(true)
+                delay(MotionTokens.CaretBlinkMillis.toLong())
+                show(false)
+                delay(MotionTokens.CaretBlinkMillis.toLong())
+            }
+        }
+    }
+}
+
+/**
+ * Mantiene el cursor a la vista cuando se mueve, cuando cambia el texto o cuando el teclado
+ * le quita sitio a la hoja.
+ */
+@Composable
+private fun RevealCaret(context: CanvasContext, layout: State<DocumentLayout?>, revision: () -> Int) {
+    LaunchedEffect(context) {
+        snapshotFlow {
+            revision()
+            // Las páginas colocadas y el alto cambian después de paginar: también cuentan.
+            listOf(
+                context.session.state.selection,
+                layout.value,
+                context.viewport.stack,
+                context.viewport.size.height,
+            )
+        }.collect {
+                val current = layout.value ?: return@collect
+                // Mientras un dedo arrastra, la hoja la mueve el arrastre.
+                if (context.ui.drag != null || context.ui.magnifier.isSpecified) return@collect
+                current.caret(context.session.state.selection.focus)?.let(context.viewport::reveal)
+            }
+    }
+}
+
+/** Arrastrar un asa hasta el borde desplaza la hoja y sigue seleccionando. */
+@Composable
+private fun AutoScroll(context: CanvasContext) {
+    val density = LocalDensity.current
+    val drag = context.ui.drag
+    LaunchedEffect(drag, density) {
+        if (drag == null) return@LaunchedEffect
+        val edge = with(density) { GlassTokens.Editor.AutoScrollEdge.toPx() }
+        val step = with(density) { GlassTokens.Editor.AutoScrollStep.toPx() }
+        while (true) {
+            withFrameNanos { }
+            if (!drag.moved) continue
+            val y = drag.pointer.y
+            val height = context.viewport.size.height
+            // Cuanto más cerca del borde (o más allá), más rápido.
+            val push = when {
+                y < edge -> (edge - y) / edge
+                y > height - edge -> (height - edge - y) / edge
+                else -> 0f
+            }
+            if (push != 0f && context.viewport.scrollBy(push.coerceIn(-1f, 1f) * step)) {
+                context.applyDrag(drag)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageIndicator(context: CanvasContext, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    val label by remember(context) {
+        derivedStateOf {
+            val viewport = context.viewport
+            if (viewport.ready) "Pág. ${viewport.currentPage() + 1} / ${viewport.stack.count}" else null
+        }
+    }
+    val text = label ?: return
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = palette.onAccent,
+        modifier = modifier
+            .padding(bottom = GlassTokens.Space.S)
+            .glass(CircleShape, GlassElevation.Card, tint = palette.accent)
+            .padding(horizontal = GlassTokens.Space.M, vertical = GlassTokens.Space.Xs),
+    )
+}
+
+/** Mensaje breve sobre la hoja. */
+@Composable
+private fun Notice(message: String?, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    val settings = LocalGlassSettings.current
+    // Se recuerda el último texto para que siga visible mientras se desvanece.
+    var last by remember { mutableStateOf("") }
+    if (message != null) last = message
+    AnimatedVisibility(
+        visible = message != null,
+        modifier = modifier.padding(GlassTokens.Space.M),
+        enter = fadeIn(settings.fadeSpec()),
+        exit = fadeOut(settings.fadeSpec()),
+    ) {
+        Text(
+            text = last,
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.content,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .glass(
+                    shape = CircleShape,
+                    elevation = GlassElevation.Card,
+                    tint = palette.sheet.copy(alpha = GlassTokens.Alpha.SheetTint),
+                )
+                .padding(horizontal = GlassTokens.Space.M, vertical = GlassTokens.Space.S)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}

@@ -40,13 +40,14 @@ data=data/src/main/kotlin/com/amaranto/data
     "$motion/motion/RubberBand.kt" "$motion/motion/MotionMath.kt" "$motion/motion/ScrollHideTracker.kt" \
     "$data/model" "$data/format" \
     "$data/documents/DocumentRepository.kt" "$data/documents/InMemoryDocumentRepository.kt" \
-    "$data/documents/SampleDocuments.kt" "$data/documents/DocumentSearch.kt" \
+    "$data/documents/SampleDocuments.kt" "$data/documents/SampleContent.kt" \
+    "$data/documents/DocumentSearch.kt" \
     feature/home/src/main/kotlin/com/amaranto/feature/home/Greeting.kt \
     feature/library/src/main/kotlin/com/amaranto/feature/library/LibraryFilter.kt \
     feature/templates/src/main/kotlin/com/amaranto/feature/templates/TemplateCatalog.kt \
-    -classpath "$libs" -jvm-target 17 -d "$out/app.jar"
+    -classpath "$out/model.jar:$libs" -jvm-target 17 -d "$out/app.jar"
 mkdir "$out/app-src"
 for dir in core/designsystem data feature/home feature/library feature/templates; do
     mkdir -p "$out/app-src/$dir" && cp -r "$dir/src/test/kotlin/." "$out/app-src/$dir/"
 done
-run_tests "$out/app-src" app "$out/app.jar"
+run_tests "$out/app-src" app "$out/model.jar:$out/app.jar"

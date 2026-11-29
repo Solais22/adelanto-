@@ -210,6 +210,37 @@ object GlassTokens {
         val CaptionLine = 16.sp
     }
 
+    /** Medidas del editor: la hoja, el cursor, las asas, la lupa y el menú. */
+    object Editor {
+        val PagePadding = 12.dp
+        /** Hueco bajo la última hoja para que el indicador de página no tape el texto. */
+        val PillSpace = 56.dp
+        val PageCorner = 6.dp
+        val CaretWidth = 2.dp
+        val ComposingStroke = 1.5.dp
+        val HandleRadius = 9.dp
+        val HandleTouch = 24.dp
+        /** Distancia máxima entre toques seguidos para contarlos como doble o triple. */
+        val MultiTapSlop = 32.dp
+        /** Franja junto al borde donde arrastrar una asa desplaza la hoja. */
+        val AutoScrollEdge = 48.dp
+        /** Avance máximo por cuadro al desplazar con una asa. */
+        val AutoScrollStep = 12.dp
+        val RevealMargin = 32.dp
+        val MagnifierWidth = 144.dp
+        val MagnifierHeight = 56.dp
+        val MagnifierLift = 64.dp
+        val MagnifierElevation = 6.dp
+        const val MagnifierZoom = 1.4f
+        val MenuGap = 12.dp
+        const val SelectionAlpha = 0.32f
+        const val PlaceholderAlpha = 0.18f
+        /** Tamaño relativo de superíndices y subíndices. */
+        const val ScriptScale = 0.65f
+        const val SuperscriptShift = 0.38f
+        const val SubscriptShift = 0.14f
+    }
+
     /** Desplazamiento necesario para ocultar o mostrar las barras flotantes. */
     object Scroll {
         val HideDistance = 48.dp

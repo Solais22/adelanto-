@@ -1,0 +1,292 @@
+package com.amaranto.feature.editor.text
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.LeadingMarginSpan
+import android.text.style.LineHeightSpan
+import android.text.style.MetricAffectingSpan
+import android.text.style.StrikethroughSpan
+import android.text.style.TabStopSpan
+import android.text.style.UnderlineSpan
+import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.layout.LineMetrics
+import com.amaranto.core.layout.MeasuredParagraph
+import com.amaranto.core.layout.ParagraphMeasurer
+import com.amaranto.core.layout.ParagraphRequest
+import com.amaranto.core.layout.TextStyle
+import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.VerticalPosition
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Marca invisible que da altura a un párrafo sin texto. */
+private const val EmptyParagraph = "​"
+
+/** Diferencia, en unidades, a partir de la cual se considera que una línea no está justificada. */
+private const val JustifyTolerance = 1.5f
+
+/**
+ * Mide párrafos con [StaticLayout] en unidades de maquetación (cuartos de punto). El zoom se
+ * aplica al dibujar, así que nunca cambia los cortes de línea.
+ *
+ * [measure] se llama desde un único hilo de fondo; lo que devuelve se consulta y se dibuja
+ * solo en el hilo principal.
+ */
+class AndroidParagraphMeasurer(
+    private val inkColor: Int,
+) : ParagraphMeasurer {
+
+    private val typefaces = HashMap<String, Typeface>()
+
+    override fun measure(request: ParagraphRequest): MeasuredParagraph {
+        val source = request.text
+        val empty = source.isEmpty()
+        val text = SpannableString(if (empty) EmptyParagraph else source)
+
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
+        paint.hinting = Paint.HINTING_OFF
+        paint.color = inkColor
+        paint.textSize = request.emptyStyle.size
+        paint.typeface = typeface(request.emptyStyle)
+
+        if (empty) {
+            applyStyle(text, 0, text.length, request.emptyStyle)
+        } else {
+            var start = 0
+            for (run in request.runs) {
+                val end = start + run.text.length
+                if (end > start) applyStyle(text, start, end, run.style)
+                start = end
+            }
+        }
+        applyParagraphSpans(text, request)
+
+        val width = maxOf(1, request.width.roundToInt())
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+            .setAlignment(alignmentOf(request.alignment))
+            .setIncludePad(false)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
+            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+            .setJustificationMode(
+                if (request.alignment == Alignment.JUSTIFY) {
+                    Layout.JUSTIFICATION_MODE_INTER_WORD
+                } else {
+                    Layout.JUSTIFICATION_MODE_NONE
+                },
+            )
+            .build()
+
+        return AndroidMeasuredParagraph(source, layout, request.alignment == Alignment.JUSTIFY)
+    }
+
+    private fun applyStyle(text: SpannableString, start: Int, end: Int, style: TextStyle) {
+        fun add(span: Any) = text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+        add(AbsoluteSizeSpan(style.size.roundToInt()))
+        add(FontSpan(typeface(style)))
+        if (style.verticalPosition != VerticalPosition.BASELINE) {
+            add(ScriptSpan(style.size, style.verticalPosition == VerticalPosition.SUPERSCRIPT))
+        }
+        if (style.underline) add(UnderlineSpan())
+        if (style.strikethrough) add(StrikethroughSpan())
+        style.color?.let { add(ForegroundColorSpan(it)) }
+        style.highlight?.let { add(BackgroundColorSpan(it)) }
+    }
+
+    private fun applyParagraphSpans(text: SpannableString, request: ParagraphRequest) {
+        fun add(span: Any) = text.setSpan(span, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+
+        val first = request.firstLineIndent.roundToInt()
+        val rest = request.otherLinesIndent.roundToInt()
+        if (first != 0 || rest != 0) add(LeadingMarginSpan.Standard(first, rest))
+        if (request.lineSpacing != 1f) add(SpacingSpan(request.lineSpacing))
+        if (text.indexOf('\t') >= 0 && request.tabInterval >= 1f) {
+            var stop = request.tabInterval
+            while (stop < request.width) {
+                add(TabStopSpan.Standard(stop.roundToInt()))
+                stop += request.tabInterval
+            }
+        }
+    }
+
+    private fun alignmentOf(alignment: Alignment): Layout.Alignment = when (alignment) {
+        Alignment.START, Alignment.JUSTIFY -> Layout.Alignment.ALIGN_NORMAL
+        Alignment.CENTER -> Layout.Alignment.ALIGN_CENTER
+        Alignment.END -> Layout.Alignment.ALIGN_OPPOSITE
+    }
+
+    /**
+     * Las fuentes de Office aún no vienen incluidas: cada familia se sustituye por la del
+     * sistema más parecida (con remates, sin remates o de ancho fijo).
+     */
+    private fun typeface(style: TextStyle): Typeface {
+        val variant = when {
+            style.bold && style.italic -> Typeface.BOLD_ITALIC
+            style.bold -> Typeface.BOLD
+            style.italic -> Typeface.ITALIC
+            else -> Typeface.NORMAL
+        }
+        return typefaces.getOrPut("${style.fontFamily}|$variant") {
+            val family = when (style.fontFamily.lowercase()) {
+                "times new roman", "cambria", "georgia", "tinos", "caladea", "liberation serif", "serif" ->
+                    Typeface.SERIF
+                "courier new", "consolas", "cousine", "liberation mono", "monospace" -> Typeface.MONOSPACE
+                else -> Typeface.SANS_SERIF
+            }
+            Typeface.create(family, variant)
+        }
+    }
+}
+
+private class FontSpan(private val typeface: Typeface) : MetricAffectingSpan() {
+    override fun updateDrawState(paint: TextPaint) {
+        paint.typeface = typeface
+    }
+
+    override fun updateMeasureState(paint: TextPaint) {
+        paint.typeface = typeface
+    }
+}
+
+/** Superíndice o subíndice: letra más pequeña y desplazada respecto a la línea base. */
+private class ScriptSpan(private val baseSize: Float, private val up: Boolean) : MetricAffectingSpan() {
+    override fun updateDrawState(paint: TextPaint) = apply(paint)
+
+    override fun updateMeasureState(paint: TextPaint) = apply(paint)
+
+    private fun apply(paint: TextPaint) {
+        paint.textSize = baseSize * GlassTokens.Editor.ScriptScale
+        val shift = if (up) -GlassTokens.Editor.SuperscriptShift else GlassTokens.Editor.SubscriptShift
+        paint.baselineShift += (baseSize * shift).roundToInt()
+    }
+}
+
+/**
+ * Interlineado múltiplo del sencillo, aplicado también a la última línea, como en Word.
+ * [StaticLayout] llama a [chooseHeight] con las medidas propias de cada línea.
+ */
+private class SpacingSpan(private val multiple: Float) : LineHeightSpan {
+    override fun chooseHeight(
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        spanstartv: Int,
+        lineHeight: Int,
+        metrics: Paint.FontMetricsInt,
+    ) {
+        val extra = ((metrics.descent - metrics.ascent) * (multiple - 1f)).roundToInt()
+        metrics.descent += extra
+        metrics.bottom += extra
+    }
+}
+
+/** Párrafo medido, que además sabe dibujarse. */
+class AndroidMeasuredParagraph(
+    private val source: String,
+    private val layout: StaticLayout,
+    private val justified: Boolean,
+) : MeasuredParagraph {
+
+    /** Offset en puntos de código de cada offset UTF-16, y su inversa. */
+    private val toCodePoint = IntArray(source.length + 1)
+    private val toUtf16: IntArray
+
+    init {
+        val units = ArrayList<Int>(source.length + 1)
+        var unit = 0
+        var point = 0
+        while (unit < source.length) {
+            val size = Character.charCount(source.codePointAt(unit))
+            for (inner in 0 until size) toCodePoint[unit + inner] = point
+            units.add(unit)
+            unit += size
+            point++
+        }
+        toCodePoint[source.length] = point
+        units.add(source.length)
+        toUtf16 = units.toIntArray()
+    }
+
+    override val lines: List<LineMetrics> = List(layout.lineCount) { line ->
+        LineMetrics(
+            start = toCodePoint[layout.getLineStart(line).coerceAtMost(source.length)],
+            end = toCodePoint[layout.getLineEnd(line).coerceAtMost(source.length)],
+            top = layout.getLineTop(line).toFloat(),
+            bottom = layout.getLineBottom(line).toFloat(),
+            baseline = layout.getLineBaseline(line).toFloat(),
+        )
+    }
+
+    override val height: Float = layout.height.toFloat()
+
+    override fun caretX(line: Int, offset: Int): Float {
+        if (source.isEmpty()) return layout.getPrimaryHorizontal(0)
+        val unit = toUtf16[offset.coerceIn(0, toUtf16.lastIndex)]
+        val lineStart = layout.getLineStart(line)
+        val lineEnd = layout.getLineEnd(line)
+        val last = line == layout.lineCount - 1
+        if (!last && unit >= lineEnd) {
+            // El final de una línea intermedia: tras su último carácter visible.
+            val visible = visibleEnd(lineStart, lineEnd)
+            return if (visible < lineEnd) horizontal(line, visible) else layout.getLineRight(line)
+        }
+        return horizontal(line, unit.coerceIn(lineStart, lineEnd))
+    }
+
+    private fun visibleEnd(start: Int, end: Int): Int {
+        var result = end
+        while (result > start && source[result - 1].isWhitespace()) result--
+        return result
+    }
+
+    /**
+     * Posición horizontal dentro de la línea. Algunas versiones de Android no cuentan el
+     * reparto del justificado: se detecta mirando dónde acaba la línea y se compensa.
+     */
+    private fun horizontal(line: Int, unit: Int): Float {
+        val x = layout.getPrimaryHorizontal(unit)
+        if (!justified || line == layout.lineCount - 1) return x
+        val start = layout.getLineStart(line)
+        val end = layout.getLineEnd(line)
+        val visible = visibleEnd(start, end)
+        if (visible >= end) return x
+        val missing = layout.width - layout.getPrimaryHorizontal(visible)
+        if (abs(missing) <= JustifyTolerance) return x
+        var spaces = 0
+        var before = 0
+        for (index in start until visible) {
+            if (source[index] == ' ') {
+                spaces++
+                if (index < unit) before++
+            }
+        }
+        return if (spaces == 0) x else x + missing * before / spaces
+    }
+
+    /** Dibuja las líneas de [first] a [last]; las coordenadas son las del párrafo. */
+    fun draw(canvas: Canvas, first: Int, last: Int) {
+        if (first == 0 && last == layout.lineCount - 1) {
+            layout.draw(canvas)
+            return
+        }
+        canvas.save()
+        // A los lados se deja margen: una cursiva puede sobresalir de la caja del párrafo.
+        canvas.clipRect(
+            -layout.width.toFloat(),
+            layout.getLineTop(first).toFloat(),
+            layout.width * 2f,
+            layout.getLineBottom(last).toFloat(),
+        )
+        layout.draw(canvas)
+        canvas.restore()
+    }
+}

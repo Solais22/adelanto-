@@ -1,44 +1,79 @@
 package com.amaranto.feature.editor
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.IntSize
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaranto.core.designsystem.components.GlassBackground
-import com.amaranto.core.designsystem.components.GlassIconButton
-import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.designsystem.glass.BackdropConsumer
+import com.amaranto.core.designsystem.glass.backdropSource
+import com.amaranto.core.designsystem.glass.rememberBackdropState
 import com.amaranto.core.designsystem.motion.documentSharedKey
+import com.amaranto.core.designsystem.motion.fadeSpec
+import com.amaranto.core.designsystem.motion.motionSpring
 import com.amaranto.core.designsystem.motion.sharedDocument
+import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.designsystem.tokens.MotionTokens
+import com.amaranto.core.engine.input.SessionChange
+import com.amaranto.feature.editor.canvas.CanvasContext
+import com.amaranto.feature.editor.canvas.CanvasState
+import com.amaranto.feature.editor.canvas.ViewportState
+import com.amaranto.feature.editor.input.InputController
+import com.amaranto.feature.editor.input.SystemClipboard
+import com.amaranto.feature.editor.ui.ContextMenu
+import com.amaranto.feature.editor.ui.DocumentSheet
+import com.amaranto.feature.editor.ui.EditorBounds
+import com.amaranto.feature.editor.ui.EditorPanel
+import com.amaranto.feature.editor.ui.EditorSheets
+import com.amaranto.feature.editor.ui.EditorTopBar
+import com.amaranto.feature.editor.ui.EditorUiState
+import com.amaranto.feature.editor.ui.FindBar
+import com.amaranto.feature.editor.ui.KeyboardBar
+import kotlinx.coroutines.delay
 
-/** Proporción ancho/alto de una hoja carta (8,5 × 11 pulgadas). */
-private const val LetterPageRatio = 8.5f / 11f
+/** Aviso de Ctrl+S: hasta la etapa 2.4 los documentos solo viven en memoria. */
+private const val SaveNotice = "Los cambios se conservan mientras la app esté abierta"
 
 /**
- * Editor vacío con la transición compartida preparada. La hoja es siempre opaca para
- * que el texto se lea; el contenido editable llega en la etapa 2.2.
+ * Editor de un documento: barra superior, hoja con zoom y, con el teclado abierto, la barra de
+ * formato. [origin] identifica el elemento tocado en la pantalla anterior, para la transición.
  */
 @Composable
 fun EditorScreen(
@@ -47,63 +82,178 @@ fun EditorScreen(
     viewModel: EditorViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
+    val layout = viewModel.layout.collectAsStateWithLifecycle()
+    val autocorrect by viewModel.autocorrect.collectAsStateWithLifecycle()
+    val settings = LocalGlassSettings.current
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    Box(Modifier.fillMaxSize()) {
-        GlassBackground(Modifier.matchParentSize())
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(GlassTokens.Space.M),
-                horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.M),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlassIconButton(AmarantoIcons.Back, "Atrás", onClick = onBack)
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() },
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .widthIn(max = GlassTokens.Size.MaxContentWidth)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(GlassTokens.Space.M),
-            ) {
-                BlankPage(
-                    Modifier.sharedDocument(documentSharedKey(origin, viewModel.documentId)),
-                )
+    val input = remember(viewModel) {
+        InputController(
+            viewModel.session,
+            SystemClipboard(context.applicationContext),
+            viewModel.lineNavigator,
+        )
+    }
+    val scope = rememberCoroutineScope()
+    val decay = rememberSplineBasedDecay<Float>()
+    val viewport = remember { ViewportState(scope, decay) }
+    val canvas = remember(input) {
+        CanvasContext(viewModel.session, input, viewport, CanvasState()) { viewModel.layout.value }
+    }
+    val ui = remember { EditorUiState() }
+    val focusRequester = remember { FocusRequester() }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+
+    SideEffect {
+        viewport.settings = settings
+        input.onFocusNeeded = { focusRequester.requestFocus() }
+        input.onFind = ui::openFind
+        input.onSave = { ui.notify(SaveNotice) }
+    }
+    LaunchedEffect(input, autocorrect) { input.autocorrect = autocorrect }
+
+    DisposableEffect(canvas) {
+        val session = viewModel.session
+        val listener: (SessionChange) -> Unit = { change ->
+            // Al escribir, el menú y el asa del cursor estorban.
+            if (change.textChanged) {
+                canvas.ui.menuVisible = false
+                canvas.ui.caretHandle = false
             }
         }
+        session.addListener(listener)
+        onDispose {
+            session.removeListener(listener)
+            keyboard?.hide()
+        }
     }
-}
 
-@Composable
-private fun BlankPage(modifier: Modifier = Modifier) {
+    // La paginación o el hueco cambiaron: se recalculan los límites de la hoja. Se observa sin
+    // volver a componer la pantalla, porque la paginación cambia con cada tecla.
+    LaunchedEffect(viewport, density) {
+        snapshotFlow { layout.value to canvasSize }.collect { (pages, size) ->
+            if (pages != null) viewport.configure(pages, size, density)
+        }
+    }
+
+    LaunchedEffect(ui.notice) {
+        if (ui.notice != null) {
+            delay(MotionTokens.NoticeMillis.toLong())
+            ui.clearNotice()
+        }
+    }
+
+    BackHandler(enabled = ui.findVisible || canvas.ui.menuVisible) {
+        if (canvas.ui.menuVisible) canvas.ui.menuVisible = false else ui.closeFind()
+    }
+
+    val imeInsets = WindowInsets.ime
+    val keyboardOpen by remember(density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
+    val backdrop = rememberBackdropState()
+    val bounds = remember { EditorBounds() }
+
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(LetterPageRatio)
-            .background(GlassTokens.Colors.Paper, RoundedCornerShape(GlassTokens.Radius.Thumbnail))
-            .padding(GlassTokens.Space.Xl),
+        Modifier
+            .fillMaxSize()
+            .then(bounds.rootModifier),
     ) {
-        Text(
-            text = "El editor de texto llega en la etapa 2.2.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = GlassTokens.Colors.PaperInk,
-        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .backdropSource(backdrop),
+        ) {
+            GlassBackground(Modifier.matchParentSize())
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    // El hueco inferior sigue al teclado cuadro a cuadro, sin saltos.
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                EditorTopBar(
+                    title = title,
+                    onBack = onBack,
+                    onMore = {
+                        canvas.ui.menuVisible = false
+                        input.hideKeyboard()
+                        ui.panel = EditorPanel.ACTIONS
+                    },
+                )
+                AnimatedVisibility(
+                    visible = ui.findVisible,
+                    enter = expandVertically(
+                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
+                    ) + fadeIn(settings.fadeSpec()),
+                    exit = shrinkVertically(
+                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
+                    ) + fadeOut(settings.fadeSpec()),
+                ) {
+                    FindBar(
+                        state = ui,
+                        session = viewModel.session,
+                        onClose = {
+                            ui.closeFind()
+                            input.focus()
+                        },
+                    )
+                }
+                DocumentSheet(
+                    context = canvas,
+                    layout = layout,
+                    loadState = viewModel.loadState,
+                    revision = { viewModel.revision },
+                    focusRequester = focusRequester,
+                    ui = ui,
+                    onSize = { canvasSize = it },
+                    sheetModifier = Modifier.sharedDocument(documentSharedKey(origin, viewModel.documentId)),
+                    canvasModifier = bounds.canvasModifier,
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(max = GlassTokens.Size.MaxContentWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = GlassTokens.Space.S)
+                        .padding(bottom = GlassTokens.Space.S),
+                )
+                AnimatedVisibility(
+                    // Con el teclado escribiendo en la búsqueda, esta barra no tiene sentido.
+                    visible = keyboardOpen && ui.documentFocused,
+                    enter = expandVertically(
+                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
+                    ) + fadeIn(settings.fadeSpec()),
+                    exit = shrinkVertically(
+                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
+                    ) + fadeOut(settings.fadeSpec()),
+                ) {
+                    KeyboardBar(
+                        session = viewModel.session,
+                        revision = { viewModel.revision },
+                        onHideKeyboard = input::hideKeyboard,
+                    )
+                }
+            }
+        }
+        BackdropConsumer(backdrop) {
+            ContextMenu(
+                context = canvas,
+                bounds = bounds,
+                layout = layout,
+                revision = { viewModel.revision },
+                clipboard = input.clipboard,
+                onFormat = {
+                    canvas.ui.menuVisible = false
+                    input.hideKeyboard()
+                    ui.panel = EditorPanel.FORMAT
+                },
+            )
+            EditorSheets(
+                state = ui,
+                context = canvas,
+                revision = { viewModel.revision },
+                clipboard = input.clipboard,
+            )
+        }
     }
 }

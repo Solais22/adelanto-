@@ -29,7 +29,7 @@ fun sampleDocuments(now: Instant): List<DocumentSummary> {
             shared = true,
             isTemplate = true,
         ),
-        DocumentSummary("notas-lectura", "Notas de lectura", 8, daysAgo(9), DocumentColor.Blue),
+        DocumentSummary("notas-lectura", "Notas de lectura", 50, daysAgo(9), DocumentColor.Blue),
         DocumentSummary("presupuesto", "Presupuesto", 2, daysAgo(13), DocumentColor.Orange, shared = true),
     )
 }

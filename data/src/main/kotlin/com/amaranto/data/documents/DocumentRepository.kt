@@ -1,5 +1,6 @@
 package com.amaranto.data.documents
 
+import com.amaranto.core.model.Document
 import com.amaranto.data.model.DocumentSummary
 import com.amaranto.data.model.TemplateKind
 import kotlinx.coroutines.flow.Flow
@@ -24,4 +25,13 @@ interface DocumentRepository {
     suspend fun moveToTrash(id: String)
 
     suspend fun restore(id: String)
+
+    /** Contenido de un documento, o null si no existe. */
+    suspend fun content(id: String): Document?
+
+    /**
+     * Guarda el contenido y las páginas que ocupa. La fecha de modificación solo cambia si el
+     * contenido es distinto del guardado.
+     */
+    suspend fun saveContent(id: String, content: Document, pageCount: Int)
 }
