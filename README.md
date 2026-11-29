@@ -157,7 +157,7 @@ Decisiones:
 Comprobado:
 
 - El 29 de noviembre de 2026, GitHub Actions compiló el APK de depuración y las pruebas pasaron.
-- 259 pruebas con el compilador de Kotlin (74 del modelo, 112 del motor, 33 de maquetación y 40 de
+- 260 pruebas con el compilador de Kotlin (74 del modelo, 113 del motor, 33 de maquetación y 40 de
   la app).
 
 Sin comprobar hasta ejecutarlo en un teléfono: teclados reales, gestos, lupa, rebote del zoom,

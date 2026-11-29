@@ -308,4 +308,13 @@ class EditorSessionTest {
         assertEquals(listOf("dos"), session.texts)
         assertFalse(session.editor.canUndo)
     }
+
+    @Test
+    fun `una posicion atrasada se ajusta al documento`() {
+        val session = session("uno", "dos")
+        for (count in 1..3) session.tap(at(9, 9), count)
+        assertEquals(1, session.state.selection.focus.blockIndex)
+        session.select(Selection(at(0, 99), at(9, 99)))
+        assertEquals(Selection(at(0, 3), at(1, 3)), session.state.selection)
+    }
 }

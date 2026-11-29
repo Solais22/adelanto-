@@ -252,17 +252,22 @@ class EditorSession(val editor: Editor) {
 
     fun execute(id: String, args: CommandArgs = CommandArgs.None): Boolean = external { editor.execute(id, args) }
 
-    fun select(selection: Selection) = external { selectInternal(selection) }
+    /** Las posiciones pueden venir de una paginación un paso atrasada: se ajustan al documento. */
+    fun select(selection: Selection) = external {
+        val document = state.document
+        selectInternal(Selection(document.clamp(selection.anchor), document.clamp(selection.focus)))
+    }
 
     /** Texto de un teclado físico. */
     fun type(text: String) = external { replace(state.selection.range, text) }
 
     /** Uno, dos o tres toques: cursor, palabra o párrafo. */
     fun tap(position: DocPosition, count: Int) = external {
-        selectInternal(Selection(position))
+        val target = state.document.clamp(position)
+        selectInternal(Selection(target))
         if (count < 2) return@external
-        if (state.document.paragraphAt(position) == null) {
-            selectInternal(Selection(position.copy(offset = 0), position.copy(offset = 1)))
+        if (state.document.paragraphAt(target) == null) {
+            selectInternal(Selection(target.copy(offset = 0), target.copy(offset = 1)))
         } else {
             editor.execute(if (count == 2) "select.word" else "select.paragraph")
         }
