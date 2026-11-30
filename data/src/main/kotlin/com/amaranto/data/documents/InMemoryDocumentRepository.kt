@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
-/** Repositorio de ejemplo: todo se pierde al cerrar la app. */
+/** Repositorio de ejemplo para las pruebas: todo vive en memoria. */
 class InMemoryDocumentRepository(
     private val clock: () -> Instant = Instant::now,
     initial: List<DocumentSummary> = sampleDocuments(clock()),
@@ -19,7 +19,7 @@ class InMemoryDocumentRepository(
     /** [content] es null mientras nadie haya abierto ni guardado el documento. */
     private data class Entry(
         val summary: DocumentSummary,
-        val trashed: Boolean = false,
+        val trashedAt: Instant? = null,
         val content: Document? = null,
     )
 
@@ -27,9 +27,15 @@ class InMemoryDocumentRepository(
     private var nextNumber = 1
 
     override val documents: Flow<List<DocumentSummary>> = entries.map { all ->
-        all.filterNot { it.trashed }
+        all.filter { it.trashedAt == null }
             .map { it.summary }
             .sortedByDescending { it.updatedAt }
+    }
+
+    override val trash: Flow<List<DocumentSummary>> = entries.map { all ->
+        all.filter { it.trashedAt != null }
+            .sortedByDescending { it.trashedAt }
+            .map { it.summary.copy(trashedAt = it.trashedAt) }
     }
 
     override suspend fun create(template: TemplateKind): String {
@@ -73,9 +79,18 @@ class InMemoryDocumentRepository(
     override suspend fun setFavorite(id: String, favorite: Boolean) =
         change(id) { it.copy(summary = it.summary.copy(favorite = favorite)) }
 
-    override suspend fun moveToTrash(id: String) = change(id) { it.copy(trashed = true) }
+    override suspend fun moveToTrash(id: String) =
+        change(id) { it.copy(trashedAt = it.trashedAt ?: clock()) }
 
-    override suspend fun restore(id: String) = change(id) { it.copy(trashed = false) }
+    override suspend fun restore(id: String) = change(id) { it.copy(trashedAt = null) }
+
+    override suspend fun deleteForever(id: String) =
+        entries.update { all -> all.filterNot { it.summary.id == id && it.trashedAt != null } }
+
+    override suspend fun purgeExpired() {
+        val limit = clock().minus(StoredDocumentRepository.TrashRetention)
+        entries.update { all -> all.filterNot { it.trashedAt?.isAfter(limit) == false } }
+    }
 
     override suspend fun content(id: String): Document? {
         val current = entry(id) ?: return null
@@ -106,7 +121,7 @@ class InMemoryDocumentRepository(
 
     /** Añade un número cuando ya hay un documento visible con ese nombre. */
     private fun uniqueTitle(base: String): String {
-        val used = entries.value.filterNot { it.trashed }.map { it.summary.title }.toSet()
+        val used = entries.value.filter { it.trashedAt == null }.map { it.summary.title }.toSet()
         if (base !in used) return base
         return generateSequence(2) { it + 1 }.map { "$base $it" }.first { it !in used }
     }

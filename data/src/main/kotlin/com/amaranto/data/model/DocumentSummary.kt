@@ -15,4 +15,6 @@ data class DocumentSummary(
     val favorite: Boolean = false,
     val shared: Boolean = false,
     val isTemplate: Boolean = false,
+    /** Cuándo llegó a la papelera; null si no está en ella. */
+    val trashedAt: Instant? = null,
 )

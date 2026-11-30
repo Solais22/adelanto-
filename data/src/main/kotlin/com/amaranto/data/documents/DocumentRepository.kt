@@ -5,13 +5,13 @@ import com.amaranto.data.model.DocumentSummary
 import com.amaranto.data.model.TemplateKind
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Documentos del usuario. En la Entrega 1 los datos son de ejemplo y viven en memoria;
- * la base de datos llega con el guardado automático sin que cambie esta interfaz.
- */
+/** Documentos del usuario. */
 interface DocumentRepository {
     /** Documentos fuera de la papelera, del más reciente al más antiguo. */
     val documents: Flow<List<DocumentSummary>>
+
+    /** Documentos de la papelera, del último en llegar al primero. */
+    val trash: Flow<List<DocumentSummary>>
 
     /** Crea un documento a partir de una plantilla y devuelve su identificador. */
     suspend fun create(template: TemplateKind): String
@@ -26,7 +26,17 @@ interface DocumentRepository {
 
     suspend fun restore(id: String)
 
-    /** Contenido de un documento, o null si no existe. */
+    /** Borra sin vuelta atrás un documento que está en la papelera. */
+    suspend fun deleteForever(id: String)
+
+    /** Borra lo que lleva en la papelera más tiempo del permitido. */
+    suspend fun purgeExpired()
+
+    /**
+     * Contenido de un documento, o null si no existe.
+     *
+     * @throws java.io.IOException si existe pero no se puede leer.
+     */
     suspend fun content(id: String): Document?
 
     /**

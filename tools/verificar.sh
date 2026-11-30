@@ -40,6 +40,8 @@ data=data/src/main/kotlin/com/amaranto/data
     "$motion/motion/RubberBand.kt" "$motion/motion/MotionMath.kt" "$motion/motion/ScrollHideTracker.kt" \
     "$data/model" "$data/format" \
     "$data/documents/DocumentRepository.kt" "$data/documents/InMemoryDocumentRepository.kt" \
+    "$data/documents/DocumentIndex.kt" "$data/documents/ContentStore.kt" \
+    "$data/documents/StoredDocumentRepository.kt" "$data/documents/AutoSaver.kt" \
     "$data/documents/SampleDocuments.kt" "$data/documents/SampleContent.kt" \
     "$data/documents/DocumentSearch.kt" \
     feature/home/src/main/kotlin/com/amaranto/feature/home/Greeting.kt \
