@@ -1,0 +1,335 @@
+package com.amaranto.core.docx
+
+import com.amaranto.core.model.block.Block
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableCell
+import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalMerge
+
+/** Un comentario o una respuesta tal como se numera en el archivo. */
+internal typealias CommentIds = Map<Int, List<Int>>
+
+/**
+ * Los tramos comentados del cuerpo: para cada comentario, el primer y el último tramo de texto
+ * que lo llevan, contados en orden de escritura.
+ */
+internal class CommentRanges(blocks: List<Block>, ids: CommentIds) {
+    private val starts = HashMap<Int, MutableList<Int>>()
+    private val ends = HashMap<Int, MutableList<Int>>()
+
+    init {
+        val first = LinkedHashMap<Int, Int>()
+        val last = HashMap<Int, Int>()
+        var position = 0
+        fun visit(block: Block) {
+            when (block) {
+                is Paragraph -> block.runs.forEach { run ->
+                    for (id in run.annotations.commentIds) {
+                        if (id !in ids) continue
+                        first.getOrPut(id) { position }
+                        last[id] = position
+                    }
+                    position++
+                }
+                is Table -> block.rows.forEach { row -> row.cells.forEach { cell -> cell.blocks.forEach(::visit) } }
+                else -> Unit
+            }
+        }
+        blocks.forEach(::visit)
+        first.forEach { (id, at) -> starts.getOrPut(at) { ArrayList() }.addAll(ids.getValue(id)) }
+        last.forEach { (id, at) -> ends.getOrPut(at) { ArrayList() }.addAll(ids.getValue(id)) }
+    }
+
+    fun startingAt(position: Int): List<Int> = starts[position].orEmpty()
+
+    fun endingAt(position: Int): List<Int> = ends[position].orEmpty()
+}
+
+/** Escribe bloques en una parte. [images] devuelve la relación de una imagen, o null si no está. */
+internal class BodyWriter(
+    private val comments: CommentRanges?,
+    private val images: (String) -> String?,
+    private val nextDrawingId: () -> Int,
+) {
+    /** Número del siguiente tramo de texto, en el mismo orden que [CommentRanges]. */
+    private var position = 0
+
+    fun block(xml: XmlWriter, block: Block, sectionEnd: (XmlWriter.() -> Unit)? = null) {
+        when (block) {
+            is Paragraph -> paragraph(xml, block, sectionEnd)
+            is Table -> table(xml, block)
+            is Image -> image(xml, block)
+            PageBreak -> xml.element("w:p") {
+                element("w:r") { element("w:br", "w:type" to "page") }
+            }
+        }
+    }
+
+    fun paragraph(xml: XmlWriter, paragraph: Paragraph, sectionEnd: (XmlWriter.() -> Unit)? = null) {
+        xml.element("w:p") {
+            element("w:pPr") {
+                element("w:pStyle", "w:val" to paragraph.styleId)
+                paragraphElements(paragraph.properties)
+                val insertion = paragraph.markInsertion
+                val deletion = paragraph.markDeletion
+                if (insertion != null || deletion != null || paragraph.markFormat != Paragraph().markFormat) {
+                    element("w:rPr") {
+                        insertion?.let { revisionElement("w:ins", it) }
+                        deletion?.let { revisionElement("w:del", it) }
+                        charElements(paragraph.markFormat)
+                    }
+                }
+                sectionEnd?.invoke(this)
+            }
+            runs(this, paragraph.runs)
+        }
+    }
+
+    /** Los tramos de un párrafo, agrupados por revisión y rodeados por sus comentarios. */
+    private fun runs(xml: XmlWriter, runs: List<Run>) {
+        var index = 0
+        while (index < runs.size) {
+            val starting = comments?.startingAt(position).orEmpty()
+            starting.forEach { xml.element("w:commentRangeStart", "w:id" to it) }
+            // Se agrupan los tramos seguidos de la misma revisión sin comentarios por medio.
+            var end = index + 1
+            var at = position
+            val first = runs[index].annotations
+            while (end < runs.size &&
+                runs[end].annotations.insertion == first.insertion &&
+                runs[end].annotations.deletion == first.deletion &&
+                comments?.endingAt(at).orEmpty().isEmpty() &&
+                comments?.startingAt(at + 1).orEmpty().isEmpty()
+            ) {
+                end++
+                at++
+            }
+            val group = runs.subList(index, end)
+            val deleted = first.deletion != null
+            val content: XmlWriter.() -> Unit = { group.forEach { run(this, it, deleted) } }
+            val inner: XmlWriter.() -> Unit = first.deletion
+                ?.let { revision -> { revisionElement("w:del", revision, content) } }
+                ?: content
+            val insertion = first.insertion
+            if (insertion != null) xml.revisionElement("w:ins", insertion, inner) else xml.inner()
+            val ending = comments?.endingAt(at).orEmpty()
+            ending.forEach { xml.element("w:commentRangeEnd", "w:id" to it) }
+            ending.forEach {
+                xml.element("w:r") { element("w:commentReference", "w:id" to it) }
+            }
+            position = at + 1
+            index = end
+        }
+    }
+
+    private fun run(xml: XmlWriter, run: Run, deleted: Boolean) {
+        val change = run.annotations.formatChange
+        fun piece(content: XmlWriter.() -> Unit) {
+            xml.element("w:r") {
+                if (run.styleId != null || change != null || run.format != Paragraph().markFormat) {
+                    element("w:rPr") {
+                        charElements(run.format, run.styleId)
+                        if (change != null) {
+                            revisionElement("w:rPrChange", change.revision) {
+                                element("w:rPr") { charElements(change.previousFormat) }
+                            }
+                        }
+                    }
+                }
+                content()
+            }
+        }
+        if (run.field == FieldType.PAGE_NUMBER) {
+            // Campo largo: a diferencia del corto, puede ir dentro de un cambio controlado.
+            piece { element("w:fldChar", "w:fldCharType" to "begin") }
+            piece {
+                element(if (deleted) "w:delInstrText" else "w:instrText", "xml:space" to "preserve") { text(" PAGE ") }
+            }
+            piece { element("w:fldChar", "w:fldCharType" to "separate") }
+            piece { textContent(this, run.text, deleted) }
+            piece { element("w:fldChar", "w:fldCharType" to "end") }
+        } else {
+            piece { textContent(this, run.text, deleted) }
+        }
+    }
+
+    private fun image(xml: XmlWriter, image: Image) {
+        val relation = images(image.mediaId)
+        if (relation == null) {
+            // Sin los bytes de la imagen queda al menos su descripción.
+            paragraph(xml, Paragraph(listOf(Run("[Imagen: ${image.altText.ifBlank { image.mediaId }}]"))))
+            return
+        }
+        val id = nextDrawingId()
+        val width = image.width.toLong() * Ooxml.EmuPerTwip
+        val height = image.height.toLong() * Ooxml.EmuPerTwip
+        xml.element("w:p") {
+            element("w:r") {
+                element("w:drawing") {
+                    if (image.wrap == TextWrap.INLINE) {
+                        element("wp:inline", "distT" to 0, "distB" to 0, "distL" to 0, "distR" to 0) {
+                            element("wp:extent", "cx" to width, "cy" to height)
+                            element("wp:docPr", "id" to id, "name" to "Imagen $id", "descr" to image.altText)
+                            graphic(this, image, relation, id, width, height)
+                        }
+                    } else {
+                        anchor(this, image, relation, id, width, height)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun anchor(xml: XmlWriter, image: Image, relation: String, id: Int, width: Long, height: Long) {
+        xml.element(
+            "wp:anchor",
+            "distT" to 0, "distB" to 0, "distL" to 114300, "distR" to 114300,
+            "simplePos" to 0, "relativeHeight" to id,
+            "behindDoc" to if (image.wrap == TextWrap.BEHIND) 1 else 0,
+            "locked" to 0, "layoutInCell" to 1, "allowOverlap" to 1,
+        ) {
+            element("wp:simplePos", "x" to 0, "y" to 0)
+            element("wp:positionH", "relativeFrom" to "column") { element("wp:posOffset") { text("0") } }
+            element("wp:positionV", "relativeFrom" to "paragraph") { element("wp:posOffset") { text("0") } }
+            element("wp:extent", "cx" to width, "cy" to height)
+            val wrap = "wp:" + Ooxml.Wraps.getValue(image.wrap)
+            when (image.wrap) {
+                TextWrap.SQUARE -> element(wrap, "wrapText" to "bothSides")
+                TextWrap.TIGHT -> element(wrap, "wrapText" to "bothSides") {
+                    element("wp:wrapPolygon", "edited" to 0) {
+                        element("wp:start", "x" to 0, "y" to 0)
+                        for ((x, y) in listOf(0 to 21600, 21600 to 21600, 21600 to 0, 0 to 0)) {
+                            element("wp:lineTo", "x" to x, "y" to y)
+                        }
+                    }
+                }
+                else -> element(wrap)
+            }
+            element("wp:docPr", "id" to id, "name" to "Imagen $id", "descr" to image.altText)
+            graphic(this, image, relation, id, width, height)
+        }
+    }
+
+    private fun graphic(xml: XmlWriter, image: Image, relation: String, id: Int, width: Long, height: Long) {
+        val picture = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+        xml.element("a:graphic") {
+            element("a:graphicData", "uri" to picture) {
+                element("pic:pic") {
+                    element("pic:nvPicPr") {
+                        element("pic:cNvPr", "id" to id, "name" to image.mediaId)
+                        element("pic:cNvPicPr")
+                    }
+                    element("pic:blipFill") {
+                        element("a:blip", "r:embed" to relation)
+                        val crop = image.crop
+                        element(
+                            "a:srcRect",
+                            "l" to cropValue(crop.left), "t" to cropValue(crop.top),
+                            "r" to cropValue(crop.right), "b" to cropValue(crop.bottom),
+                        )
+                        element("a:stretch") { element("a:fillRect") }
+                    }
+                    element("pic:spPr") {
+                        val rotation = image.rotationDegrees * Ooxml.AngleUnit
+                        element("a:xfrm", "rot" to rotation.takeIf { it != 0 }) {
+                            element("a:off", "x" to 0, "y" to 0)
+                            element("a:ext", "cx" to width, "cy" to height)
+                        }
+                        element("a:prstGeom", "prst" to "rect") { element("a:avLst") }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun cropValue(fraction: Float): Int? =
+        Math.round(fraction * Ooxml.CropUnit).takeIf { it != 0 }
+
+    private fun table(xml: XmlWriter, table: Table) {
+        xml.element("w:tbl") {
+            element("w:tblPr") {
+                element("w:tblW", "w:w" to 0, "w:type" to "auto")
+                element("w:tblLayout", "w:type" to "fixed")
+                element("w:tblCellMar") {
+                    element("w:left", "w:w" to 108, "w:type" to "dxa")
+                    element("w:right", "w:w" to 108, "w:type" to "dxa")
+                }
+            }
+            element("w:tblGrid") {
+                table.columnWidths.forEach { element("w:gridCol", "w:w" to it) }
+            }
+            for (row in table.rows) {
+                element("w:tr") {
+                    if (row.minHeight > 0 || row.isHeader) {
+                        element("w:trPr") {
+                            if (row.minHeight > 0) element("w:trHeight", "w:val" to row.minHeight)
+                            if (row.isHeader) element("w:tblHeader")
+                        }
+                    }
+                    row.cells.forEachIndexed { index, cell ->
+                        val start = row.gridStart(index)
+                        val width = table.columnWidths.subList(start, start + cell.gridSpan).sum()
+                        cell(this, cell, width)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun cell(xml: XmlWriter, cell: TableCell, width: Int) {
+        xml.element("w:tc") {
+            element("w:tcPr") {
+                element("w:tcW", "w:w" to width, "w:type" to "dxa")
+                if (cell.gridSpan > 1) element("w:gridSpan", "w:val" to cell.gridSpan)
+                when (cell.verticalMerge) {
+                    VerticalMerge.NONE -> Unit
+                    VerticalMerge.RESTART -> element("w:vMerge", "w:val" to "restart")
+                    VerticalMerge.CONTINUE -> element("w:vMerge")
+                }
+                element("w:tcBorders") {
+                    border(this, "w:top", cell.borders.top)
+                    border(this, "w:left", cell.borders.start)
+                    border(this, "w:bottom", cell.borders.bottom)
+                    border(this, "w:right", cell.borders.end)
+                }
+                cell.shading?.let { shading(it) }
+            }
+            cell.blocks.forEach { block(this, it) }
+        }
+    }
+
+    private fun border(xml: XmlWriter, name: String, border: Border) {
+        xml.element(
+            name,
+            "w:val" to Ooxml.BorderStyles.getValue(border.style),
+            "w:sz" to border.widthEighthPoints,
+            "w:space" to 0,
+            "w:color" to (border.color?.let(Ooxml::hex) ?: "auto"),
+        )
+    }
+}
+
+/** Texto de un tramo: las tabulaciones y los saltos de línea tienen elemento propio. */
+internal fun textContent(xml: XmlWriter, text: String, deleted: Boolean = false) {
+    val name = if (deleted) "w:delText" else "w:t"
+    var start = 0
+    fun plain(end: Int) {
+        if (end > start) {
+            xml.element(name, "xml:space" to "preserve") { text(text.substring(start, end)) }
+        }
+    }
+    text.forEachIndexed { index, char ->
+        if (char == '\t' || char == '\n') {
+            plain(index)
+            xml.element(if (char == '\t') "w:tab" else "w:br")
+            start = index + 1
+        }
+    }
+    plain(text.length)
+}

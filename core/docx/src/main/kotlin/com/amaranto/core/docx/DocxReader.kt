@@ -1,0 +1,156 @@
+package com.amaranto.core.docx
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Block
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Margins
+import com.amaranto.core.model.page.Orientation
+import com.amaranto.core.model.page.PageSetup
+import com.amaranto.core.model.page.PageSize
+import com.amaranto.core.model.page.Section
+
+/**
+ * Un documento de Word ya leído. [media] son los bytes de las imágenes por su `mediaId`.
+ * [losses] describe, en español, lo que el archivo traía y no se ha podido conservar.
+ */
+class DocxImport(val document: Document, val media: Map<String, ByteArray>, val losses: List<String>)
+
+/** Lee archivos `.docx` (Office Open XML). El contenido del archivo se trata como no fiable. */
+object DocxReader {
+
+    /** El tamaño más grande de archivo que se intenta abrir. */
+    const val MaxFileBytes: Int = DocxPackage.MaxFileBytes
+
+    /** @throws DocxException si el archivo no es un documento de Word legible. */
+    fun read(file: ByteArray): DocxImport = try {
+        parse(DocxPackage.open(file))
+    } catch (error: IllegalArgumentException) {
+        throw DocxException("El documento tiene una estructura que no se puede leer", error)
+    } catch (error: IndexOutOfBoundsException) {
+        throw DocxException("El documento tiene una estructura que no se puede leer", error)
+    } catch (error: OutOfMemoryError) {
+        throw DocxException("El documento es demasiado grande para este teléfono", error)
+    }
+
+    private fun parse(pkg: DocxPackage): DocxImport {
+        val mainPath = pkg.relationships("").firstOrNull { it.type == "officeDocument" && !it.external }?.target
+            ?: "word/document.xml"
+        val main = pkg.xml(mainPath)
+        val body = main?.child("w:body") ?: throw DocxException("No es un documento de Word (.docx)")
+        val relationships = pkg.relationships(mainPath)
+
+        fun part(type: String): XmlNode? =
+            relationships.firstOrNull { it.type == type && !it.external }?.let { pkg.xml(it.target) }
+
+        val losses = LossReport()
+        val theme = ThemeFonts.read(part("theme"))
+        // Lo que solo aparece en la lista de estilos no se anuncia: puede que nadie lo use.
+        val quiet = PropertyReader(theme, LossReport())
+        val stylesPart = part("styles")
+        val styles = StylesReader.read(stylesPart, quiet)
+        val numbering = NumberingReader.read(part("numbering"), stylesPart)
+        val comments = CommentsReader.read(part("comments"), part("commentsExtended"))
+        val media = MediaCollector(pkg)
+        val context = ReadContext(styles, PropertyReader(theme, losses), losses, media, comments.keys)
+        val evenHeaders = Ooxml.toggle(part("settings")?.child("w:evenAndOddHeaders")) == true
+        val pageColor = Ooxml.color(main.child("w:background")?.get("w:color"))
+
+        val sections = ArrayList<Section>()
+        var header: HeaderFooter? = null
+        var footer: HeaderFooter? = null
+
+        /** El encabezado o pie propio de la sección; si no declara ninguno, el de la anterior. */
+        fun side(settings: XmlNode?, name: String, inherited: HeaderFooter?): HeaderFooter? {
+            val references = settings?.all(name).orEmpty()
+            val firstPage = Ooxml.toggle(settings?.child("w:titlePg")) == true
+            if (references.any { it["w:type"] == "first" && firstPage || it["w:type"] == "even" && evenHeaders }) {
+                losses.add(Loss.HEADER_VARIANTS)
+            }
+            val reference = references.firstOrNull { (it["w:type"] ?: "default") == "default" } ?: return inherited
+            val relation = relationships.firstOrNull { it.id == reference["r:id"] && !it.external } ?: return null
+            val root = pkg.xml(relation.target) ?: return null
+            val blocks = BodyReader(context, pkg.relationships(relation.target)).readContainer(root, Place.SIDE)
+            val paragraphs = blocks.filterIsInstance<Paragraph>()
+            if (paragraphs.size != blocks.size) losses.add(Loss.HEADER_CONTENT)
+            return if (paragraphs.all { it.runs.isEmpty() }) null else HeaderFooter(paragraphs)
+        }
+
+        fun close(settings: XmlNode?, blocks: List<Block>) {
+            val columns = settings?.child("w:cols")?.get("w:num")?.toIntOrNull() ?: 1
+            if (columns > 1) losses.add(Loss.COLUMNS)
+            header = side(settings, "w:headerReference", header)
+            footer = side(settings, "w:footerReference", footer)
+            sections.add(
+                Section(
+                    blocks = blocks.ifEmpty { listOf(Paragraph()) },
+                    pageSetup = pageSetup(settings, pageColor),
+                    header = header,
+                    footer = footer,
+                ),
+            )
+        }
+
+        val reader = BodyReader(context, relationships)
+        val nodes = Nodes.blocks(body)
+        var blocks = ArrayList<Block>()
+        var last: XmlNode? = null
+        for (index in nodes.indices) {
+            val node = nodes[index]
+            if (node.name == "w:sectPr") {
+                last = node
+                continue
+            }
+            val ending = if (node.name == "w:p") node.child("w:pPr")?.child("w:sectPr") else null
+            val onlyCarrier = ending != null && Nodes.isSectionCarrier(node) &&
+                blocks.isNotEmpty() && blocks.last() !is Paragraph
+            if (!onlyCarrier) reader.readNode(nodes, index, Place.BODY, blocks)
+            if (ending != null) {
+                close(ending, blocks)
+                blocks = ArrayList()
+            }
+        }
+        if (blocks.isNotEmpty() || last != null || sections.isEmpty()) close(last, blocks)
+
+        val used = comments.filterKeys { it in context.usedComments }
+        return DocxImport(
+            document = Document(sections, styles.sheet, numbering, used),
+            media = media.files,
+            losses = losses.messages(),
+        )
+    }
+
+    private fun pageSetup(settings: XmlNode?, color: Int?): PageSetup {
+        val page = settings?.child("w:pgSz")
+        val width = (Ooxml.twips(page?.get("w:w")) ?: PageSize.LETTER.width).coerceIn(MinPage, MaxPage)
+        val height = (Ooxml.twips(page?.get("w:h")) ?: PageSize.LETTER.height).coerceIn(MinPage, MaxPage)
+        val landscape = width > height
+        val margins = settings?.child("w:pgMar")
+
+        fun margin(vararg names: String): Int =
+            (names.firstNotNullOfOrNull { Ooxml.twips(margins?.get("w:$it")) } ?: 1440)
+                // Un margen negativo en Word solo cambia cómo se solapa el encabezado.
+                .let { if (it < 0) -it else it }
+                .coerceIn(0, MaxPage)
+
+        /** Garantiza que los dos márgenes enfrentados dejen sitio para escribir. */
+        fun fit(first: Int, second: Int, length: Int): Pair<Int, Int> {
+            if (first.toLong() + second < length - MinContent) return first to second
+            val half = (length - MinContent) / 2
+            return minOf(first, half) to minOf(second, half)
+        }
+
+        val (top, bottom) = fit(margin("top"), margin("bottom"), height)
+        val (start, end) = fit(margin("left", "start"), margin("right", "end"), width)
+        return PageSetup(
+            size = if (landscape) PageSize(height, width) else PageSize(width, height),
+            orientation = if (landscape) Orientation.LANDSCAPE else Orientation.PORTRAIT,
+            margins = Margins(top, bottom, start, end),
+            color = color,
+        )
+    }
+
+    private const val MinPage = 1440
+    private const val MaxPage = 63_360
+    private const val MinContent = 360
+}

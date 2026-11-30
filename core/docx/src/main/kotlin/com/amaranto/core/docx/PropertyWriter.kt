@@ -1,0 +1,99 @@
+package com.amaranto.core.docx
+
+import com.amaranto.core.model.review.Revision
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.VerticalPosition
+
+/*
+ * Propiedades de carácter y de párrafo. El orden de los elementos es el que exige el esquema
+ * de Word: cambiarlo puede hacer que Word rechace el archivo.
+ */
+
+internal fun XmlWriter.revisionElement(name: String, revision: Revision, content: (XmlWriter.() -> Unit)? = null) {
+    element(
+        name,
+        "w:id" to revision.id,
+        "w:author" to revision.author,
+        "w:date" to Ooxml.date(revision.dateMillis),
+        content = content,
+    )
+}
+
+/**
+ * Los elementos que van dentro de `w:rPr`. En un estilo el resaltado se escribe como
+ * sombreado, porque Word no admite ahí `w:highlight`.
+ */
+internal fun XmlWriter.charElements(format: CharFormat, characterStyle: String? = null, inStyle: Boolean = false) {
+    if (characterStyle != null) element("w:rStyle", "w:val" to characterStyle)
+    format.fontFamily?.let { element("w:rFonts", "w:ascii" to it, "w:hAnsi" to it, "w:cs" to it) }
+    toggle("w:b", format.bold)
+    toggle("w:i", format.italic)
+    toggle("w:strike", format.strikethrough)
+    format.color?.let { element("w:color", "w:val" to Ooxml.hex(it)) }
+    format.fontSizeHalfPoints?.let {
+        element("w:sz", "w:val" to it)
+        element("w:szCs", "w:val" to it)
+    }
+    val highlight = format.highlight
+    val named = if (highlight == null || inStyle) null
+    else Ooxml.Highlights.entries.firstOrNull { it.value == Ooxml.opaque(highlight) }?.key
+    if (named != null) element("w:highlight", "w:val" to named)
+    format.underline?.let { element("w:u", "w:val" to if (it) "single" else "none") }
+    if (highlight != null && named == null) shading(highlight)
+    format.verticalPosition?.let {
+        val word = when (it) {
+            VerticalPosition.BASELINE -> "baseline"
+            VerticalPosition.SUPERSCRIPT -> "superscript"
+            VerticalPosition.SUBSCRIPT -> "subscript"
+        }
+        element("w:vertAlign", "w:val" to word)
+    }
+}
+
+private fun XmlWriter.toggle(name: String, value: Boolean?) {
+    if (value == null) return
+    element(name, "w:val" to if (value) null else "0")
+}
+
+internal fun XmlWriter.shading(color: Int) {
+    element("w:shd", "w:val" to "clear", "w:color" to "auto", "w:fill" to Ooxml.hex(color))
+}
+
+/** Escribe `w:rPr` solo si hay algo que decir. */
+internal fun XmlWriter.charProperties(format: CharFormat, inStyle: Boolean = false) {
+    if (format == CharFormat()) return
+    element("w:rPr") { charElements(format, inStyle = inStyle) }
+}
+
+/** Los elementos de `w:pPr` que van entre el estilo y las propiedades de la marca. */
+internal fun XmlWriter.paragraphElements(properties: ParagraphProperties) {
+    properties.numbering?.let {
+        element("w:numPr") {
+            element("w:ilvl", "w:val" to it.level)
+            element("w:numId", "w:val" to it.numId)
+        }
+    }
+    val line = properties.lineSpacing
+    if (properties.spaceBefore != null || properties.spaceAfter != null || line != null) {
+        element(
+            "w:spacing",
+            "w:before" to properties.spaceBefore,
+            "w:after" to properties.spaceAfter,
+            "w:line" to line,
+            "w:lineRule" to line?.let { "auto" },
+        )
+    }
+    val first = properties.firstLineIndent
+    if (properties.indentStart != null || properties.indentEnd != null || first != null) {
+        element(
+            "w:ind",
+            "w:left" to properties.indentStart,
+            "w:right" to properties.indentEnd,
+            "w:firstLine" to first?.takeIf { it >= 0 },
+            "w:hanging" to first?.takeIf { it < 0 }?.let { -it },
+        )
+    }
+    properties.alignment?.let { element("w:jc", "w:val" to Ooxml.Alignments.getValue(it)) }
+    properties.outlineLevel?.let { element("w:outlineLvl", "w:val" to it) }
+}

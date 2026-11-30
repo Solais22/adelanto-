@@ -32,6 +32,10 @@ echo "== core:layout"
 "$kotlinc" core/layout/src/main/kotlin -classpath "$out/model.jar" -jvm-target 17 -d "$out/layout.jar"
 run_tests core/layout/src/test/kotlin layout "$out/model.jar:$out/layout.jar"
 
+echo "== core:docx"
+"$kotlinc" core/docx/src/main/kotlin -classpath "$out/model.jar" -jvm-target 17 -d "$out/docx.jar"
+run_tests core/docx/src/test/kotlin docx "$out/model.jar:$out/docx.jar"
+
 echo "== lógica de la app (movimiento, datos y filtros)"
 motion=core/designsystem/src/main/kotlin/com/amaranto/core/designsystem
 data=data/src/main/kotlin/com/amaranto/data

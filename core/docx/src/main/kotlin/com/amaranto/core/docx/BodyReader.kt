@@ -1,0 +1,580 @@
+package com.amaranto.core.docx
+
+import com.amaranto.core.model.block.Block
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.CellBorders
+import com.amaranto.core.model.block.Crop
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableCell
+import com.amaranto.core.model.block.TableRow
+import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.block.normalizeRuns
+import com.amaranto.core.model.review.FormatChange
+import com.amaranto.core.model.review.Revision
+import com.amaranto.core.model.review.RunAnnotations
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.NumberingRef
+import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.StyleSheet
+import kotlin.math.roundToInt
+
+/** Lo que comparten todas las partes de un mismo archivo. */
+internal class ReadContext(
+    val styles: StylesResult,
+    val properties: PropertyReader,
+    val losses: LossReport,
+    val media: MediaCollector,
+    /** Comentarios principales del archivo (las respuestas cuelgan de ellos). */
+    val commentIds: Set<Int>,
+) {
+    /** Comentarios que de verdad aparecen en el texto. */
+    val usedComments = LinkedHashSet<Int>()
+}
+
+/** Dónde está el contenido: cada sitio admite cosas distintas. */
+internal enum class Place { BODY, CELL, SIDE }
+
+/** Lee párrafos, tablas e imágenes de una parte: el cuerpo, un encabezado o un pie. */
+internal class BodyReader(private val context: ReadContext, relationships: List<Relationship>) {
+
+    private val relationships = relationships.associateBy { it.id }
+    private val openComments = LinkedHashSet<Int>()
+
+    /** Campos abiertos. Un campo largo, como un índice, ocupa varios párrafos. */
+    private val fields = ArrayList<Field>()
+
+    private class Field {
+        val instruction = StringBuilder()
+        var separated = false
+        var look: Run? = null
+
+        val keyword: String
+            get() = instruction.trim().split(' ', '\\').first().uppercase()
+        val isPage: Boolean get() = keyword == "PAGE"
+    }
+
+    private data class Marks(val insertion: Revision? = null, val deletion: Revision? = null)
+
+    /** Lo que sale de un párrafo de Word: una imagen o un salto de página lo parten en varios. */
+    private inner class Pieces(
+        val place: Place,
+        val styleId: String,
+        val properties: ParagraphProperties,
+        val markFormat: CharFormat,
+    ) {
+        val blocks = ArrayList<Block>()
+        val runs = ArrayList<Run>()
+        val textBoxes = ArrayList<XmlNode>()
+
+        fun add(block: Block) {
+            if (runs.isNotEmpty()) flush(null, null)
+            blocks.add(block)
+        }
+
+        fun flush(insertion: Revision?, deletion: Revision?) {
+            blocks.add(Paragraph(normalizeRuns(runs), styleId, properties, markFormat, insertion, deletion))
+            runs.clear()
+        }
+    }
+
+    fun readContainer(container: XmlNode, place: Place): List<Block> {
+        val nodes = Nodes.blocks(container)
+        val result = ArrayList<Block>()
+        for (index in nodes.indices) readNode(nodes, index, place, result)
+        return result
+    }
+
+    fun readNode(nodes: List<XmlNode>, index: Int, place: Place, output: MutableList<Block>) {
+        val node = nodes[index]
+        when (node.name) {
+            "w:p" -> if (!Nodes.isTablePadding(nodes, index)) paragraph(node, place, output)
+            "w:tbl" -> when (place) {
+                Place.BODY -> table(node)?.let(output::add)
+                Place.CELL -> flatten(node, place, Loss.NESTED_TABLES, output)
+                Place.SIDE -> flatten(node, place, Loss.HEADER_CONTENT, output)
+            }
+            "w:commentRangeStart" -> openComment(node)
+            "w:commentRangeEnd" -> closeComment(node)
+            "m:oMathPara", "m:oMath" -> {
+                val pieces = Pieces(place, StyleSheet.NORMAL, ParagraphProperties(), CharFormat())
+                equation(node, pieces, Marks())
+                pieces.flush(null, null)
+                output.addAll(pieces.blocks)
+            }
+        }
+    }
+
+    // --- Párrafos y texto ---
+
+    private fun paragraph(node: XmlNode, place: Place, output: MutableList<Block>) {
+        val properties = node.child("w:pPr")
+        val styleId = properties?.value("w:pStyle")?.let { context.styles.paragraphIds[it] } ?: StyleSheet.NORMAL
+        var direct = context.properties.paragraphProperties(properties)
+        // Un párrafo puede cambiar solo el nivel de la lista que le da su estilo.
+        val numbering = properties?.child("w:numPr")
+        val level = numbering?.value("w:ilvl")?.toIntOrNull()
+        if (level != null && numbering.child("w:numId") == null) {
+            context.styles.sheet.chain(styleId).firstNotNullOfOrNull { it.paragraphProperties.numbering }
+                ?.let { direct = direct.copy(numbering = NumberingRef(it.numId, level.coerceIn(0, 8))) }
+        }
+        val mark = properties?.child("w:rPr")
+        val pieces = Pieces(place, styleId, direct, context.properties.charFormat(mark))
+        if (place == Place.BODY && Ooxml.toggle(properties?.child("w:pageBreakBefore")) == true &&
+            output.isNotEmpty() && output.last() != PageBreak
+        ) {
+            output.add(PageBreak)
+        }
+        inline(node, pieces, Marks())
+        // El número de página nunca pasa de un párrafo: si quedó abierto, se cierra aquí.
+        if (fields.lastOrNull()?.isPage == true) endField(pieces, Run(""))
+        if (pieces.runs.isNotEmpty() || pieces.blocks.isEmpty()) {
+            pieces.flush(
+                (mark?.child("w:ins") ?: mark?.child("w:moveTo"))?.let(::revision),
+                (mark?.child("w:del") ?: mark?.child("w:moveFrom"))?.let(::revision),
+            )
+        }
+        output.addAll(pieces.blocks)
+        for (box in pieces.textBoxes) output.addAll(readContainer(box, place))
+    }
+
+    private fun inline(node: XmlNode, pieces: Pieces, marks: Marks) {
+        for (child in node.children) {
+            when (child.name) {
+                "w:r" -> run(child, pieces, marks)
+                "w:hyperlink" -> {
+                    context.losses.add(Loss.LINKS)
+                    inline(child, pieces, marks)
+                }
+                "w:ins", "w:moveTo" -> inline(child, pieces, marks.copy(insertion = revision(child)))
+                "w:del", "w:moveFrom" -> inline(child, pieces, marks.copy(deletion = revision(child)))
+                "w:smartTag", "w:customXml", "w:dir", "w:bdo" -> inline(child, pieces, marks)
+                "w:sdt" -> child.child("w:sdtContent")?.let { inline(it, pieces, marks) }
+                "w:fldSimple" -> simpleField(child, pieces, marks)
+                "w:commentRangeStart" -> openComment(child)
+                "w:commentRangeEnd" -> closeComment(child)
+                "m:oMath", "m:oMathPara" -> equation(child, pieces, marks)
+                "mc:AlternateContent" -> Nodes.preferred(child)?.let { inline(it, pieces, marks) }
+            }
+        }
+    }
+
+    private fun run(node: XmlNode, pieces: Pieces, marks: Marks) {
+        val properties = node.child("w:rPr")
+        val format = context.properties.charFormat(properties)
+        val styleId = properties?.value("w:rStyle")?.let { context.styles.characterIds[it] }
+        val change = properties?.child("w:rPrChange")?.let {
+            FormatChange(revision(it), context.properties.charFormat(it.child("w:rPr")))
+        }
+        val annotations = RunAnnotations(marks.insertion, marks.deletion, change, openComments.toSet())
+        val look = Run("", format, styleId, annotations)
+        val text = StringBuilder()
+
+        fun flush() {
+            if (text.isEmpty()) return
+            if (!hidden()) {
+                pieces.runs.add(look.copy(text = text.toString()))
+            } else {
+                // El número de página toma el formato de lo que Word había escrito en su lugar.
+                fields.lastOrNull()?.takeIf { it.separated && it.isPage && it.look == null }?.look = look
+            }
+            text.setLength(0)
+        }
+
+        for (child in Nodes.runContent(node)) {
+            when (child.name) {
+                "w:t", "w:delText" -> text.append(child.text.replace('\n', ' ').replace('\r', ' '))
+                "w:tab", "w:ptab" -> text.append('\t')
+                "w:br" -> if (child["w:type"] == "page") {
+                    flush()
+                    if (pieces.place == Place.BODY && !hidden()) pieces.add(PageBreak)
+                } else {
+                    text.append('\n')
+                }
+                "w:cr" -> text.append('\n')
+                "w:noBreakHyphen" -> text.append('‑')
+                "w:softHyphen" -> text.append('­')
+                "w:sym" -> text.append(symbol(child))
+                "w:fldChar" -> {
+                    flush()
+                    when (child["w:fldCharType"]) {
+                        "begin" -> if (fields.size < MaxOpenFields) fields.add(Field())
+                        "separate" -> fields.lastOrNull()?.separated = true
+                        "end" -> endField(pieces, look)
+                    }
+                }
+                "w:instrText", "w:delInstrText" ->
+                    fields.lastOrNull()?.takeIf { !it.separated }?.instruction?.append(child.text)
+                "w:drawing" -> {
+                    flush()
+                    if (!hidden()) drawing(child, pieces)
+                }
+                "w:pict", "w:object" -> {
+                    flush()
+                    if (!hidden()) legacyPicture(child, pieces)
+                }
+                "w:footnoteReference", "w:endnoteReference" -> context.losses.add(Loss.FOOTNOTES)
+                "w:commentReference" -> {
+                    flush()
+                    referenceComment(child, pieces)
+                }
+                "w:pgNum" -> {
+                    flush()
+                    if (!hidden()) pieces.runs.add(pageNumber(look))
+                }
+            }
+        }
+        flush()
+    }
+
+    private fun symbol(node: XmlNode): String {
+        val code = node["w:char"]?.toIntOrNull(16) ?: return ""
+        val font = node["w:font"].orEmpty()
+        val symbolFont = font.startsWith("Symbol") || font.startsWith("Wingdings") || font.startsWith("Webdings")
+        val shifted = if (symbolFont && code < 0x100) code + 0xF000 else code
+        if (Symbols.isKnown(shifted)) return Symbols.of(shifted.toChar()).orEmpty()
+        if (shifted in 0x20..0xD7FF) return shifted.toChar().toString()
+        context.losses.add(Loss.FORMATTING)
+        return "□"
+    }
+
+    // --- Campos ---
+
+    /** El texto no se ve mientras se lee la instrucción de un campo o el resultado de un PAGE. */
+    private fun hidden(): Boolean = fields.any { !it.separated || it.isPage }
+
+    private fun endField(pieces: Pieces, look: Run) {
+        val field = fields.removeLastOrNull() ?: return
+        if (field.isPage) {
+            if (!hidden()) pieces.runs.add(pageNumber(field.look ?: look))
+        } else {
+            reportField(field.keyword)
+        }
+    }
+
+    private fun simpleField(node: XmlNode, pieces: Pieces, marks: Marks) {
+        val field = Field().apply { instruction.append(node["w:instr"].orEmpty()) }
+        if (!field.isPage) {
+            reportField(field.keyword)
+            inline(node, pieces, marks)
+            return
+        }
+        if (hidden()) return
+        val properties = node.find("w:r")?.child("w:rPr")
+        val look = Run(
+            text = "",
+            format = context.properties.charFormat(properties),
+            styleId = properties?.value("w:rStyle")?.let { context.styles.characterIds[it] },
+            annotations = RunAnnotations(marks.insertion, marks.deletion, null, openComments.toSet()),
+        )
+        pieces.runs.add(pageNumber(look))
+    }
+
+    private fun reportField(keyword: String) {
+        when (keyword) {
+            "" -> Unit
+            "HYPERLINK" -> context.losses.add(Loss.LINKS)
+            else -> context.losses.add(Loss.FIELDS)
+        }
+    }
+
+    private fun pageNumber(look: Run) = look.copy(text = "1", field = FieldType.PAGE_NUMBER)
+
+    private fun equation(node: XmlNode, pieces: Pieces, marks: Marks) {
+        context.losses.add(Loss.EQUATIONS)
+        val text = StringBuilder()
+        fun collect(current: XmlNode) {
+            if (current.name == "m:t") text.append(current.text)
+            current.children.forEach(::collect)
+        }
+        collect(node)
+        if (text.isNotEmpty()) {
+            val annotations = RunAnnotations(marks.insertion, marks.deletion, null, openComments.toSet())
+            pieces.runs.add(Run(text.toString(), annotations = annotations))
+        }
+    }
+
+    // --- Comentarios y revisiones ---
+
+    private fun openComment(node: XmlNode) {
+        val id = node["w:id"]?.toIntOrNull() ?: return
+        if (id !in context.commentIds) return
+        openComments.add(id)
+        context.usedComments.add(id)
+    }
+
+    private fun closeComment(node: XmlNode) {
+        node["w:id"]?.toIntOrNull()?.let { openComments.remove(it) }
+    }
+
+    /** Un comentario sin tramo marcado se ancla al texto anterior. */
+    private fun referenceComment(node: XmlNode, pieces: Pieces) {
+        val id = node["w:id"]?.toIntOrNull() ?: return
+        if (id !in context.commentIds || id in context.usedComments) return
+        val last = pieces.runs.lastOrNull() ?: return
+        val annotations = last.annotations.copy(commentIds = last.annotations.commentIds + id)
+        pieces.runs[pieces.runs.lastIndex] = last.copy(annotations = annotations)
+        context.usedComments.add(id)
+    }
+
+    private fun revision(node: XmlNode) = Revision(
+        id = node["w:id"]?.toIntOrNull() ?: 0,
+        author = node["w:author"].orEmpty(),
+        dateMillis = Ooxml.millis(node["w:date"]),
+    )
+
+    // --- Imágenes ---
+
+    private fun drawing(node: XmlNode, pieces: Pieces) {
+        val frame = node.child("wp:inline") ?: node.child("wp:anchor")
+        if (frame == null) {
+            context.losses.add(Loss.SHAPES)
+            return
+        }
+        val box = frame.find("w:txbxContent")
+        if (box != null) {
+            context.losses.add(Loss.TEXT_BOXES)
+            pieces.textBoxes.add(box)
+        }
+        val blip = frame.find("a:blip")
+        if (blip == null) {
+            if (box == null) context.losses.add(Loss.SHAPES)
+            return
+        }
+        val extent = frame.child("wp:extent")
+        val rotation = frame.find("a:xfrm")?.get("rot")?.toLongOrNull() ?: 0
+        val degrees = (rotation.toDouble() / Ooxml.AngleUnit).roundToInt()
+        image(
+            relationId = blip["r:embed"],
+            width = emu(extent?.get("cx")),
+            height = emu(extent?.get("cy")),
+            pieces = pieces,
+        )?.let {
+            if (frame.name == "wp:anchor") context.losses.add(Loss.IMAGE_POSITION)
+            pieces.add(
+                it.copy(
+                    rotationDegrees = ((degrees % 360) + 360) % 360,
+                    crop = crop(frame.find("a:srcRect")),
+                    wrap = wrap(frame),
+                    altText = frame.child("wp:docPr")?.get("descr").orEmpty(),
+                ),
+            )
+        }
+    }
+
+    /** Imágenes de documentos antiguos (VML) y la vista previa de objetos incrustados. */
+    private fun legacyPicture(node: XmlNode, pieces: Pieces) {
+        val box = node.find("w:txbxContent")
+        if (box != null) {
+            context.losses.add(Loss.TEXT_BOXES)
+            pieces.textBoxes.add(box)
+        }
+        val data = node.find("v:imagedata")
+        if (data == null) {
+            if (box == null) context.losses.add(Loss.SHAPES)
+            return
+        }
+        if (node.name == "w:object") context.losses.add(Loss.SHAPES)
+        val style = (node.find("v:shape") ?: node.find("v:rect"))?.get("style").orEmpty()
+        val sizes = style.split(';').associate {
+            it.substringBefore(':').trim() to it.substringAfter(':', "").trim()
+        }
+        image(
+            relationId = data["r:id"],
+            width = Ooxml.twips(sizes["width"]?.takeIf { it.endsWith("t") || it.endsWith("n") || it.endsWith("m") }),
+            height = Ooxml.twips(sizes["height"]?.takeIf { it.endsWith("t") || it.endsWith("n") || it.endsWith("m") }),
+            pieces = pieces,
+        )?.let(pieces::add)
+    }
+
+    private fun image(relationId: String?, width: Int?, height: Int?, pieces: Pieces): Image? {
+        if (pieces.place == Place.SIDE) {
+            context.losses.add(Loss.HEADER_CONTENT)
+            return null
+        }
+        val relation = relationships[relationId]?.takeIf { !it.external }
+        val mediaId = relation?.let { context.media.add(it.target) }
+        if (mediaId == null) {
+            context.losses.add(Loss.SHAPES)
+            return null
+        }
+        return Image(
+            mediaId = mediaId,
+            width = (width ?: 2880).coerceIn(1, MaxImageTwips),
+            height = (height ?: 2160).coerceIn(1, MaxImageTwips),
+        )
+    }
+
+    private fun emu(word: String?): Int? = word?.toLongOrNull()
+        ?.let { ((it + Ooxml.EmuPerTwip / 2) / Ooxml.EmuPerTwip).coerceIn(1L, MaxImageTwips.toLong()).toInt() }
+
+    private fun crop(node: XmlNode?): Crop {
+        if (node == null) return Crop()
+        fun side(name: String) = ((node[name]?.toIntOrNull() ?: 0) / Ooxml.CropUnit).coerceAtLeast(0f)
+        val left = side("l")
+        val top = side("t")
+        val right = side("r")
+        val bottom = side("b")
+        return if (left + right < 1f && top + bottom < 1f) Crop(left, top, right, bottom) else Crop()
+    }
+
+    private fun wrap(frame: XmlNode): TextWrap = when {
+        frame.name == "wp:inline" -> TextWrap.INLINE
+        frame.child("wp:wrapSquare") != null -> TextWrap.SQUARE
+        frame.child("wp:wrapTight") != null || frame.child("wp:wrapThrough") != null -> TextWrap.TIGHT
+        frame.child("wp:wrapTopAndBottom") != null -> TextWrap.TOP_AND_BOTTOM
+        frame["behindDoc"] in listOf("1", "true") -> TextWrap.BEHIND
+        else -> TextWrap.IN_FRONT
+    }
+
+    // --- Tablas ---
+
+    /** El texto de una tabla que no puede existir aquí, párrafo a párrafo. */
+    private fun flatten(table: XmlNode, place: Place, loss: Loss, output: MutableList<Block>) {
+        context.losses.add(loss)
+        for (row in Nodes.blocks(table).filter { it.name == "w:tr" }) {
+            for (cell in Nodes.blocks(row).filter { it.name == "w:tc" }) {
+                output.addAll(readContainer(cell, place))
+            }
+        }
+    }
+
+    private class RawCell(val node: XmlNode, var span: Int, val merge: VerticalMerge)
+
+    private fun table(node: XmlNode): Table? {
+        val properties = node.child("w:tblPr")
+        val chain = context.styles.tableChain(properties?.value("w:tblStyle"))
+        val borders = HashMap<String, XmlNode>()
+        chain.asReversed().forEach { borders.putAll(it.borders) }
+        properties?.child("w:tblBorders")?.children?.forEach { borders[it.name] = it }
+        val styleParagraph = chain.fold(ParagraphProperties()) { result, style -> result.over(style.paragraph) }
+
+        val rows = Nodes.blocks(node).filter { it.name == "w:tr" }
+        if (rows.isEmpty()) return null
+        val cells = rows.map(::rawCells)
+        val skips = rows.map { row ->
+            val settings = row.child("w:trPr")
+            val before = settings?.value("w:gridBefore")?.toIntOrNull() ?: 0
+            val after = settings?.value("w:gridAfter")?.toIntOrNull() ?: 0
+            before.coerceIn(0, MaxColumns) to after.coerceIn(0, MaxColumns)
+        }
+        val columns = rows.indices.maxOf { skips[it].first + cells[it].sumOf { cell -> cell.span } + skips[it].second }
+        if (columns > MaxColumns) throw DocxException("Una tabla tiene demasiadas columnas")
+        if (columns == 0) return null
+        val grid = node.child("w:tblGrid")?.all("w:gridCol").orEmpty().map { Ooxml.twips(it["w:w"]) }
+        val widths = List(columns) { column -> grid.getOrNull(column)?.takeIf { it > 0 } ?: 1440 }
+
+        val result = ArrayList<TableRow>(rows.size)
+        rows.forEachIndexed { r, row ->
+            val line = ArrayList<TableCell>()
+            var column = 0
+            fun skip(span: Int) {
+                if (span <= 0) return
+                line.add(TableCell(gridSpan = span, borders = CellBorders.all(Border(BorderStyle.NONE))))
+                column += span
+            }
+            skip(skips[r].first)
+            for (raw in cells[r]) {
+                val settings = raw.node.child("w:tcPr")
+                val own = settings?.child("w:tcBorders")
+                fun edge(names: List<String>, outer: Boolean, inner: String): Border {
+                    val direct = names.firstNotNullOfOrNull { own?.child("w:$it") }
+                    val inherited = if (outer) names.firstNotNullOfOrNull { borders["w:$it"] } else borders["w:$inner"]
+                    return border(direct ?: inherited)
+                }
+                var merge = raw.merge
+                // Una continuación sin celda de origen empieza su propia combinación.
+                if (merge == VerticalMerge.CONTINUE) {
+                    val above = result.lastOrNull()?.cellMatching(column, raw.span)
+                    if (above == null || above.verticalMerge == VerticalMerge.NONE) merge = VerticalMerge.RESTART
+                }
+                val content = readContainer(raw.node, Place.CELL)
+                    .filter { it != PageBreak && it !is Table }
+                    .map { if (it is Paragraph) withTableDefaults(it, styleParagraph) else it }
+                line.add(
+                    TableCell(
+                        blocks = content.ifEmpty { listOf(Paragraph()) },
+                        gridSpan = raw.span,
+                        verticalMerge = merge,
+                        borders = CellBorders(
+                            top = edge(listOf("top"), r == 0, "insideH"),
+                            bottom = edge(listOf("bottom"), r == rows.lastIndex, "insideH"),
+                            start = edge(listOf("start", "left"), column == 0, "insideV"),
+                            end = edge(listOf("end", "right"), column + raw.span == columns, "insideV"),
+                        ),
+                        shading = Ooxml.color(settings?.child("w:shd")?.get("w:fill")),
+                    ),
+                )
+                column += raw.span
+            }
+            skip(columns - column)
+            val settings = row.child("w:trPr")
+            result.add(
+                TableRow(
+                    cells = line,
+                    isHeader = Ooxml.toggle(settings?.child("w:tblHeader")) == true,
+                    minHeight = Ooxml.twips(settings?.value("w:trHeight"))?.coerceIn(0, MaxImageTwips) ?: 0,
+                ),
+            )
+        }
+        return Table(widths, result)
+    }
+
+    private fun rawCells(row: XmlNode): List<RawCell> {
+        val result = ArrayList<RawCell>()
+        for (cell in Nodes.blocks(row).filter { it.name == "w:tc" }) {
+            val settings = cell.child("w:tcPr")
+            val span = (settings?.value("w:gridSpan")?.toIntOrNull() ?: 1).coerceIn(1, MaxColumns)
+            val horizontal = settings?.child("w:hMerge")
+            val previous = result.lastOrNull()
+            // La combinación horizontal antigua equivale a una celda que ocupa varias columnas.
+            if (horizontal != null && horizontal["w:val"] != "restart" && previous != null) {
+                previous.span = (previous.span + span).coerceAtMost(MaxColumns)
+                continue
+            }
+            val vertical = settings?.child("w:vMerge")
+            val merge = when {
+                vertical == null -> VerticalMerge.NONE
+                vertical["w:val"] == "restart" -> VerticalMerge.RESTART
+                else -> VerticalMerge.CONTINUE
+            }
+            result.add(RawCell(cell, span, merge))
+        }
+        return result
+    }
+
+    private fun border(node: XmlNode?): Border {
+        if (node == null) return Border(BorderStyle.NONE)
+        return Border(
+            style = Ooxml.borderStyle(node["w:val"]),
+            widthEighthPoints = node["w:sz"]?.toIntOrNull()?.coerceIn(0, 96) ?: 4,
+            color = Ooxml.color(node["w:color"]),
+        )
+    }
+
+    /** El estilo de la tabla cede ante el estilo del párrafo, pero gana a los valores generales. */
+    private fun withTableDefaults(paragraph: Paragraph, table: ParagraphProperties): Paragraph {
+        val style = context.styles.sheet.chain(paragraph.styleId)
+            .fold(ParagraphProperties()) { result, item -> result.over(item.paragraphProperties) }
+        val own = paragraph.properties
+        val result = own.copy(
+            alignment = own.alignment ?: table.alignment.takeIf { style.alignment == null },
+            lineSpacing = own.lineSpacing ?: table.lineSpacing.takeIf { style.lineSpacing == null },
+            spaceBefore = own.spaceBefore ?: table.spaceBefore.takeIf { style.spaceBefore == null },
+            spaceAfter = own.spaceAfter ?: table.spaceAfter.takeIf { style.spaceAfter == null },
+        )
+        return if (result == own) paragraph else paragraph.copy(properties = result)
+    }
+
+    private companion object {
+        const val MaxColumns = 500
+        const val MaxOpenFields = 40
+        const val MaxImageTwips = 100_000
+    }
+}

@@ -1,0 +1,279 @@
+package com.amaranto.core.docx
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.CellBorders
+import com.amaranto.core.model.block.Crop
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableCell
+import com.amaranto.core.model.block.TableRow
+import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.list.ListKind
+import com.amaranto.core.model.list.Numbering
+import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Margins
+import com.amaranto.core.model.page.Orientation
+import com.amaranto.core.model.page.PageSetup
+import com.amaranto.core.model.page.PageSize
+import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.review.Comment
+import com.amaranto.core.model.review.CommentReply
+import com.amaranto.core.model.review.FormatChange
+import com.amaranto.core.model.review.Revision
+import com.amaranto.core.model.review.RunAnnotations
+import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.NumberingRef
+import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.Style
+import com.amaranto.core.model.style.StyleSheet
+import com.amaranto.core.model.style.StyleType
+import com.amaranto.core.model.style.VerticalPosition
+import org.junit.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class RoundTripTest {
+
+    private fun roundTrip(document: Document, media: Map<String, ByteArray> = emptyMap()): DocxImport =
+        DocxReader.read(DocxWriter.write(document, media, "Prueba"))
+
+    /** Compara por partes para que un fallo diga qué se ha perdido. */
+    private fun assertSame(expected: Document, actual: Document) {
+        assertEquals(expected.styles.defaultCharFormat, actual.styles.defaultCharFormat)
+        assertEquals(expected.styles.defaultParagraphProperties, actual.styles.defaultParagraphProperties)
+        assertEquals(expected.styles.styles.keys, actual.styles.styles.keys)
+        expected.styles.styles.forEach { (id, style) -> assertEquals(style, actual.styles[id]) }
+        assertEquals(expected.numbering, actual.numbering)
+        assertEquals(expected.comments, actual.comments)
+        assertEquals(expected.sections.size, actual.sections.size)
+        expected.sections.zip(actual.sections).forEachIndexed { index, (a, b) ->
+            assertEquals(a.pageSetup, b.pageSetup, "hoja de la sección $index")
+            assertEquals(a.header, b.header, "encabezado de la sección $index")
+            assertEquals(a.footer, b.footer, "pie de la sección $index")
+            a.blocks.zip(b.blocks).forEachIndexed { block, (x, y) ->
+                assertEquals(x, y, "bloque $block de la sección $index")
+            }
+            assertEquals(a.blocks.size, b.blocks.size, "bloques de la sección $index")
+        }
+    }
+
+    private fun text(value: String, format: CharFormat = CharFormat()) = Paragraph(listOf(Run(value, format)))
+
+    @Test
+    fun documentoVacio() {
+        val result = roundTrip(Document())
+        assertSame(Document(), result.document)
+        assertTrue(result.losses.isEmpty())
+        assertTrue(result.media.isEmpty())
+    }
+
+    @Test
+    fun formatoDeTextoYParrafo() {
+        val everything = CharFormat(
+            bold = true, italic = true, underline = true, strikethrough = true,
+            verticalPosition = VerticalPosition.SUPERSCRIPT, fontFamily = "Arial",
+            fontSizeHalfPoints = 31, color = 0xFF123456.toInt(), highlight = 0xFFFFFF00.toInt(),
+        )
+        val off = CharFormat(
+            bold = false, italic = false, underline = false, strikethrough = false,
+            verticalPosition = VerticalPosition.BASELINE,
+        )
+        val document = Document(
+            sections = listOf(
+                Section(
+                    blocks = listOf(
+                        Paragraph(
+                            runs = listOf(
+                                Run("Todo ", everything),
+                                Run("nada ", off),
+                                Run("otro color ", CharFormat(highlight = 0xFFABCDEF.toInt())),
+                                Run("x", CharFormat(verticalPosition = VerticalPosition.SUBSCRIPT)),
+                                Run("\ttabulador\ny salto <&> \"comillas\" 😀 ñandú  "),
+                            ),
+                            properties = ParagraphProperties(
+                                alignment = Alignment.JUSTIFY, indentStart = 720, indentEnd = 360,
+                                firstLineIndent = -360, lineSpacing = 360, spaceBefore = 120, spaceAfter = 0,
+                                outlineLevel = 2,
+                            ),
+                            markFormat = CharFormat(bold = true, fontSizeHalfPoints = 40),
+                        ),
+                        Paragraph(styleId = "Title", properties = ParagraphProperties(alignment = Alignment.CENTER)),
+                        Paragraph(
+                            listOf(Run("Encabezado")),
+                            styleId = "Heading2",
+                            properties = ParagraphProperties(alignment = Alignment.END, firstLineIndent = 240),
+                        ),
+                        Paragraph(),
+                        PageBreak,
+                        PageBreak,
+                        text("Fin"),
+                    ),
+                ),
+            ),
+        )
+        assertSame(document, roundTrip(document).document)
+    }
+
+    @Test
+    fun estilosPropiosYListas() {
+        val (first, bullets) = Numbering().addList(ListKind.BULLET)
+        val (second, ordered) = first.addList(ListKind.LOWER_LETTER)
+        val (numbering, restarted) = second.restart(ordered, 0, 4)
+        val styles = StyleSheet.builtIn()
+            .put(Style("Cita", "Mi cita", basedOn = "Normal", nextStyleId = "Normal", charFormat = CharFormat(italic = true)))
+            .put(Style("Fuerte", "Fuerte", StyleType.CHARACTER, charFormat = CharFormat(bold = true, highlight = 0xFF00FF00.toInt())))
+        fun item(value: String, numId: Int, level: Int = 0) =
+            Paragraph(listOf(Run(value)), properties = ParagraphProperties(numbering = NumberingRef(numId, level)))
+        val document = Document(
+            sections = listOf(
+                Section(
+                    blocks = listOf(
+                        item("uno", bullets),
+                        item("dos", bullets, 1),
+                        item("a", ordered),
+                        item("d", restarted),
+                        Paragraph(listOf(Run("cita "), Run("fuerte", styleId = "Fuerte")), styleId = "Cita"),
+                    ),
+                ),
+            ),
+            styles = styles,
+            numbering = numbering,
+        )
+        assertSame(document, roundTrip(document).document)
+    }
+
+    @Test
+    fun tablas() {
+        val thick = Border(BorderStyle.DOUBLE, 12, 0xFFFF0000.toInt())
+        val table = Table(
+            columnWidths = listOf(2000, 3000, 4000),
+            rows = listOf(
+                TableRow(
+                    listOf(
+                        TableCell(listOf(text("A")), verticalMerge = VerticalMerge.RESTART, shading = 0xFFEEEEEE.toInt()),
+                        TableCell(listOf(text("B"), text("B2"), Paragraph()), gridSpan = 2),
+                    ),
+                    isHeader = true,
+                    minHeight = 600,
+                ),
+                TableRow(
+                    listOf(
+                        TableCell(verticalMerge = VerticalMerge.CONTINUE),
+                        TableCell(borders = CellBorders.all(thick)),
+                        TableCell(borders = CellBorders.all(Border(BorderStyle.NONE, 4, null))),
+                    ),
+                ),
+                TableRow(listOf(TableCell(borders = CellBorders(top = Border(BorderStyle.DASHED))), TableCell(), TableCell())),
+            ),
+        )
+        // Una tabla al principio, dos seguidas, una al final de una sección y otra al final.
+        val document = Document(
+            sections = listOf(
+                Section(listOf(table, table, text("entre"), table)),
+                Section(listOf(text("otra"), Paragraph(), table)),
+                Section(listOf(table, Paragraph())),
+                Section(listOf(table)),
+            ),
+        )
+        assertSame(document, roundTrip(document).document)
+    }
+
+    @Test
+    fun seccionesEncabezadosYColor() {
+        val color = 0xFFFFF8E1.toInt()
+        val header = HeaderFooter(listOf(Paragraph(listOf(Run("Informe")), properties = ParagraphProperties(alignment = Alignment.END))))
+        val footer = HeaderFooter(
+            listOf(
+                Paragraph(listOf(Run("Página "), Run("1", CharFormat(bold = true), field = FieldType.PAGE_NUMBER))),
+            ),
+        )
+        val landscape = PageSetup(PageSize.A4, Orientation.LANDSCAPE, Margins(720, 800, 900, 1000), color)
+        val document = Document(
+            sections = listOf(
+                Section(listOf(text("uno")), PageSetup(color = color), header, footer),
+                // Sin encabezado aunque la anterior lo tenga.
+                Section(listOf(text("dos"), PageBreak), landscape, null, footer),
+                Section(listOf(text("tres")), PageSetup(color = color), header, null),
+                Section(listOf(Paragraph()), PageSetup(color = color)),
+            ),
+        )
+        assertSame(document, roundTrip(document).document)
+    }
+
+    @Test
+    fun imagenes() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 1, 2, 3)
+        val jpg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 9, 9)
+        val blocks = buildList {
+            add(Image("foto.png", 2880, 2160, altText = "Una foto <bonita>"))
+            add(Image("otra.jpg", 1440, 720, rotationDegrees = 90, crop = Crop(0.1f, 0.2f, 0.3f, 0.25f)))
+            TextWrap.entries.forEach { add(Image("foto.png", 1000, 1000, wrap = it)) }
+            add(Table(listOf(4000), listOf(TableRow(listOf(TableCell(listOf(Image("otra.jpg", 600, 600))))))))
+            add(text("fin"))
+            add(Image("foto.png", 500, 500))
+        }
+        val document = Document(sections = listOf(Section(blocks), Section(listOf(text("x")))))
+        val result = roundTrip(document, mapOf("foto.png" to png, "otra.jpg" to jpg))
+        assertSame(document, result.document)
+        assertEquals(setOf("foto.png", "otra.jpg"), result.media.keys)
+        assertContentEquals(png, result.media["foto.png"])
+        assertContentEquals(jpg, result.media["otra.jpg"])
+    }
+
+    @Test
+    fun cambiosControladosYComentarios() {
+        val ana = Revision(1, "Ana", 1_700_000_000_000)
+        val luis = Revision(2, "Luis & Co", 1_700_000_100_000)
+        fun commented(value: String, vararg ids: Int) =
+            Run(value, annotations = RunAnnotations(commentIds = ids.toSet()))
+        val document = Document(
+            sections = listOf(
+                Section(
+                    listOf(
+                        Paragraph(
+                            listOf(
+                                Run("nuevo ", annotations = RunAnnotations(insertion = ana)),
+                                Run("viejo\ty\nmás ", annotations = RunAnnotations(deletion = luis)),
+                                Run("ambos ", annotations = RunAnnotations(insertion = ana, deletion = luis)),
+                                Run("negrita", CharFormat(bold = true), annotations = RunAnnotations(formatChange = FormatChange(luis, CharFormat(italic = true)))),
+                                Run("3", annotations = RunAnnotations(insertion = ana), field = FieldType.PAGE_NUMBER).copy(text = "1"),
+                            ),
+                            markInsertion = ana,
+                        ),
+                        Paragraph(listOf(Run("antes "), commented("empieza", 1)), markDeletion = luis),
+                        Paragraph(listOf(commented("sigue ", 1), commented("los dos", 1, 2), commented(" solo dos", 2))),
+                        Table(listOf(5000), listOf(TableRow(listOf(TableCell(listOf(Paragraph(listOf(commented("en tabla", 3))))))))),
+                        text("fin"),
+                    ),
+                ),
+            ),
+            comments = mapOf(
+                1 to Comment(1, "Ana", 1_700_000_000_000, "Primera línea\nSegunda", listOf(CommentReply("Luis", 1_700_000_200_000, "De acuerdo"))),
+                2 to Comment(2, "Luis", 1_700_000_300_000, "Otro", resolved = true),
+                3 to Comment(3, "Eva", 0, "En la tabla"),
+            ),
+        )
+        assertSame(document, roundTrip(document).document)
+    }
+
+    @Test
+    fun caracteresQueXmlNoAdmiteSeDescartan() {
+        val result = roundTrip(Document(listOf(Section(listOf(text("a\u0000b\u0001c\uD800d"))))))
+        assertEquals("abcd", result.document.plainText())
+    }
+
+    @Test
+    fun unaImagenSinDatosDejaSuDescripcion() {
+        val result = roundTrip(Document(listOf(Section(listOf(Image("falta.png", 100, 100, altText = "Mapa"))))))
+        assertEquals("[Imagen: Mapa]", result.document.plainText())
+    }
+}

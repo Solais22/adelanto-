@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test \
+          ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test :core:docx:test \
             --continue --warning-mode all --stacktrace 2>&1 | tee registro.txt
 
       - name: Guardar el APK

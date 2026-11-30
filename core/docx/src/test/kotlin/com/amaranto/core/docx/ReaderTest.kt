@@ -1,0 +1,198 @@
+package com.amaranto.core.docx
+
+import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.list.NumberFormat
+import com.amaranto.core.model.style.NumberingRef
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** XML escrito como lo escribe Word, con las cosas que Amaranto no produce. */
+class ReaderTest {
+
+    private fun body(content: String, vararg parts: Pair<String, String>) =
+        DocxReader.read(Samples.docx(content, *parts))
+
+    private fun paragraphs(import: DocxImport) = import.document.blocks.filterIsInstance<Paragraph>()
+
+    @Test
+    fun estilosEnOtroIdiomaSeReconocenPorSuNombre() {
+        val styles = """
+            <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>
+            <w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/></w:style>
+            <w:style w:type="paragraph" w:styleId="Ttulo1"><w:name w:val="heading 1"/><w:basedOn w:val="a"/><w:next w:val="a"/>
+              <w:rPr><w:rFonts w:asciiTheme="majorHAnsi"/><w:b/></w:rPr></w:style>
+            <w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Raro"/></w:style>
+        """
+        val theme = """<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme name="x">
+            <a:majorFont><a:latin typeface="Cambria"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont>
+            </a:fontScheme></a:themeElements></a:theme>"""
+        val result = body(
+            """<w:p><w:pPr><w:pStyle w:val="Ttulo1"/></w:pPr><w:r><w:t>T</w:t></w:r></w:p>
+               <w:p><w:r><w:t>cuerpo</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr></w:p>""",
+            "styles" to Samples.part("w:styles", styles),
+            "theme" to theme,
+        )
+        val sheet = result.document.styles
+        val (title, text, strange) = paragraphs(result)
+        assertEquals("Heading1", title.styleId)
+        assertEquals("Título 1", sheet["Heading1"]?.name)
+        assertEquals("Normal", sheet["Heading1"]?.basedOn)
+        assertEquals(0, sheet["Heading1"]?.paragraphProperties?.outlineLevel)
+        assertEquals("Cambria", sheet["Heading1"]?.charFormat?.fontFamily)
+        assertEquals("Calibri", sheet.defaultCharFormat.fontFamily)
+        assertEquals(24, sheet.defaultCharFormat.fontSizeHalfPoints)
+        assertEquals("Normal", text.styleId)
+        assertEquals("Normal_2", strange.styleId)
+        assertEquals("Raro", sheet["Normal_2"]?.name)
+        assertTrue("Heading3" in sheet.styles)
+    }
+
+    @Test
+    fun sinListaDeEstilosValenLosValoresDeWord() {
+        val result = body("<w:p><w:r><w:t>x</w:t></w:r></w:p>")
+        assertEquals("Times New Roman", result.document.styles.defaultCharFormat.fontFamily)
+        assertEquals(20, result.document.styles.defaultCharFormat.fontSizeHalfPoints)
+        assertEquals(0, result.document.styles.defaultParagraphProperties.spaceAfter)
+        assertNull(result.document.styles["Normal"]?.paragraphProperties?.spaceAfter)
+    }
+
+    @Test
+    fun camposEnlacesYControlesDeContenido() {
+        fun field(instruction: String, result: String) =
+            """<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">$instruction</w:instrText></w:r>
+               <w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>$result</w:t></w:r>
+               <w:r><w:fldChar w:fldCharType="end"/></w:r>"""
+        val result = body(
+            """<w:p>${field(" PAGE   \\* MERGEFORMAT ", "12")}<w:r><w:t xml:space="preserve"> y </w:t></w:r>${field(" DATE ", "hoy")}</w:p>
+               <w:p><w:hyperlink r:id="rId99"><w:r><w:t>enlace</w:t></w:r></w:hyperlink>
+                 <w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t> control</w:t></w:r></w:sdtContent></w:sdt>
+                 <w:smartTag><w:r><w:t> etiqueta</w:t></w:r></w:smartTag></w:p>
+               <w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> TOC </w:instrText></w:r>
+                 <w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>uno</w:t></w:r></w:p>
+               <w:p><w:r><w:t>dos</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+               <w:sdt><w:sdtContent><w:p><w:r><w:t>bloque</w:t></w:r></w:p></w:sdtContent></w:sdt>""",
+        )
+        val all = paragraphs(result)
+        assertEquals(listOf("1 y hoy", "enlace control etiqueta", "uno", "dos", "bloque"), all.map { it.text })
+        val page = all[0].runs.first()
+        assertEquals(FieldType.PAGE_NUMBER, page.field)
+        assertEquals(true, page.format.bold)
+        assertEquals(2, result.losses.size)
+    }
+
+    @Test
+    fun saltosDePaginaParteElParrafo() {
+        val result = body(
+            """<w:p><w:r><w:t>a</w:t><w:br w:type="page"/><w:t>b</w:t></w:r></w:p>
+               <w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>c</w:t></w:r></w:p>
+               <w:p><w:r><w:br/><w:noBreakHyphen/><w:sym w:font="Symbol" w:char="F0B7"/><w:tab/></w:r></w:p>""",
+        )
+        val blocks = result.document.blocks
+        assertEquals(listOf("a", "", "b", "", "c", "\n‑•\t"), blocks.map { (it as? Paragraph)?.text ?: "" })
+        assertEquals(PageBreak, blocks[1])
+        assertEquals(PageBreak, blocks[3])
+    }
+
+    @Test
+    fun unCuadroDeTextoQuedaComoParrafoUnaSolaVez() {
+        val box = """<w:txbxContent><w:p><w:r><w:t>dentro</w:t></w:r></w:p></w:txbxContent>"""
+        val result = body(
+            """<w:p><w:r><mc:AlternateContent>
+                 <mc:Choice Requires="wps"><w:drawing><wp:anchor><a:graphic><a:graphicData><wps:wsp><wps:txbx>$box</wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>
+                 <mc:Fallback><w:pict><v:shape><v:textbox>$box</v:textbox></v:shape></w:pict></mc:Fallback>
+               </mc:AlternateContent></w:r><w:r><w:t>fuera</w:t></w:r></w:p>""",
+        )
+        assertEquals(listOf("fuera", "dentro"), paragraphs(result).map { it.text })
+        assertEquals(1, result.losses.size)
+    }
+
+    @Test
+    fun imagenAntiguaYNotasAlPie() {
+        val result = body(
+            """<w:p><w:r><w:pict><v:shape style="width:72pt;height:1in"><v:imagedata r:id="rIdImagen"/></v:shape></w:pict></w:r></w:p>
+               <w:p><w:r><w:t>nota</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>""",
+            "image:rIdImagen" to "datos",
+        )
+        val image = result.document.blocks.first() as Image
+        assertEquals(1440, image.width)
+        assertEquals(1440, image.height)
+        assertEquals("datos", result.media[image.mediaId]?.decodeToString())
+        assertEquals(listOf("Notas al pie y notas al final: no se importan (1)"), result.losses)
+    }
+
+    @Test
+    fun tablaConEstiloHuecosYCombinacionRota() {
+        val styles = """
+            <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+            <w:style w:type="table" w:styleId="Cuadricula"><w:name w:val="Table Grid"/>
+              <w:pPr><w:spacing w:after="0"/></w:pPr>
+              <w:tblPr><w:tblBorders><w:top w:val="double" w:sz="8" w:color="FF0000"/><w:insideH w:val="dotted"/></w:tblBorders></w:tblPr></w:style>
+        """
+        val result = body(
+            """<w:tbl><w:tblPr><w:tblStyle w:val="Cuadricula"/></w:tblPr><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="2000"/></w:tblGrid>
+                 <w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr>
+                 <w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr><w:tc><w:tcPr><w:vMerge/><w:gridSpan w:val="1"/></w:tcPr></w:tc></w:tr>
+               </w:tbl><w:p/>""",
+            "styles" to Samples.part("w:styles", styles),
+        )
+        val table = result.document.blocks.single() as Table
+        assertEquals(listOf(1000, 2000), table.columnWidths)
+        val first = table.cell(0, 0)
+        assertEquals(BorderStyle.DOUBLE, first.borders.top.style)
+        assertEquals(0xFFFF0000.toInt(), first.borders.top.color)
+        assertEquals(BorderStyle.DASHED, first.borders.bottom.style)
+        assertEquals(BorderStyle.NONE, first.borders.start.style)
+        assertEquals(0, (first.blocks.first() as Paragraph).properties.spaceAfter)
+        assertEquals(2, table.rows[1].cells.size)
+        assertEquals(VerticalMerge.RESTART, table.cell(1, 1).verticalMerge)
+    }
+
+    @Test
+    fun listasConVinetasDeSimbolosYNivelSoloEnElParrafo() {
+        val numbering = """
+            <w:abstractNum w:abstractNumId="3"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#xF0B7;"/>
+              <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>
+            <w:num w:numId="7"><w:abstractNumId w:val="3"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride></w:num>
+        """
+        val styles = """<w:style w:type="paragraph" w:styleId="Lista"><w:name w:val="List"/><w:pPr><w:numPr><w:numId w:val="7"/></w:numPr></w:pPr></w:style>"""
+        val result = body(
+            """<w:p><w:pPr><w:pStyle w:val="Lista"/><w:numPr><w:ilvl w:val="2"/></w:numPr></w:pPr></w:p>""",
+            "numbering" to Samples.part("w:numbering", numbering),
+            "styles" to Samples.part("w:styles", styles),
+        )
+        val list = result.document.numbering
+        assertEquals("•", list.level(NumberingRef(7))?.text)
+        assertEquals(NumberFormat.BULLET, list.level(NumberingRef(7))?.format)
+        assertEquals(mapOf(0 to 5), list.instances[7]?.startOverrides)
+        assertEquals(NumberingRef(7, 2), paragraphs(result).single().properties.numbering)
+    }
+
+    @Test
+    fun formatoEstrictoYMedidasConUnidades() {
+        val xml = """<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body>
+            <w:p><w:pPr><w:ind w:start="36pt"/><w:jc w:val="end"/></w:pPr><w:r><w:t>estricto</w:t></w:r></w:p>
+            </w:body></w:document>"""
+        val result = DocxReader.read(Samples.zip("word/document.xml" to xml))
+        val paragraph = paragraphs(result).single()
+        assertEquals("estricto", paragraph.text)
+        assertEquals(720, paragraph.properties.indentStart)
+    }
+
+    @Test
+    fun medidasImposiblesSeAjustan() {
+        val result = body(
+            """<w:p><w:r><w:t>x</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="2000" w:h="999999"/>
+               <w:pgMar w:top="-500" w:left="9000" w:right="9000" w:bottom="2147483647"/></w:sectPr>""",
+        )
+        val setup = result.document.sections.single().pageSetup
+        assertTrue(setup.contentWidth > 0 && setup.contentHeight > 0)
+    }
+}
