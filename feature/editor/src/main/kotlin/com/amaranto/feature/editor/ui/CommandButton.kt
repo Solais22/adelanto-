@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import com.amaranto.core.designsystem.components.ButtonHint
+import com.amaranto.core.designsystem.components.hintWhenDisabled
+import com.amaranto.core.designsystem.components.rememberHintState
 import com.amaranto.core.designsystem.motion.pressClickable
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
@@ -58,7 +61,10 @@ fun CommandButton(
     )
 }
 
-/** Botón redondo de una barra; la zona táctil mide al menos 48 dp. */
+/**
+ * Botón redondo de una barra; la zona táctil mide al menos 48 dp. Al mantenerlo presionado,
+ * encendido o apagado, enseña [description].
+ */
 @Composable
 fun BarButton(
     icon: ImageVector,
@@ -69,6 +75,7 @@ fun BarButton(
     toggle: ToggleState? = null,
 ) {
     val palette = LocalGlassPalette.current
+    val hint = rememberHintState()
     val fill = when (toggle) {
         ToggleState.ON -> palette.accent
         ToggleState.MIXED -> palette.accent.copy(alpha = GlassTokens.Alpha.SelectedGlow)
@@ -76,7 +83,13 @@ fun BarButton(
     }
     Box(
         modifier = modifier
-            .pressClickable(onClick = onClick, enabled = enabled)
+            .pressClickable(
+                onClick = onClick,
+                enabled = enabled,
+                onLongClickLabel = "Ver el nombre",
+                onLongClick = hint::show,
+            )
+            .hintWhenDisabled(enabled, hint)
             .semantics {
                 contentDescription = description
                 if (toggle != null) {
@@ -90,6 +103,7 @@ fun BarButton(
             .sizeIn(minWidth = GlassTokens.Size.Touch, minHeight = GlassTokens.Size.Touch),
         contentAlignment = Alignment.Center,
     ) {
+        ButtonHint(description, hint)
         Box(
             modifier = Modifier
                 .size(GlassTokens.Size.RoundButtonSmall)

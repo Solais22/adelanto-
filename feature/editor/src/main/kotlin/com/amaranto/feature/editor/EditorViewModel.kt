@@ -1,5 +1,6 @@
 package com.amaranto.feature.editor
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import com.amaranto.data.documents.DocumentRepository
 import com.amaranto.data.preferences.PreferencesRepository
 import com.amaranto.feature.editor.text.AndroidParagraphMeasurer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,7 @@ enum class LoadState { LOADING, READY, MISSING }
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
+    @ApplicationContext context: Context,
     private val documents: DocumentRepository,
     private val preferences: PreferencesRepository,
 ) : ViewModel() {
@@ -73,7 +76,9 @@ class EditorViewModel @Inject constructor(
 
     // Un solo hilo a la vez: ni el motor ni la caché de medidas admiten concurrencia.
     private val layoutDispatcher = Dispatchers.Default.limitedParallelism(1)
-    private val engine = LayoutEngine(AndroidParagraphMeasurer(GlassTokens.Colors.PaperInk.toArgb()))
+    private val engine = LayoutEngine(
+        AndroidParagraphMeasurer(GlassTokens.Colors.PaperInk.toArgb(), context.resources),
+    )
 
     /** Título del documento; vacío mientras se lee. */
     val title: StateFlow<String> = documents.documents

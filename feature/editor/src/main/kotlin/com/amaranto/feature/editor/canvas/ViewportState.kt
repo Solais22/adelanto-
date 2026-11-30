@@ -19,6 +19,8 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.designsystem.tokens.MotionTokens
 import com.amaranto.core.layout.CaretBox
 import com.amaranto.core.layout.DocumentLayout
+import com.amaranto.core.layout.LayoutUnits
+import com.amaranto.core.layout.PageLayout
 import com.amaranto.core.layout.PageStack
 import com.amaranto.core.layout.ViewportMath
 import kotlin.math.abs
@@ -74,6 +76,7 @@ class ViewportState(
 
     var settings = GlassSettings()
 
+    private var pages: List<PageLayout> = emptyList()
     private var density = Density(1f)
     private var configured = false
     private var fit = 1f
@@ -108,12 +111,16 @@ class ViewportState(
 
     val ready: Boolean get() = size.width > 0 && size.height > 0 && stack.count > 0
 
+    /** Cuántas unidades de maquetación ocupan [pixels] píxeles con el zoom actual. */
+    fun toUnits(pixels: Float): Float = pixels / scale
+
     /** Se llama cuando cambia la paginación o el tamaño de la ventana. */
     fun configure(layout: DocumentLayout, newSize: IntSize, newDensity: Density) {
-        val pages = PageStack(layout.pages)
-        val widthChanged = newSize.width != size.width || pages.width != stack.width
+        val newStack = PageStack(layout.pages)
+        val widthChanged = newSize.width != size.width || newStack.width != stack.width
         val wasFitted = abs(zoom - fit) < ZoomTolerance
-        stack = pages
+        pages = layout.pages
+        stack = newStack
         size = newSize
         density = newDensity
         if (!ready) return
@@ -215,11 +222,14 @@ class ViewportState(
     /** Al levantar los dedos: inercia, y rebote de lo que se haya pasado de los límites. */
     fun endGesture(velocity: Offset) {
         dragging = false
+        val wasPinching = pinching
         if (pinching) {
             pinching = false
             zoomChanges++
         }
-        val targetZoom = zoom.coerceIn(minZoom, ViewportMath.MaxZoom)
+        var targetZoom = zoom.coerceIn(minZoom, ViewportMath.MaxZoom)
+        // Soltar casi a la medida de la pantalla deja la hoja exactamente ajustada.
+        if (wasPinching) targetZoom = ViewportMath.snapZoom(targetZoom, fit)
         if (abs(targetZoom - zoom) > 1e-4f) {
             animateZoom(targetZoom, focus, MotionTokens.BounceDamping)
             return
@@ -261,19 +271,36 @@ class ViewportState(
         damping = if (settings.bounceActive) MotionTokens.BounceDamping else 1f,
     )
 
-    /** Alterna entre ajustar al ancho y el 100 % dejando quieto el punto [around]. */
+    /**
+     * Alterna entre la hoja completa y el texto a todo el ancho (sin los márgenes), dejando a
+     * la altura del dedo lo que hay en [around].
+     */
     fun toggleZoom(around: Offset) {
-        stop()
-        val target = if (abs(zoom - fit) < ZoomTolerance) 1f else fit
-        animateZoom(target, around, MotionTokens.GeneralDamping)
+        if (!ready) return
+        if (abs(zoom - fit) < ZoomTolerance) fitText(around) else fitWidth(around)
     }
 
     /** La misma alternancia, alrededor del centro de la pantalla. */
     fun toggleZoom() = toggleZoom(Offset(size.width / 2f, size.height / 2f))
 
-    fun fitWidth() {
+    fun fitWidth() = fitWidth(Offset(size.width / 2f, size.height / 2f))
+
+    private fun fitWidth(around: Offset) {
         stop()
-        animateZoom(fit, Offset(size.width / 2f, size.height / 2f), MotionTokens.GeneralDamping)
+        animateZoom(fit, around, MotionTokens.GeneralDamping)
+    }
+
+    /** Acerca hasta que el ancho del texto de la página tocada llena la pantalla. */
+    private fun fitText(around: Offset) {
+        stop()
+        val page = toPage(around).page
+        val setup = pages.getOrNull(page)?.setup ?: return
+        val side = with(density) { GlassTokens.Editor.TextFitPadding.toPx() }
+        val width = LayoutUnits.fromTwips(setup.contentWidth)
+        val target = ViewportMath.fitZoom(size.width.toFloat(), width, density.density, side)
+        val left = stack.left(page) + LayoutUnits.fromTwips(setup.margins.start)
+        val x = side - left * ViewportMath.scale(target, density.density)
+        animateZoom(target, around, MotionTokens.GeneralDamping, x)
     }
 
     fun actualSize() {
@@ -301,14 +328,16 @@ class ViewportState(
         zoomChanges++
     }
 
-    private fun animateZoom(target: Float, around: Offset, damping: Float) {
+    /** [targetX] fija el desplazamiento horizontal final; sin él, [around] no se mueve. */
+    private fun animateZoom(target: Float, around: Offset, damping: Float, targetX: Float? = null) {
         zoomChanges++
         val fromZoom = zoom
         val fromX = offsetX
         val fromY = offsetY
         val fromScale = scale
         val toScale = ViewportMath.scale(target, density.density)
-        val toX = ViewportMath.zoomOffset(fromX, around.x, fromScale, toScale).coerceIn(rangeX(toScale))
+        val toX = (targetX ?: ViewportMath.zoomOffset(fromX, around.x, fromScale, toScale))
+            .coerceIn(rangeX(toScale))
         val toY = ViewportMath.zoomOffset(fromY, around.y, fromScale, toScale).coerceIn(rangeY(toScale))
         val spec = settings.motionSpring<Float>(
             damping = if (settings.bounceActive) damping else 1f,
@@ -352,8 +381,8 @@ class ViewportState(
         val top = toScreen(caret.page, caret.x, caret.top)
         val bottom = toScreen(caret.page, caret.x, caret.bottom)
         val margin = with(density) { GlassTokens.Editor.RevealMargin.toPx() }
-        val horizontalMargin = padding
-        val targetX = ViewportMath.reveal(offsetX, top.x, top.x, size.width.toFloat(), horizontalMargin)
+        val side = with(density) { GlassTokens.Editor.RevealSide.toPx() }
+        val targetX = ViewportMath.reveal(offsetX, top.x, top.x, size.width.toFloat(), side)
             .coerceIn(rangeX(scale))
         val targetY = ViewportMath.reveal(offsetY, top.y, bottom.y, size.height.toFloat(), margin)
             .coerceIn(rangeY(scale))
@@ -366,7 +395,8 @@ class ViewportState(
         if (!ready || dragging || caret.page >= stack.count) return
         val top = toScreen(caret.page, caret.x, caret.top)
         val margin = with(density) { GlassTokens.Editor.RevealMargin.toPx() }
-        val targetX = ViewportMath.reveal(offsetX, top.x, top.x, size.width.toFloat(), padding)
+        val side = with(density) { GlassTokens.Editor.RevealSide.toPx() }
+        val targetX = ViewportMath.reveal(offsetX, top.x, top.x, size.width.toFloat(), side)
             .coerceIn(rangeX(scale))
         val targetY = (offsetY + margin - top.y).coerceIn(rangeY(scale))
         scrollTo(targetX, targetY)

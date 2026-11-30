@@ -1,6 +1,13 @@
 package com.amaranto.feature.editor.ui.ribbon
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.input.EditorSession
@@ -46,10 +53,18 @@ internal fun pointsText(twips: String?): String {
     return "$text pt"
 }
 
+/** Lo que más se usa de Inicio, siempre a la vista: la letra y su formato. */
+@Composable
+internal fun HomePinned(host: EditorHost) {
+    Column(Modifier.fillMaxWidth()) {
+        FontRow(host)
+        CharacterRow(host)
+    }
+}
+
+/** El resto de Inicio, que se desplaza. */
 @Composable
 internal fun HomeTab(host: EditorHost) {
-    FontRow(host)
-    CharacterRow(host)
     ParagraphRow(host)
     StyleRow(host)
     RibbonSection("Cambiar mayúsculas") {
@@ -62,6 +77,10 @@ internal fun HomeTab(host: EditorHost) {
     LineSpacingSection(host)
     SpacingSection(host)
     SpecialIndentSection(host)
+    RibbonRow {
+        ActionPill(host, "format.copy", "Copiar formato")
+        ActionPill(host, "format.paste", "Pegar formato")
+    }
     RibbonRow {
         RibbonPill(
             "Buscar y reemplazar",
@@ -89,16 +108,16 @@ private fun FontRow(host: EditorHost) {
         val current = session.fontSize() ?: return
         host.run("format.fontSize", CommandArgs.Number(FontSizes.step(current, direction)))
     }
-    RibbonRow {
-        CommandButton(session, host.revision, "edit.undo", AmarantoIcons.Undo, "Deshacer", toggles = false)
-        CommandButton(session, host.revision, "edit.redo", AmarantoIcons.Redo, "Rehacer", toggles = false)
-        RibbonDivider()
-        RibbonPill(
-            label = family ?: "Varias",
-            onClick = { host.ui.ribbon.show(RibbonPage.FONT) },
-            trailing = AmarantoIcons.ChevronDown,
-            description = "Fuente: ${family ?: "varias"}",
-        )
+    // Sin desplazamiento: el nombre de la fuente se queda con el sitio que sobre.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            RibbonPill(
+                label = family ?: "Varias",
+                onClick = { host.ui.ribbon.show(RibbonPage.FONT) },
+                trailing = AmarantoIcons.ChevronDown,
+                description = "Fuente: ${family ?: "varias"}",
+            )
+        }
         Stepper(
             name = "tamaño de letra",
             value = size?.let(FontSizes::text) ?: "–",
@@ -124,50 +143,46 @@ private fun FontRow(host: EditorHost) {
 private fun CharacterRow(host: EditorHost) {
     val session = host.session
     val revision = host.revision
-    RibbonRow {
-        CommandButton(session, revision, "format.bold", AmarantoIcons.Bold, "Negrita")
-        CommandButton(session, revision, "format.italic", AmarantoIcons.Italic, "Cursiva")
-        CommandButton(session, revision, "format.underline", AmarantoIcons.Underline, "Subrayado")
-        CommandButton(session, revision, "format.strikethrough", AmarantoIcons.Strikethrough, "Tachado")
-        CommandButton(session, revision, "format.superscript", AmarantoIcons.Superscript, "Superíndice")
-        CommandButton(session, revision, "format.subscript", AmarantoIcons.Subscript, "Subíndice")
-        RibbonDivider()
+    // Los ocho botones se reparten el ancho para que se vean todos a la vez.
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val share = Modifier.weight(1f)
+        CommandButton(session, revision, "format.bold", AmarantoIcons.Bold, "Negrita", share)
+        CommandButton(session, revision, "format.italic", AmarantoIcons.Italic, "Cursiva", share)
+        CommandButton(session, revision, "format.underline", AmarantoIcons.Underline, "Subrayado", share)
+        CommandButton(session, revision, "format.strikethrough", AmarantoIcons.Strikethrough, "Tachado", share)
+        CommandButton(session, revision, "format.superscript", AmarantoIcons.Superscript, "Superíndice", share)
+        CommandButton(session, revision, "format.subscript", AmarantoIcons.Subscript, "Subíndice", share)
         CommandButton(
-            session, revision, "format.copy", AmarantoIcons.FormatCopy, "Copiar formato", toggles = false,
+            session, revision, "format.clear", AmarantoIcons.FormatClear, "Borrar formato", share,
+            toggles = false,
         )
-        CommandButton(
-            session, revision, "format.paste", AmarantoIcons.FormatPaste, "Pegar formato", toggles = false,
-        )
-        CommandButton(
-            session, revision, "format.clear", AmarantoIcons.FormatClear, "Borrar formato", toggles = false,
-        )
+        CommandButton(session, revision, "edit.redo", AmarantoIcons.Redo, "Rehacer", share, toggles = false)
     }
 }
 
+/** Alineación, listas y sangría; pasan a otra línea en vez de esconderse a un lado. */
 @Composable
 private fun ParagraphRow(host: EditorHost) {
     val session = host.session
     val revision = host.revision
-    RibbonRow {
+    FlowRow(Modifier.fillMaxWidth()) {
         CommandButton(session, revision, "para.alignLeft", AmarantoIcons.AlignStart, "Alinear a la izquierda")
         CommandButton(session, revision, "para.alignCenter", AmarantoIcons.AlignCenter, "Centrar")
         CommandButton(session, revision, "para.alignRight", AmarantoIcons.AlignEnd, "Alinear a la derecha")
         CommandButton(session, revision, "para.justify", AmarantoIcons.Justify, "Justificar")
-        RibbonDivider()
-        CommandButton(session, revision, "para.bullets", AmarantoIcons.BulletList, "Viñetas")
-        CommandButton(session, revision, "para.numbering", AmarantoIcons.NumberedList, "Numeración")
-        CommandButton(session, revision, "para.letters", AmarantoIcons.LetterList, "Lista con letras")
-        CommandButton(
-            session, revision, "para.restartNumbering", AmarantoIcons.Restart, "Reiniciar numeración",
-            toggles = false,
-        )
-        RibbonDivider()
         CommandButton(
             session, revision, "para.indentDecrease", AmarantoIcons.IndentDecrease, "Disminuir sangría",
             toggles = false,
         )
         CommandButton(
             session, revision, "para.indentIncrease", AmarantoIcons.IndentIncrease, "Aumentar sangría",
+            toggles = false,
+        )
+        CommandButton(session, revision, "para.bullets", AmarantoIcons.BulletList, "Viñetas")
+        CommandButton(session, revision, "para.numbering", AmarantoIcons.NumberedList, "Numeración")
+        CommandButton(session, revision, "para.letters", AmarantoIcons.LetterList, "Lista con letras")
+        CommandButton(
+            session, revision, "para.restartNumbering", AmarantoIcons.Restart, "Reiniciar numeración",
             toggles = false,
         )
     }

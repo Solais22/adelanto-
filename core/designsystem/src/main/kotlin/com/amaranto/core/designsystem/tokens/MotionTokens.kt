@@ -33,6 +33,9 @@ object MotionTokens {
     const val NoticeMillis = 2_500
     const val ZoomIndicatorMillis = 1_200
 
+    /** Cuánto se ve el nombre de un botón tras mantenerlo presionado. */
+    const val HintMillis = 2_000
+
     // Transiciones de navegación.
     const val ForwardScale = 0.96f
     const val PredictiveExitScale = 0.90f

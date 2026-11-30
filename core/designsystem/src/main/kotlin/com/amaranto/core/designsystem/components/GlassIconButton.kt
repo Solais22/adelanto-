@@ -18,7 +18,10 @@ import com.amaranto.core.designsystem.motion.pressClickable
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 
-/** Botón circular de vidrio. Con [accented] se rellena con el color de acento. */
+/**
+ * Botón circular de vidrio. Con [accented] se rellena con el color de acento. Al mantenerlo
+ * presionado enseña [description].
+ */
 @Composable
 fun GlassIconButton(
     icon: ImageVector,
@@ -30,13 +33,15 @@ fun GlassIconButton(
     elevation: GlassElevation = GlassElevation.Card,
 ) {
     val palette = LocalGlassPalette.current
+    val hint = rememberHintState()
     Box(
         modifier = modifier
-            .pressClickable(onClick = onClick)
+            .pressClickable(onClick = onClick, onLongClickLabel = "Ver el nombre", onLongClick = hint::show)
             .semantics { contentDescription = description }
             .size(maxOf(size, GlassTokens.Size.Touch)),
         contentAlignment = Alignment.Center,
     ) {
+        ButtonHint(description, hint)
         Box(
             modifier = Modifier
                 .size(size)

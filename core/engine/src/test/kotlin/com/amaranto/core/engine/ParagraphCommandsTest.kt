@@ -162,6 +162,19 @@ class ParagraphCommandsTest {
     }
 
     @Test
+    fun `aplicar un estilo no pone ni quita el tachado`() {
+        val editor = editor("a")
+        editor.selectAll()
+        editor.run("style.apply", "Subtitle")
+        assertEquals(ToggleState.OFF, editor.commandState("format.strikethrough").toggle)
+        editor.execute("format.strikethrough")
+        editor.run("style.apply", "Heading1")
+        assertEquals(ToggleState.ON, editor.commandState("format.strikethrough").toggle)
+        editor.execute("format.clear")
+        assertEquals(ToggleState.OFF, editor.commandState("format.strikethrough").toggle)
+    }
+
+    @Test
     fun `crear y modificar estilos`() {
         val editor = editorOf(paragraph("a").copy(styleId = "Mio"))
         val style = Style("Mio", "Mío", basedOn = "Normal", charFormat = CharFormat(bold = true))

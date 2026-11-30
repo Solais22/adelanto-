@@ -279,7 +279,7 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
                 val (from, to) = columns[c]
                 layoutCell(document, table, blockIndex, r, c, page.contentLeft + from, to - from, labels)
             }
-            val height = maxOf(contents.maxOf { it.height }, MinRowHeight)
+            val height = maxOf(contents.maxOf { it.height }, MinRowHeight, LayoutUnits.fromTwips(row.minHeight))
             if (page.y + height > page.limit + Tolerance && page.hasContent) page = newPage(pages)
             row.cells.forEachIndexed { c, cell ->
                 val (from, to) = columns[c]

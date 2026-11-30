@@ -134,6 +134,18 @@ class LayoutEngineTest {
     }
 
     @Test
+    fun `una fila respeta su alto minimo y crece si el contenido es mayor`() {
+        val low = TableRow(listOf(TableCell(listOf(p("A")))), minHeight = 300)
+        val short = TableRow(listOf(TableCell(listOf(p("B")))), minHeight = 1)
+        val layout = layoutOf(documentOf(Table(listOf(1000), listOf(low, short))))
+        val cells = layout.pages.flatMap { it.fragments }.filterIsInstance<CellFragment>()
+        assertEquals(LayoutUnits.fromTwips(300), cells[0].bounds.height)
+        // El segundo mínimo es menor que la línea de texto: manda el contenido.
+        assertTrue(cells[1].bounds.height > LayoutUnits.fromTwips(1))
+        assertEquals(cells[0].bounds.bottom, cells[1].bounds.top)
+    }
+
+    @Test
     fun `una tabla ancha se encoge y las filas saltan de pagina enteras`() {
         val row = TableRow(listOf(TableCell(listOf(p("x"))), TableCell(listOf(p("y")))))
         val table = Table(listOf(2000, 2000), listOf(row, row, row))

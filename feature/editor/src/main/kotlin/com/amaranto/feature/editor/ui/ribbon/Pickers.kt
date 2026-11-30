@@ -34,8 +34,8 @@ internal fun FontPage(host: EditorHost, onDone: () -> Unit) {
         )
     }
     Text(
-        text = "Todavía se ven con las letras del teléfono: sin remates, con remates o de " +
-            "ancho fijo. El nombre elegido se guarda en el documento.",
+        text = "Calibri se dibuja con Carlito y Arial con Arimo, que miden lo mismo. Las " +
+            "demás usan una letra del teléfono parecida. El nombre elegido se guarda en el documento.",
         style = MaterialTheme.typography.bodySmall,
         color = LocalGlassPalette.current.contentSecondary,
     )
@@ -43,7 +43,8 @@ internal fun FontPage(host: EditorHost, onDone: () -> Unit) {
 
 /**
  * Paleta para un comando de color. [automatic] nombra la opción sin color y [current] es el
- * color que tiene ahora lo seleccionado.
+ * color que tiene ahora lo seleccionado. Con [singleRow] las muestras van en una sola fila
+ * que se desplaza, para que sobre el teclado quede sitio para la hoja.
  */
 @Composable
 internal fun ColorGrid(
@@ -51,33 +52,41 @@ internal fun ColorGrid(
     current: String?,
     noneValue: String,
     automatic: String,
+    singleRow: Boolean = false,
     onPick: (Int?) -> Unit,
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
-        verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
-    ) {
+    val swatches: @Composable () -> Unit = {
         Swatch(null, automatic, selected = current == noneValue) { onPick(null) }
         colors.forEach { color ->
             Swatch(color.argb, color.name, selected = current == color.argb.toString()) { onPick(color.argb) }
         }
     }
+    if (singleRow) {
+        RibbonRow { swatches() }
+    } else {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+        ) {
+            swatches()
+        }
+    }
 }
 
 @Composable
-internal fun TextColorPage(host: EditorHost, onDone: () -> Unit) {
+internal fun TextColorPage(host: EditorHost, onDone: () -> Unit, singleRow: Boolean = false) {
     val current = host.state("format.color").value
-    ColorGrid(Palettes.text, current, noneValue = "auto", automatic = "Color automático") {
+    ColorGrid(Palettes.text, current, noneValue = "auto", automatic = "Color automático", singleRow = singleRow) {
         host.run("format.color", CommandArgs.Color(it))
         onDone()
     }
 }
 
 @Composable
-internal fun HighlightPage(host: EditorHost, onDone: () -> Unit) {
+internal fun HighlightPage(host: EditorHost, onDone: () -> Unit, singleRow: Boolean = false) {
     val current = host.state("format.highlight").value
-    ColorGrid(Palettes.highlight, current, noneValue = "none", automatic = "Sin resaltado") {
+    ColorGrid(Palettes.highlight, current, noneValue = "none", automatic = "Sin resaltado", singleRow = singleRow) {
         host.run("format.highlight", CommandArgs.Color(it))
         onDone()
     }

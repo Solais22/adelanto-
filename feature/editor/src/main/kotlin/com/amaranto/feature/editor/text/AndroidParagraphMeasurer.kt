@@ -1,5 +1,6 @@
 package com.amaranto.feature.editor.text
 
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -17,6 +18,7 @@ import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.TabStopSpan
 import android.text.style.UnderlineSpan
+import com.amaranto.core.designsystem.R
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.layout.LineMetrics
 import com.amaranto.core.layout.MeasuredParagraph
@@ -34,6 +36,13 @@ private const val EmptyParagraph = "​"
 /** Diferencia, en unidades, a partir de la cual se considera que una línea no está justificada. */
 private const val JustifyTolerance = 1.5f
 
+/** Con qué letra se dibuja cada familia del documento. */
+private enum class Face { CARLITO, ARIMO, SERIF, MONOSPACE }
+
+private val SerifFamilies = setOf("times new roman", "cambria", "georgia", "tinos", "caladea", "liberation serif", "serif")
+private val MonospaceFamilies = setOf("courier new", "consolas", "cousine", "liberation mono", "monospace")
+private val ArialFamilies = setOf("arial", "arimo", "helvetica", "liberation sans")
+
 /**
  * Mide párrafos con [StaticLayout] en unidades de maquetación (cuartos de punto). El zoom se
  * aplica al dibujar, así que nunca cambia los cortes de línea.
@@ -43,9 +52,10 @@ private const val JustifyTolerance = 1.5f
  */
 class AndroidParagraphMeasurer(
     private val inkColor: Int,
+    private val resources: Resources,
 ) : ParagraphMeasurer {
 
-    private val typefaces = HashMap<String, Typeface>()
+    private val typefaces = HashMap<Pair<Face, Int>, Typeface>()
 
     override fun measure(request: ParagraphRequest): MeasuredParagraph {
         val source = request.text
@@ -125,8 +135,9 @@ class AndroidParagraphMeasurer(
     }
 
     /**
-     * Las fuentes de Office aún no vienen incluidas: cada familia se sustituye por la del
-     * sistema más parecida (con remates, sin remates o de ancho fijo).
+     * Carlito (mismas medidas que Calibri) y Arimo (mismas que Arial) van dentro de la app: así
+     * los acentos y las negritas se ven igual en cualquier teléfono. Las familias con remates o
+     * de ancho fijo todavía se sustituyen por las del sistema.
      */
     private fun typeface(style: TextStyle): Typeface {
         val variant = when {
@@ -135,14 +146,28 @@ class AndroidParagraphMeasurer(
             style.italic -> Typeface.ITALIC
             else -> Typeface.NORMAL
         }
-        return typefaces.getOrPut("${style.fontFamily}|$variant") {
-            val family = when (style.fontFamily.lowercase()) {
-                "times new roman", "cambria", "georgia", "tinos", "caladea", "liberation serif", "serif" ->
-                    Typeface.SERIF
-                "courier new", "consolas", "cousine", "liberation mono", "monospace" -> Typeface.MONOSPACE
-                else -> Typeface.SANS_SERIF
+        val face = when (style.fontFamily.lowercase()) {
+            in SerifFamilies -> Face.SERIF
+            in MonospaceFamilies -> Face.MONOSPACE
+            in ArialFamilies -> Face.ARIMO
+            else -> Face.CARLITO
+        }
+        return typefaces.getOrPut(face to variant) {
+            when (face) {
+                Face.SERIF -> Typeface.create(Typeface.SERIF, variant)
+                Face.MONOSPACE -> Typeface.create(Typeface.MONOSPACE, variant)
+                Face.CARLITO, Face.ARIMO -> resources.getFont(fontResource(face, variant))
             }
-            Typeface.create(family, variant)
+        }
+    }
+
+    private fun fontResource(face: Face, variant: Int): Int {
+        val carlito = face == Face.CARLITO
+        return when (variant) {
+            Typeface.BOLD -> if (carlito) R.font.carlito_bold else R.font.arimo_bold
+            Typeface.ITALIC -> if (carlito) R.font.carlito_italic else R.font.arimo_italic
+            Typeface.BOLD_ITALIC -> if (carlito) R.font.carlito_bold_italic else R.font.arimo_bold_italic
+            else -> if (carlito) R.font.carlito_regular else R.font.arimo_regular
         }
     }
 }

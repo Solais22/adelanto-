@@ -24,15 +24,21 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
  */
 private const val StorageStatus = "Sin guardar"
 
-/** Barra superior: atrás, nombre del documento, buscar, ajustar al ancho, deshacer y más. */
+/**
+ * Barra superior: atrás, nombre del documento, buscar, ajustar al ancho, deshacer y más. Con
+ * [compact] (teclado abierto) se encoge para dejarle alto a la hoja.
+ */
 @Composable
-fun EditorTopBar(title: String, host: EditorHost, onBack: () -> Unit, onMore: () -> Unit) {
+fun EditorTopBar(title: String, host: EditorHost, compact: Boolean, onBack: () -> Unit, onMore: () -> Unit) {
     val palette = LocalGlassPalette.current
     Row(
         modifier = Modifier
             .widthIn(max = GlassTokens.Size.MaxContentWidth)
             .fillMaxWidth()
-            .padding(horizontal = GlassTokens.Space.Xs, vertical = GlassTokens.Space.S),
+            .padding(
+                horizontal = GlassTokens.Space.Xs,
+                vertical = if (compact) GlassTokens.Space.Xxs else GlassTokens.Space.S,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassIconButton(AmarantoIcons.Back, "Atrás", onClick = onBack, size = GlassTokens.Size.RoundButtonSmall)
@@ -49,13 +55,15 @@ fun EditorTopBar(title: String, host: EditorHost, onBack: () -> Unit, onMore: ()
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(
-                text = StorageStatus,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.contentSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!compact) {
+                Text(
+                    text = StorageStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.contentSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         BarButton(AmarantoIcons.Search, "Buscar", onClick = { host.ui.openFind() })
         BarButton(AmarantoIcons.FitWidth, "Ajustar al ancho", onClick = host.context.viewport::fitWidth)

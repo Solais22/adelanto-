@@ -222,7 +222,12 @@ object GlassTokens {
         /** Lado de cada casilla de la cuadrícula de tabla y su esquina. */
         val TableCell = 28.dp
         val TableCellCorner = 6.dp
-        val PagePadding = 16.dp
+        /** Aire a los lados de la hoja ajustada: casi toca los bordes de la pantalla. */
+        val PagePadding = 4.dp
+        /** Aire a los lados cuando el zoom ajusta solo el texto. */
+        val TextFitPadding = 12.dp
+        /** Distancia mínima entre el cursor y los lados al seguirlo. */
+        val RevealSide = 8.dp
         /** Hueco bajo la última hoja para que el indicador de página no tape el texto. */
         val PillSpace = 56.dp
         val PageCorner = 6.dp
@@ -231,7 +236,11 @@ object GlassTokens {
         val HandleRadius = 9.dp
         val HandleTouch = 24.dp
         /** Distancia máxima entre toques seguidos para contarlos como doble o triple. */
-        val MultiTapSlop = 32.dp
+        val MultiTapSlop = 40.dp
+        /** Cuánto fuera de un párrafo sigue contando como tocar su texto. */
+        val TextTouchSlack = 12.dp
+        /** Cuánto invade la línea del cursor la zona táctil de su asa. */
+        val HandleOverlap = 4.dp
         /** Franja junto al borde donde arrastrar una asa desplaza la hoja. */
         val AutoScrollEdge = 48.dp
         /** Avance máximo por cuadro al desplazar con una asa. */

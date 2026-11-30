@@ -62,6 +62,7 @@ object ViewportMath {
     private val Steps = intArrayOf(25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500)
     private const val RubberCoefficient = 0.55f
     private const val ZoomRubberRange = 0.35f
+    private const val SnapRange = 0.08f
 
     /** Píxeles por unidad: al 100 % un punto tipográfico ocupa un dp. */
     fun scale(zoom: Float, density: Float): Float = zoom * density / LayoutUnits.PerPoint
@@ -71,6 +72,10 @@ object ViewportMath {
         if (contentWidth <= 0f || density <= 0f) return 1f
         return ((viewportWidth - 2 * padding) / (contentWidth * scale(1f, density))).coerceIn(0.1f, MaxZoom)
     }
+
+    /** [fit] si [zoom] se queda a un 8 % o menos de él; si no, [zoom] sin cambios. */
+    fun snapZoom(zoom: Float, fit: Float): Float =
+        if (fit > 0f && abs(zoom / fit - 1f) <= SnapRange) fit else zoom
 
     /**
      * Porcentaje que se enseña: el entero más cercano al zoom, sin contar el tramo de goma

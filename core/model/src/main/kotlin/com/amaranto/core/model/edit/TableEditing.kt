@@ -149,7 +149,8 @@ fun Table.insertRowBelow(row: Int): Table {
             verticalMerge = if (continues) VerticalMerge.CONTINUE else VerticalMerge.NONE,
         )
     }
-    return Table(columnWidths, rows.subList(0, row + 1) + TableRow(cells) + rows.subList(row + 1, rows.size))
+    val added = TableRow(cells, minHeight = source.minHeight)
+    return Table(columnWidths, rows.subList(0, row + 1) + added + rows.subList(row + 1, rows.size))
 }
 
 /** Elimina una fila; devuelve null si era la única. */

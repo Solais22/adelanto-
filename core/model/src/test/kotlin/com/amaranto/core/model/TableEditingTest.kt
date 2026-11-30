@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TableEditingTest {
     /** Tabla 3×3 con el texto "fila,columna" en cada celda. */
@@ -129,5 +130,14 @@ class TableEditingTest {
             table = next ?: Table.create(3, 3, 900)
             assertNotNull(table)
         }
+    }
+
+    @Test
+    fun `las filas nuevas nacen altas y la fila insertada copia el alto de la de arriba`() {
+        val table = Table.create(2, 2, 9000)
+        assertTrue(table.rows.all { it.minHeight == Table.NewRowHeight })
+        val grown = table.insertRowBelow(0)
+        assertEquals(3, grown.rows.size)
+        assertEquals(Table.NewRowHeight, grown.rows[1].minHeight)
     }
 }

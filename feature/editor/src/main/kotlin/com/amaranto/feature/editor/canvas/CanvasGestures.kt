@@ -13,9 +13,13 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.Selection
 
 private enum class Decision { TAP, MOVE, CANCEL }
+
+/** Lo que señaló el primer toque de una serie, tal como estaba la hoja en ese momento. */
+private data class TapTarget(val position: DocPosition?, val onText: Boolean)
 
 /** Cuenta los toques seguidos en el mismo sitio. */
 private class TapCounter {
@@ -23,9 +27,19 @@ private class TapCounter {
     private var position = Offset.Zero
     private var count = 0
 
-    fun register(down: PointerInputChange, timeout: Long, slop: Float): Int {
-        val follows = count > 0 && down.uptimeMillis - time <= timeout &&
+    /**
+     * Los toques siguientes actúan sobre lo que señaló el primero: entre uno y otro puede
+     * abrirse el teclado y moverse la hoja bajo el dedo.
+     */
+    var first: TapTarget? = null
+
+    /** Si [down] llega a tiempo y lo bastante cerca para ser el siguiente toque de la serie. */
+    fun continues(down: PointerInputChange, timeout: Long, slop: Float): Boolean =
+        count > 0 && down.uptimeMillis - time <= timeout &&
             (down.position - position).getDistance() <= slop
+
+    fun register(follows: Boolean): Int {
+        if (!follows) first = null
         count = if (follows) count % 3 + 1 else 1
         return count
     }
@@ -37,6 +51,7 @@ private class TapCounter {
 
     fun reset() {
         count = 0
+        first = null
     }
 }
 
@@ -52,10 +67,24 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
         val down = awaitFirstDown(requireUnconsumed = false)
         down.consume()
         val viewport = context.viewport
+        val follows = taps.continues(
+            down,
+            viewConfiguration.doubleTapTimeoutMillis,
+            GlassTokens.Editor.MultiTapSlop.toPx(),
+        )
         val wasMoving = viewport.stop()
-        val handleTouch = GlassTokens.Editor.HandleTouch.toPx()
-        val handle = context.handles(GlassTokens.Editor.HandleRadius.toPx())
-            .firstOrNull { (it.center - down.position).getDistance() <= handleTouch }
+        // Un segundo toque completa el doble toque: el asa que apareció con el primero no
+        // se lo queda.
+        val handle = if (follows) {
+            null
+        } else {
+            context.handleAt(
+                down.position,
+                radius = GlassTokens.Editor.HandleRadius.toPx(),
+                reach = GlassTokens.Editor.HandleTouch.toPx(),
+                overlap = GlassTokens.Editor.HandleOverlap.toPx(),
+            )
+        }
         if (handle != null) {
             taps.reset()
             dragHandle(context, down, handle)
@@ -86,18 +115,20 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
         }
 
         when (decision) {
-            Decision.TAP -> if (wasMoving) {
+            Decision.TAP -> if (wasMoving && !follows) {
                 // El toque solo sirvió para frenar la hoja.
                 taps.reset()
                 settle(viewport)
             } else {
-                val count = taps.register(
-                    down,
-                    viewConfiguration.doubleTapTimeoutMillis,
-                    GlassTokens.Editor.MultiTapSlop.toPx(),
-                )
+                // La hoja se estaba acomodando sola al cursor tras el toque anterior.
+                if (wasMoving) settle(viewport)
+                val count = taps.register(follows)
                 taps.finish(released.uptimeMillis, down.position)
-                if (tap(context, down.position, count)) taps.reset()
+                val target = taps.first ?: TapTarget(
+                    context.positionAt(down.position),
+                    context.isOnText(down.position, GlassTokens.Editor.TextTouchSlack.toPx()),
+                ).also { taps.first = it }
+                if (tap(context, down.position, target, count)) taps.reset()
             }
             Decision.MOVE -> {
                 taps.reset()
@@ -121,14 +152,14 @@ private fun settle(viewport: ViewportState) {
 }
 
 /** Devuelve true si la serie de toques termina aquí. */
-private fun tap(context: CanvasContext, at: Offset, count: Int): Boolean {
+private fun tap(context: CanvasContext, at: Offset, target: TapTarget, count: Int): Boolean {
     val ui = context.ui
-    if (count == 2 && !context.isOnText(at)) {
+    if (count == 2 && !target.onText) {
         ui.menuVisible = false
         context.viewport.toggleZoom(at)
         return true
     }
-    val position = context.positionAt(at) ?: return true
+    val position = target.position ?: return true
     val selection = context.session.state.selection
     if (count == 1 && selection.isCollapsed && selection.focus == position && ui.caretHandle) {
         // Tocar donde ya está el cursor abre o cierra el menú.
@@ -192,7 +223,8 @@ private suspend fun AwaitPointerEventScope.longPress(context: CanvasContext, dow
     val position = context.positionAt(down.position) ?: return
     val selection = session.state.selection
     val inside = !selection.isCollapsed && position >= selection.start && position <= selection.end
-    if (!inside) session.tap(position, if (context.isOnText(down.position)) 2 else 1)
+    val slack = GlassTokens.Editor.TextTouchSlack.toPx()
+    if (!inside) session.tap(position, if (context.isOnText(down.position, slack)) 2 else 1)
     val base = session.state.selection
     var extending = false
     try {

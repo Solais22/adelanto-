@@ -69,6 +69,14 @@ class ViewportMathTest {
     }
 
     @Test
+    fun `soltar cerca del ajuste deja la hoja ajustada`() {
+        assertEquals(0.64f, ViewportMath.snapZoom(0.66f, 0.64f))
+        assertEquals(0.64f, ViewportMath.snapZoom(0.60f, 0.64f))
+        assertEquals(0.8f, ViewportMath.snapZoom(0.8f, 0.64f))
+        assertEquals(0.4f, ViewportMath.snapZoom(0.4f, 0.64f))
+    }
+
+    @Test
     fun `el porcentaje de zoom no cuenta la goma`() {
         assertEquals(120, ViewportMath.percent(1.2f, 0.5f))
         assertEquals(63, ViewportMath.percent(0.6288f, 0.5f))

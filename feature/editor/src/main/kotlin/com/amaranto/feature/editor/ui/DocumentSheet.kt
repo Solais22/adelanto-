@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -66,7 +66,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.dropWhile
 
 /**
- * El marco de vidrio con las hojas del documento, el indicador de página y los avisos.
+ * Las hojas del documento a todo el ancho, el indicador de página y los avisos.
  *
  * [layout] es la última paginación y [revision] cambia con cada edición: ambos se leen al
  * dibujar, así que escribir no vuelve a componer la pantalla.
@@ -97,9 +97,11 @@ fun DocumentSheet(
 
     Box(modifier) {
         Box(
+            // Sin marco: la hoja usa todo el ancho. El recorte evita que, al desplazarse, las
+            // páginas se dibujen encima de las barras.
             modifier = sheetModifier
                 .fillMaxSize()
-                .glass(RoundedCornerShape(GlassTokens.Radius.Card), GlassElevation.Flat),
+                .clipToBounds(),
             contentAlignment = Alignment.Center,
         ) {
             // El orden importa: la entrada de texto y las teclas van antes del foco.
@@ -285,7 +287,7 @@ private fun PageIndicator(context: CanvasContext, modifier: Modifier = Modifier)
 
 /**
  * El porcentaje de zoom: aparece al pellizcar o al pedir otro zoom y se retira solo un poco
- * después. Al tocarlo alterna entre ajustar al ancho y el 100 %.
+ * después. Al tocarlo alterna entre la página completa y el texto a todo el ancho.
  */
 @Composable
 private fun ZoomIndicator(viewport: ViewportState, modifier: Modifier = Modifier) {
@@ -316,7 +318,7 @@ private fun ZoomIndicator(viewport: ViewportState, modifier: Modifier = Modifier
             modifier = Modifier
                 .pressClickable(
                     onClick = viewport::toggleZoom,
-                    onClickLabel = "Alternar entre ajustar al ancho y 100 %",
+                    onClickLabel = "Alternar entre la página completa y el texto a todo el ancho",
                 )
                 .sizeIn(minWidth = GlassTokens.Size.Touch, minHeight = GlassTokens.Size.Touch)
                 .padding(top = GlassTokens.Space.S),

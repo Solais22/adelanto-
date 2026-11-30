@@ -32,9 +32,10 @@ private const val GridColumns = 7
 
 @Composable
 internal fun InsertTab(host: EditorHost) {
-    TableSection(host)
-    // Las herramientas de tabla solo aparecen con el cursor dentro de una.
+    // Las herramientas de tabla solo aparecen con el cursor dentro de una, y entonces van
+    // primero: es lo que se viene a buscar.
     if (host.state("table.delete").enabled) TableToolsSection(host)
+    TableSection(host)
     RibbonSection("Páginas") {
         RibbonRow {
             val pageBreak = host.state("insert.pageBreak")

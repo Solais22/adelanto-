@@ -2,6 +2,7 @@ package com.amaranto.feature.editor
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -196,6 +197,7 @@ fun EditorScreen(
                 EditorTopBar(
                     title = title,
                     host = host,
+                    compact = keyboardOpen,
                     onBack = onBack,
                     onMore = {
                         canvas.ui.menuVisible = false
@@ -231,12 +233,12 @@ fun EditorScreen(
                     onSize = { canvasSize = it },
                     sheetModifier = Modifier.sharedDocument(documentSharedKey(origin, viewModel.documentId)),
                     canvasModifier = bounds.canvasModifier,
+                    // La hoja llega a los dos bordes de la pantalla.
                     modifier = Modifier
                         .weight(1f)
                         .widthIn(max = GlassTokens.Size.MaxContentWidth)
                         .fillMaxWidth()
-                        .padding(horizontal = GlassTokens.Space.M)
-                        .padding(bottom = GlassTokens.Space.S),
+                        .padding(bottom = GlassTokens.Space.Xxs),
                     zoomIndicator = zoomIndicator,
                 )
                 AnimatedVisibility(
@@ -263,9 +265,9 @@ fun EditorScreen(
                     enter = expandVertically(
                         settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
                     ) + fadeIn(settings.fadeSpec()),
-                    exit = shrinkVertically(
-                        settings.motionSpring(visibilityThreshold = IntSize.VisibilityThreshold),
-                    ) + fadeOut(settings.fadeSpec()),
+                    // La cinta se va de golpe: encogiéndose a la vez que sube el teclado, se
+                    // veía montada sobre él.
+                    exit = ExitTransition.None,
                 ) {
                     Ribbon(
                         host = host,

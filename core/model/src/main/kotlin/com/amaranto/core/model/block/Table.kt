@@ -32,7 +32,12 @@ data class TableCell(
     }
 }
 
-data class TableRow(val cells: List<TableCell>, val isHeader: Boolean = false) {
+/** [minHeight] es el alto mínimo en twips; 0 deja que lo decida el contenido. */
+data class TableRow(val cells: List<TableCell>, val isHeader: Boolean = false, val minHeight: Int = 0) {
+    init {
+        require(minHeight >= 0) { "El alto de fila no puede ser negativo" }
+    }
+
     /** Columna de la cuadrícula donde empieza la celda [cellIndex]. */
     fun gridStart(cellIndex: Int): Int {
         var column = 0
@@ -81,12 +86,17 @@ data class Table(val columnWidths: List<Int>, val rows: List<TableRow>) : Block 
     fun cell(row: Int, cell: Int): TableCell = rows[row].cells[cell]
 
     companion object {
+        /** Alto de las filas de una tabla nueva (unos 8 mm): se pueden tocar con el dedo. */
+        const val NewRowHeight = 440
+
         fun create(rowCount: Int, columnCount: Int, totalWidth: Int): Table {
             require(rowCount in 1..500 && columnCount in 1..63) { "Tamaño de tabla no válido" }
             val width = maxOf(1, totalWidth / columnCount)
             return Table(
                 columnWidths = List(columnCount) { width },
-                rows = List(rowCount) { TableRow(List(columnCount) { TableCell() }) },
+                rows = List(rowCount) {
+                    TableRow(List(columnCount) { TableCell() }, minHeight = NewRowHeight)
+                },
             )
         }
     }

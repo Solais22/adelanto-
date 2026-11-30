@@ -75,7 +75,7 @@ fun KeyboardPill(host: EditorHost, onMore: () -> Unit, onHideKeyboard: () -> Uni
             .widthIn(max = GlassTokens.Size.MaxContentWidth)
             .fillMaxWidth()
             .padding(horizontal = GlassTokens.Space.S)
-            .padding(bottom = GlassTokens.Space.S),
+            .padding(bottom = GlassTokens.Space.Xs),
         verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -130,7 +130,11 @@ private fun pillItems(host: EditorHost): List<PillItem> {
         BarButton(
             icon,
             name,
-            onClick = { host.ui.ribbon.toggleTray(tray) },
+            onClick = {
+                // El menú de selección taparía la bandeja.
+                host.context.ui.menuVisible = false
+                host.ui.ribbon.toggleTray(tray)
+            },
             modifier = modifier,
             toggle = if (host.ui.ribbon.tray == tray) ToggleState.MIXED else null,
         )
@@ -178,8 +182,8 @@ private fun Tray(host: EditorHost, tray: PillTray) {
             .padding(GlassTokens.Space.S),
     ) {
         when (tray) {
-            PillTray.TEXT_COLOR -> TextColorPage(host, close)
-            PillTray.HIGHLIGHT -> HighlightPage(host, close)
+            PillTray.TEXT_COLOR -> TextColorPage(host, close, singleRow = true)
+            PillTray.HIGHLIGHT -> HighlightPage(host, close, singleRow = true)
             PillTray.SYMBOLS -> SymbolGrid(host)
             PillTray.STYLES -> StyleTray(host)
             PillTray.ALIGNMENT -> RibbonRow {

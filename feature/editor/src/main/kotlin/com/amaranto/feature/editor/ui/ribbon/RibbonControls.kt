@@ -32,6 +32,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.amaranto.core.designsystem.components.ButtonHint
+import com.amaranto.core.designsystem.components.hintWhenDisabled
+import com.amaranto.core.designsystem.components.rememberHintState
 import com.amaranto.core.designsystem.glass.GlassElevation
 import com.amaranto.core.designsystem.glass.glass
 import com.amaranto.core.designsystem.icons.AmarantoIcons
@@ -101,9 +105,19 @@ internal fun RibbonPill(
     val palette = LocalGlassPalette.current
     val on = selected == true
     val color = if (on) palette.onAccent else palette.content
+    val hint = rememberHintState()
+    // Solo las píldoras cuyo rótulo no lo dice todo tienen nombre que enseñar.
+    val longPress: (() -> Unit)? = if (description != null) hint::show else null
     Box(
         modifier = modifier
-            .pressClickable(onClick = onClick, enabled = enabled, role = Role.Button)
+            .pressClickable(
+                onClick = onClick,
+                enabled = enabled,
+                role = Role.Button,
+                onLongClickLabel = description?.let { "Ver el nombre" },
+                onLongClick = longPress,
+            )
+            .hintWhenDisabled(enabled || description == null, hint)
             .semantics {
                 if (selected != null) this.selected = selected
                 if (description != null) contentDescription = description
@@ -111,6 +125,7 @@ internal fun RibbonPill(
             .sizeIn(minWidth = GlassTokens.Size.Touch, minHeight = GlassTokens.Size.Touch),
         contentAlignment = Alignment.Center,
     ) {
+        if (description != null) ButtonHint(description, hint)
         Row(
             modifier = Modifier
                 .alpha(if (enabled) 1f else GlassTokens.Alpha.Disabled)
@@ -131,7 +146,15 @@ internal fun RibbonPill(
             if (icon != null) {
                 Icon(icon, contentDescription = null, Modifier.size(GlassTokens.Size.IconSmall), tint = color)
             }
-            Text(label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // Si no cabe, se recorta el rótulo y no el icono que lo sigue.
+                modifier = Modifier.weight(1f, fill = false),
+            )
             if (trailing != null) {
                 Icon(trailing, contentDescription = null, Modifier.size(GlassTokens.Size.IconSmall), tint = color)
             }
@@ -192,9 +215,10 @@ internal fun ColorButton(
 @Composable
 internal fun Swatch(color: Int?, name: String, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalGlassPalette.current
+    val hint = rememberHintState()
     Box(
         modifier = Modifier
-            .pressClickable(onClick = onClick)
+            .pressClickable(onClick = onClick, onLongClickLabel = "Ver el nombre", onLongClick = hint::show)
             .semantics {
                 contentDescription = name
                 this.selected = selected
@@ -202,6 +226,7 @@ internal fun Swatch(color: Int?, name: String, selected: Boolean, onClick: () ->
             .size(GlassTokens.Size.Touch),
         contentAlignment = Alignment.Center,
     ) {
+        ButtonHint(name, hint)
         Box(
             modifier = Modifier
                 .size(GlassTokens.Size.Swatch)

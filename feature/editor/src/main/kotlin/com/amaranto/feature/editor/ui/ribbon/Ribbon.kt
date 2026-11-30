@@ -35,14 +35,15 @@ import com.amaranto.core.designsystem.glass.glass
 import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.designsystem.motion.fadeSpec
 import com.amaranto.core.designsystem.motion.motionSpring
+import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.feature.editor.ui.BarButton
 import com.amaranto.feature.editor.ui.EditorHost
 
 /**
- * La cinta de herramientas: las pestañas y, debajo, el panel de la pestaña abierta. Los
- * controles de cada fila se desplazan de lado y el panel entero, hacia abajo.
+ * La cinta de herramientas: las pestañas y, debajo, el panel de la pestaña abierta. El panel
+ * se desplaza hacia abajo; en Inicio, la letra y su formato se quedan fijos arriba.
  */
 @Composable
 fun Ribbon(
@@ -68,17 +69,26 @@ fun Ribbon(
         verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            RibbonTab.entries.forEach { tab ->
-                GlassChip(
-                    label = tab.label,
-                    selected = tab == ribbon.tab && ribbon.expanded,
-                    onClick = { ribbon.select(tab) },
-                )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            ) {
+                RibbonTab.entries.forEach { tab ->
+                    GlassChip(
+                        label = tab.label,
+                        selected = tab == ribbon.tab && ribbon.expanded,
+                        onClick = { ribbon.select(tab) },
+                    )
+                }
+            }
+            // Junto a las pestañas no le quita una fila al panel.
+            if (ribbon.expanded) {
+                BarButton(AmarantoIcons.ChevronDown, "Recoger las herramientas", onClick = ribbon::collapse)
             }
         }
         AnimatedVisibility(
@@ -97,17 +107,17 @@ fun Ribbon(
                     .padding(GlassTokens.Space.S),
             ) {
                 val page = ribbon.page
-                PanelHeader(
-                    title = page?.title,
-                    onBack = ribbon::closePage,
-                    onCollapse = ribbon::collapse,
-                )
+                val pinned = page == null && ribbon.tab == RibbonTab.HOME
+                if (page != null) PageHeader(page.title, onBack = ribbon::closePage)
+                if (pinned) HomePinned(host)
+                // Las filas fijas se descuentan: el panel mide lo mismo en todas las pestañas.
+                val scrollHeight = if (pinned) maxHeight - GlassTokens.Size.Touch else maxHeight
                 // Cada pestaña y cada subpágina empiezan arriba.
                 key(ribbon.tab, page) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = maxHeight)
+                            .heightIn(max = scrollHeight)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.S),
                     ) {
@@ -123,25 +133,23 @@ fun Ribbon(
     }
 }
 
-/** En una subpágina, su nombre y cómo volver; siempre, el botón que recoge el panel. */
+/** En una subpágina, su nombre y cómo volver. */
 @Composable
-private fun PanelHeader(title: String?, onBack: () -> Unit, onCollapse: () -> Unit) {
+private fun PageHeader(title: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (title != null) {
-            BarButton(AmarantoIcons.Back, "Volver", onClick = onBack)
-        }
+        BarButton(AmarantoIcons.Back, "Volver", onClick = onBack)
         Text(
-            text = title.orEmpty(),
+            text = title,
             style = MaterialTheme.typography.titleMedium,
+            color = LocalGlassPalette.current.content,
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = GlassTokens.Space.S)
-                .semantics { if (title != null) heading() },
+                .semantics { heading() },
         )
-        BarButton(AmarantoIcons.ChevronDown, "Recoger las herramientas", onClick = onCollapse)
     }
 }
 

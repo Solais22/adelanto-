@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.amaranto.core.engine.input.EditorSession
 import com.amaranto.core.layout.DocumentLayout
-import com.amaranto.core.layout.LayoutUnits
 import com.amaranto.core.layout.TextFragment
 import com.amaranto.core.layout.TextRole
 import com.amaranto.core.model.position.DocPosition
@@ -64,17 +63,20 @@ class CanvasContext(
         return current.positionAt(point.page, point.x, point.y)
     }
 
-    /** Si el punto cae sobre un párrafo (y no en un margen o entre hojas). */
-    fun isOnText(screen: Offset): Boolean {
+    /**
+     * Si el punto cae sobre un párrafo (y no en un margen o entre hojas). [slack] es la
+     * tolerancia en píxeles: con la hoja entera a la vista, las líneas son muy finas.
+     */
+    fun isOnText(screen: Offset, slack: Float): Boolean {
         val current = layout() ?: return false
         if (!viewport.ready) return false
         val point = viewport.toPage(screen)
         val page = current.pages.getOrNull(point.page) ?: return false
-        val slack = LayoutUnits.fromTwips(100)
+        val extra = viewport.toUnits(slack)
         return page.fragments.any {
             it is TextFragment && it.role == TextRole.BODY &&
-                point.x >= it.bounds.left - slack && point.x <= it.bounds.right + slack &&
-                point.y >= it.bounds.top - slack && point.y <= it.bounds.bottom + slack
+                point.x >= it.bounds.left - extra && point.x <= it.bounds.right + extra &&
+                point.y >= it.bounds.top - extra && point.y <= it.bounds.bottom + extra
         }
     }
 
@@ -103,6 +105,20 @@ class CanvasContext(
             HandlePlace(handle, center, top, bottom)
         }
     }
+
+    /**
+     * El asa que se agarra al tocar en [touch], o null. Cada asa solo responde del lado de la
+     * línea en el que cuelga: así tocar el texto junto a ella sigue siendo tocar el texto.
+     */
+    fun handleAt(touch: Offset, radius: Float, reach: Float, overlap: Float): HandlePlace? =
+        handles(radius).firstOrNull {
+            val onItsSide = if (it.handle == Handle.END) {
+                touch.y <= it.caretTop.y + overlap
+            } else {
+                touch.y >= it.caretBottom.y - overlap
+            }
+            onItsSide && (it.center - touch).getDistance() <= reach
+        }
 
     /** Mueve la selección hasta donde lleva el dedo que arrastra un asa. */
     fun applyDrag(drag: HandleDrag) {
