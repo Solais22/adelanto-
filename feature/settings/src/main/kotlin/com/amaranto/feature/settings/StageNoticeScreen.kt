@@ -16,8 +16,9 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
 enum class PendingSection(val title: String, val message: String) {
     Saving(
         "Guardado y archivos",
-        "El guardado automático y la elección de formatos llegan en una etapa posterior. " +
-            "Por ahora los documentos son de ejemplo y se pierden al cerrar la app.",
+        "Tus documentos se guardan solos en este teléfono mientras escribes. Los que mandas a " +
+            "la papelera se borran a los 30 días. Los archivos de Word y PDF llegan en una " +
+            "próxima entrega.",
     ),
     Backup(
         "Copia de seguridad",

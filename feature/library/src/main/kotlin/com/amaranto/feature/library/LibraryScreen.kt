@@ -48,6 +48,7 @@ fun LibraryScreen(
     val settings = LocalGlassSettings.current
     var creating by rememberSaveable { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
+    val inTrash = state.filter == LibraryFilter.Trash
 
     // El campo manda: cada cambio de texto se envía al ViewModel.
     val search = remember { TextFieldState(state.query) }
@@ -92,6 +93,8 @@ fun LibraryScreen(
                 onDuplicate = viewModel::duplicate,
                 onFavorite = viewModel::setFavorite,
                 onTrash = viewModel::moveToTrash,
+                onRestore = viewModel::restore,
+                onDelete = viewModel::deleteForever,
             )
             CreateDocumentSheet(
                 visible = creating,
@@ -119,26 +122,46 @@ fun LibraryScreen(
                 }
             }
         }
-        item(key = "crear") { CreateCard(onClick = { creating = true }) }
-        if (state.documents.isEmpty()) {
+        if (inTrash) {
+            item(key = "aviso-papelera") {
+                Text(
+                    text = "Lo que está aquí se borra a los 30 días.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        } else {
+            item(key = "crear") { CreateCard(onClick = { creating = true }) }
+        }
+        if (state.loaded && state.documents.isEmpty()) {
             item(key = "vacio") {
                 Text(
-                    text = if (state.query.isBlank()) {
-                        "No hay documentos en esta lista."
-                    } else {
-                        "No hay documentos que coincidan."
+                    text = when {
+                        state.query.isNotBlank() -> "No hay documentos que coincidan."
+                        inTrash -> "La papelera está vacía."
+                        else -> "No hay documentos en esta lista."
                     },
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
         }
         itemsIndexed(state.documents, key = { _, document -> document.id }) { index, document ->
+            val trashedAt = document.trashedAt
             DocumentListRow(
                 document = document,
-                subtitle = "${DateLabels.pages(document.pageCount)} · " +
-                    DateLabels.day(document.updatedAt, state.now, zone),
+                subtitle = DateLabels.pages(document.pageCount) + " · " + if (trashedAt != null) {
+                    DateLabels.daysUntilDeletion(daysLeftInTrash(trashedAt, state.now))
+                } else {
+                    DateLabels.day(document.updatedAt, state.now, zone)
+                },
                 origin = LibraryOrigin,
-                onOpen = { onOpenDocument(document.id, LibraryOrigin) },
+                // Lo de la papelera no se abre: primero se restaura.
+                onOpen = {
+                    if (trashedAt != null) {
+                        viewModel.onSelect(document.id)
+                    } else {
+                        onOpenDocument(document.id, LibraryOrigin)
+                    }
+                },
                 onMenu = { viewModel.onSelect(document.id) },
                 modifier = Modifier
                     .animateItem(

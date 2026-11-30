@@ -1,14 +1,19 @@
 package com.amaranto.feature.editor.ui
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.ImeAction
 import com.amaranto.core.designsystem.components.GlassSheet
+import com.amaranto.core.designsystem.components.GlassTextField
 import com.amaranto.core.designsystem.components.SheetAction
 import com.amaranto.core.designsystem.icons.AmarantoIcons
 
 /** Las ventanas del editor: opciones del documento y las que necesitan escribir o elegir. */
 @Composable
-fun EditorSheets(host: EditorHost) {
+fun EditorSheets(host: EditorHost, title: String, onRename: (String) -> Unit) {
     OptionsSheet(host)
+    RenameSheet(host.ui, title, onRename)
     HeaderFooterSheet(host)
     MarginsSheet(host)
     PaperSheet(host)
@@ -31,6 +36,7 @@ private fun OptionsSheet(host: EditorHost) {
         if (host.state("edit.redo").enabled) {
             SheetAction(AmarantoIcons.Redo, "Rehacer", closing { session.execute("edit.redo") })
         }
+        SheetAction(AmarantoIcons.Edit, "Cambiar nombre", { ui.dialog = EditorDialog.RENAME })
         SheetAction(AmarantoIcons.Search, "Buscar y reemplazar", closing { ui.openFind(replace = true) })
         SheetAction(
             AmarantoIcons.SelectAll,
@@ -43,5 +49,23 @@ private fun OptionsSheet(host: EditorHost) {
         SheetAction(AmarantoIcons.Paste, "Pegar", closing { session.paste(host.clipboard) })
         SheetAction(AmarantoIcons.Logs, "Panel de navegación", { ui.dialog = EditorDialog.OUTLINE })
         SheetAction(AmarantoIcons.ActualSize, "Tamaño real (100 %)", closing(host.context.viewport::actualSize))
+    }
+}
+
+@Composable
+private fun RenameSheet(ui: EditorUiState, title: String, onRename: (String) -> Unit) {
+    val dismiss = { ui.dialog = null }
+    GlassSheet(visible = ui.dialog == EditorDialog.RENAME, title = "Cambiar nombre", onDismiss = dismiss) {
+        // El campo empieza con el nombre puesto cada vez que se abre la ventana.
+        val name = remember { TextFieldState(title) }
+        val save: () -> Unit = {
+            val clean = name.text.toString().trim()
+            if (clean.isNotEmpty()) {
+                onRename(clean)
+                dismiss()
+            }
+        }
+        GlassTextField(name, "Nombre del documento", imeAction = ImeAction.Done, onImeAction = save)
+        SheetAction(AmarantoIcons.Check, "Guardar", save)
     }
 }

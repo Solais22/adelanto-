@@ -41,8 +41,10 @@ class LibraryViewModel @Inject constructor(
     private var undoTimer: Job? = null
 
     val uiState: StateFlow<LibraryUiState> =
-        combine(documents.documents, input) { all, current ->
+        combine(documents.documents, documents.trash, input) { active, trash, current ->
+            val all = if (current.filter == LibraryFilter.Trash) trash else active
             LibraryUiState(
+                loaded = true,
                 filter = current.filter,
                 query = current.query,
                 searching = current.searching,
@@ -54,7 +56,19 @@ class LibraryViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(StopTimeoutMillis), LibraryUiState())
 
-    fun onFilterChange(filter: LibraryFilter) = input.update { it.copy(filter = filter) }
+    init {
+        viewModelScope.launch { documents.purgeExpired() }
+    }
+
+    fun onFilterChange(filter: LibraryFilter) = input.update { it.copy(filter = filter, selectedId = null) }
+
+    fun restore(id: String) {
+        viewModelScope.launch { documents.restore(id) }
+    }
+
+    fun deleteForever(id: String) {
+        viewModelScope.launch { documents.deleteForever(id) }
+    }
 
     fun onQueryChange(query: String) = input.update { it.copy(query = query) }
 

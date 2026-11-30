@@ -18,18 +18,24 @@ import com.amaranto.core.layout.DocumentLayout
 import com.amaranto.core.layout.LayoutEngine
 import com.amaranto.core.model.Document
 import com.amaranto.core.model.position.DocPosition
+import com.amaranto.data.documents.AutoSaver
 import com.amaranto.data.documents.DocumentRepository
+import com.amaranto.data.documents.SaveStatus
 import com.amaranto.data.preferences.PreferencesRepository
 import com.amaranto.feature.editor.text.AndroidParagraphMeasurer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -40,8 +46,11 @@ const val DocumentIdArgument = "documentId"
 
 private const val StopTimeoutMillis = 5_000L
 
-/** Estado de la carga del documento. */
-enum class LoadState { LOADING, READY, MISSING }
+/** Cada cuánto se guarda como mucho mientras se escribe. */
+private const val SaveDelayMillis = 1_500L
+
+/** Estado de la carga del documento. [UNREADABLE]: existe, pero su archivo no se puede leer. */
+enum class LoadState { LOADING, READY, MISSING, UNREADABLE }
 
 @HiltViewModel
 class EditorViewModel @Inject constructor(
@@ -89,6 +98,30 @@ class EditorViewModel @Inject constructor(
         .map { it.autocorrect }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    // No es viewModelScope: el último guardado tiene que terminar aunque se salga del editor.
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Páginas que se han guardado en la ficha del documento. */
+    private var savedPages = 0
+
+    private val saver = AutoSaver<Document>(saveScope, SaveDelayMillis) { document ->
+        val pages = pageCount()
+        documents.saveContent(documentId, document, pages)
+        savedPages = pages
+    }
+
+    /** Si lo que se ve ya está escrito en el teléfono. */
+    val saveStatus: StateFlow<SaveStatus> = saver.status
+
+    /** Guarda sin esperar: al salir del documento o de la app. */
+    fun saveNow() {
+        saver.flush()
+    }
+
+    fun rename(title: String) {
+        saveScope.launch { documents.rename(documentId, title) }
+    }
+
     /** Si se enseña el porcentaje al cambiar el zoom. */
     val zoomIndicator: StateFlow<Boolean> = preferences.editing
         .map { it.zoomIndicator }
@@ -117,7 +150,7 @@ class EditorViewModel @Inject constructor(
             if (change.textChanged && loadState == LoadState.READY) {
                 val document = session.state.document
                 pending.value = document
-                save(document)
+                saver.changed(document)
             }
         }
         viewModelScope.launch {
@@ -125,24 +158,34 @@ class EditorViewModel @Inject constructor(
             pending.filterNotNull().collect { document ->
                 val result = withContext(layoutDispatcher) { engine.layout(document) }
                 mutableLayout.value = result
-                if (document === session.state.document) save(document)
+                // La paginación llega después: si cambió el número de páginas, se anota.
+                if (result.pages.size != savedPages && document === session.state.document) {
+                    saver.changed(document)
+                }
             }
         }
         viewModelScope.launch {
-            val content = documents.content(documentId)
-            if (content == null) {
-                loadState = LoadState.MISSING
-            } else {
-                session.open(content)
-                pending.value = session.state.document
-                loadState = LoadState.READY
+            try {
+                val content = documents.content(documentId)
+                if (content == null) {
+                    loadState = LoadState.MISSING
+                } else {
+                    savedPages = documents.documents.first()
+                        .firstOrNull { it.id == documentId }?.pageCount ?: 0
+                    session.open(content)
+                    pending.value = session.state.document
+                    loadState = LoadState.READY
+                }
+            } catch (_: IOException) {
+                // No se abre ni se guarda nada: el archivo se queda como está.
+                loadState = LoadState.UNREADABLE
             }
         }
     }
 
-    /** El repositorio está en memoria, así que guardar en cada cambio no cuesta nada. */
-    private fun save(document: Document) {
-        val pages = mutableLayout.value?.pages?.size ?: return
-        viewModelScope.launch { documents.saveContent(documentId, document, pages) }
+    private fun pageCount(): Int = mutableLayout.value?.pages?.size ?: savedPages.coerceAtLeast(1)
+
+    override fun onCleared() {
+        saver.flush()
     }
 }

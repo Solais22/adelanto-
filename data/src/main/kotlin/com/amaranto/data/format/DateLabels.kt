@@ -44,4 +44,7 @@ object DateLabels {
     }
 
     fun pages(count: Int): String = if (count == 1) "1 página" else "$count páginas"
+
+    fun daysUntilDeletion(days: Long): String =
+        if (days == 1L) "Se borra en 1 día" else "Se borra en $days días"
 }

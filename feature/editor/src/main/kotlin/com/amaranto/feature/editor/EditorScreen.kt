@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntSize
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amaranto.core.designsystem.components.GlassBackground
 import com.amaranto.core.designsystem.glass.BackdropConsumer
@@ -72,8 +74,8 @@ import com.amaranto.feature.editor.ui.ribbon.Ribbon
 import com.amaranto.feature.editor.ui.ribbon.RibbonTab
 import kotlinx.coroutines.delay
 
-/** Aviso de Ctrl+S: hasta la etapa 2.4 los documentos solo viven en memoria. */
-private const val SaveNotice = "Los cambios se conservan mientras la app esté abierta"
+/** Aviso de Ctrl+S: no hace falta guardar a mano. */
+private const val SaveNotice = "Los cambios se guardan solos"
 
 /**
  * Editor de un documento: barra superior, hoja con zoom y, debajo, la cinta de herramientas
@@ -86,6 +88,7 @@ fun EditorScreen(
     viewModel: EditorViewModel = hiltViewModel(),
 ) {
     val title by viewModel.title.collectAsStateWithLifecycle()
+    val saveStatus by viewModel.saveStatus.collectAsStateWithLifecycle()
     val layout = viewModel.layout.collectAsStateWithLifecycle()
     val autocorrect by viewModel.autocorrect.collectAsStateWithLifecycle()
     val zoomIndicator by viewModel.zoomIndicator.collectAsStateWithLifecycle()
@@ -119,7 +122,10 @@ fun EditorScreen(
             canvas.ui.menuVisible = false
             ui.openFind()
         }
-        input.onSave = { ui.notify(SaveNotice) }
+        input.onSave = {
+            viewModel.saveNow()
+            ui.notify(SaveNotice)
+        }
     }
     LaunchedEffect(input, autocorrect) { input.autocorrect = autocorrect }
 
@@ -136,8 +142,12 @@ fun EditorScreen(
         onDispose {
             session.removeListener(listener)
             keyboard?.hide()
+            viewModel.saveNow()
         }
     }
+
+    // Al dejar la app, Android puede cerrarla en cualquier momento.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.saveNow() }
 
     // La paginación o el hueco cambiaron: se recalculan los límites de la hoja. Se observa sin
     // volver a componer la pantalla, porque la paginación cambia con cada tecla.
@@ -196,7 +206,13 @@ fun EditorScreen(
             ) {
                 EditorTopBar(
                     title = title,
+                    status = saveStatus.takeIf { viewModel.loadState == LoadState.READY },
                     host = host,
+                    onRename = {
+                        canvas.ui.menuVisible = false
+                        input.hideKeyboard()
+                        ui.dialog = EditorDialog.RENAME
+                    },
                     compact = keyboardOpen,
                     onBack = onBack,
                     onMore = {
@@ -290,7 +306,7 @@ fun EditorScreen(
                     ribbon.open(RibbonTab.HOME)
                 },
             )
-            EditorSheets(host)
+            EditorSheets(host, title, onRename = viewModel::rename)
         }
     }
 }

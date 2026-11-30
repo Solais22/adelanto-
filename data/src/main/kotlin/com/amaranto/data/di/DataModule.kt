@@ -7,8 +7,13 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.amaranto.data.documents.ContentStore
 import com.amaranto.data.documents.DocumentRepository
-import com.amaranto.data.documents.InMemoryDocumentRepository
+import com.amaranto.data.documents.StoredDocumentRepository
+import com.amaranto.data.documents.db.AmarantoDatabase
+import com.amaranto.data.documents.db.RoomDocumentIndex
 import com.amaranto.data.preferences.DataStorePreferencesRepository
 import com.amaranto.data.preferences.PreferencesRepository
 import dagger.Module
@@ -16,7 +21,9 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -37,5 +44,17 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun provideDocumentRepository(): DocumentRepository = InMemoryDocumentRepository()
+    fun provideDocumentRepository(@ApplicationContext context: Context): DocumentRepository {
+        val file = context.getDatabasePath("documentos.db")
+        // El controlador de Android no crea la carpeta de las bases de datos.
+        file.parentFile?.mkdirs()
+        val database = Room.databaseBuilder<AmarantoDatabase>(context, file.absolutePath)
+            .setDriver(AndroidSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.IO)
+            .build()
+        return StoredDocumentRepository(
+            index = RoomDocumentIndex(database.documents()),
+            store = ContentStore(File(context.filesDir, "documentos")),
+        )
+    }
 }

@@ -144,6 +144,8 @@ fun DocumentSheet(
             )
             val message = when {
                 loadState == LoadState.MISSING -> "Este documento ya no existe"
+                loadState == LoadState.UNREADABLE ->
+                    "No se pudo leer este documento. Su archivo está dañado o incompleto y no se ha modificado."
                 paginating -> "Abriendo…"
                 else -> null
             }

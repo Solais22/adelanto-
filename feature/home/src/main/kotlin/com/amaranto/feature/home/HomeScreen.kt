@@ -216,8 +216,18 @@ fun HomeScreen(
             item(key = "plantillas") {
                 TemplateShortcuts(onCreate = viewModel::create, modifier = Modifier.fillMaxWidth())
             }
-            item(key = "titulo-recientes") {
-                SectionHeader("Recientes", actionLabel = "Ver todo", onAction = onOpenLibrary)
+            if (state.recents.isNotEmpty()) {
+                item(key = "titulo-recientes") {
+                    SectionHeader("Recientes", actionLabel = "Ver todo", onAction = onOpenLibrary)
+                }
+            }
+            if (state.loaded && state.featured == null) {
+                item(key = "sin-documentos") {
+                    Text(
+                        text = "Todavía no tienes documentos. Elige una plantilla para crear el primero.",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
             itemsIndexed(state.recents, key = { _, document -> document.id }) { index, document ->
                 DocumentListRow(

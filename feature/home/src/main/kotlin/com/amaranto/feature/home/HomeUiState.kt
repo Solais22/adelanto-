@@ -4,6 +4,8 @@ import com.amaranto.data.model.DocumentSummary
 import java.time.Instant
 
 data class HomeUiState(
+    /** Falso hasta que se ha leído el índice de documentos. */
+    val loaded: Boolean = false,
     val name: String = "",
     val query: String = "",
     val favoritesOnly: Boolean = false,

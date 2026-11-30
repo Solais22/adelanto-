@@ -38,6 +38,7 @@ class HomeViewModel @Inject constructor(
         combine(documents.documents, preferences.profile, input) { all, profile, current ->
             val filtering = current.query.isNotBlank() || current.favoritesOnly
             HomeUiState(
+                loaded = true,
                 name = profile.name,
                 query = current.query,
                 favoritesOnly = current.favoritesOnly,

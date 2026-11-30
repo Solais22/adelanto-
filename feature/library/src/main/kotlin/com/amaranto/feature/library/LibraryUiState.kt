@@ -4,6 +4,8 @@ import com.amaranto.data.model.DocumentSummary
 import java.time.Instant
 
 data class LibraryUiState(
+    /** Falso hasta que se ha leído el índice: así no se anuncia una lista vacía antes de tiempo. */
+    val loaded: Boolean = false,
     val filter: LibraryFilter = LibraryFilter.All,
     val query: String = "",
     val searching: Boolean = false,
