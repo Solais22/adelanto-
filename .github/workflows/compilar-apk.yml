@@ -55,3 +55,32 @@ jobs:
             registro.txt
             **/build/reports/tests/
           if-no-files-found: warn
+
+  # Abre la app en un teléfono virtual y recorre crear, escribir, cerrar y volver a abrir.
+  emulador:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Descargar el APK
+        uses: actions/download-artifact@v8
+        with:
+          name: Amaranto-apk
+          path: apk
+
+      - name: Permitir la aceleración del emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Probar la app en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: python3 tools/probar_en_emulador.py apk/app-debug.apk
