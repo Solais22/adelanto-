@@ -165,7 +165,8 @@ private fun CharacterRow(host: EditorHost) {
 private fun ParagraphRow(host: EditorHost) {
     val session = host.session
     val revision = host.revision
-    FlowRow(Modifier.fillMaxWidth()) {
+    // Seis por fila: arriba alineación y sangría, abajo las listas.
+    FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = 6) {
         CommandButton(session, revision, "para.alignLeft", AmarantoIcons.AlignStart, "Alinear a la izquierda")
         CommandButton(session, revision, "para.alignCenter", AmarantoIcons.AlignCenter, "Centrar")
         CommandButton(session, revision, "para.alignRight", AmarantoIcons.AlignEnd, "Alinear a la derecha")
