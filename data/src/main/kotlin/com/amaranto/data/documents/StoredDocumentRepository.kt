@@ -56,6 +56,28 @@ class StoredDocumentRepository(
         record.id
     }
 
+    override suspend fun add(title: String, content: Document, media: Map<String, ByteArray>): String = locked {
+        val record = DocumentRecord(
+            id = newId(),
+            title = uniqueTitle(title.trim().ifEmpty { "Documento importado" }),
+            pageCount = 1,
+            updatedAtMillis = clock().toEpochMilli(),
+            color = DocumentColor.Blue.name,
+        )
+        try {
+            store.writeMedia(record.id, media)
+            store.write(record.id, DocumentCodec.encode(content))
+            index.put(record)
+        } catch (error: Exception) {
+            // Si algo falla (por ejemplo, el teléfono está lleno) no quedan restos.
+            runCatching { store.delete(record.id) }
+            throw error
+        }
+        record.id
+    }
+
+    override suspend fun media(id: String): Map<String, ByteArray> = locked { store.readMedia(id) }
+
     override suspend fun rename(id: String, title: String) {
         val clean = title.trim()
         if (clean.isEmpty()) return
@@ -75,6 +97,7 @@ class StoredDocumentRepository(
                 favorite = false,
                 trashedAtMillis = null,
             )
+            store.writeMedia(copy.id, store.readMedia(id))
             store.write(copy.id, content)
             index.put(copy)
         }

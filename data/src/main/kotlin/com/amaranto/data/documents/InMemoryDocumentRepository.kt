@@ -1,6 +1,7 @@
 package com.amaranto.data.documents
 
 import com.amaranto.core.model.Document
+import com.amaranto.data.model.DocumentColor
 import com.amaranto.data.model.DocumentSummary
 import com.amaranto.data.model.TemplateKind
 import java.time.Instant
@@ -21,6 +22,7 @@ class InMemoryDocumentRepository(
         val summary: DocumentSummary,
         val trashedAt: Instant? = null,
         val content: Document? = null,
+        val media: Map<String, ByteArray> = emptyMap(),
     )
 
     private val entries = MutableStateFlow(initial.map { Entry(it) })
@@ -51,6 +53,20 @@ class InMemoryDocumentRepository(
         return summary.id
     }
 
+    override suspend fun add(title: String, content: Document, media: Map<String, ByteArray>): String {
+        val summary = DocumentSummary(
+            id = newId(),
+            title = uniqueTitle(title.trim().ifEmpty { "Documento importado" }),
+            pageCount = 1,
+            updatedAt = clock(),
+            color = DocumentColor.Blue,
+        )
+        entries.update { it + Entry(summary, content = content, media = media) }
+        return summary.id
+    }
+
+    override suspend fun media(id: String): Map<String, ByteArray> = entry(id)?.media.orEmpty()
+
     override suspend fun rename(id: String, title: String) {
         val clean = title.trim()
         if (clean.isEmpty()) return
@@ -73,7 +89,9 @@ class InMemoryDocumentRepository(
             favorite = false,
             shared = false,
         )
-        entries.update { it + Entry(copy, content = source.content ?: contentFor(original)) }
+        entries.update {
+            it + Entry(copy, content = source.content ?: contentFor(original), media = source.media)
+        }
     }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) =

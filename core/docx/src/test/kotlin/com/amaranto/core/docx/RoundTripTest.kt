@@ -15,6 +15,7 @@ import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TableRow
 import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.io.DocumentCodec
 import com.amaranto.core.model.list.ListKind
 import com.amaranto.core.model.list.Numbering
 import com.amaranto.core.model.page.HeaderFooter
@@ -44,7 +45,10 @@ import kotlin.test.assertTrue
 class RoundTripTest {
 
     private fun roundTrip(document: Document, media: Map<String, ByteArray> = emptyMap()): DocxImport =
-        DocxReader.read(DocxWriter.write(document, media, "Prueba"))
+        DocxReader.read(DocxWriter.write(document, media, "Prueba")).also {
+            // Lo importado también tiene que sobrevivir al formato propio de Amaranto.
+            assertEquals(it.document, DocumentCodec.decode(DocumentCodec.encode(it.document)))
+        }
 
     /** Compara por partes para que un fallo diga qué se ha perdido. */
     private fun assertSame(expected: Document, actual: Document) {

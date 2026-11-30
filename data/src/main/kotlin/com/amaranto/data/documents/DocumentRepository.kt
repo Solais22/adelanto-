@@ -16,6 +16,15 @@ interface DocumentRepository {
     /** Crea un documento a partir de una plantilla y devuelve su identificador. */
     suspend fun create(template: TemplateKind): String
 
+    /**
+     * Añade un documento que viene de un archivo, con las imágenes que usa por su `mediaId`, y
+     * devuelve su identificador.
+     */
+    suspend fun add(title: String, content: Document, media: Map<String, ByteArray>): String
+
+    /** Las imágenes de un documento, por su `mediaId`. */
+    suspend fun media(id: String): Map<String, ByteArray>
+
     suspend fun rename(id: String, title: String)
 
     suspend fun duplicate(id: String)

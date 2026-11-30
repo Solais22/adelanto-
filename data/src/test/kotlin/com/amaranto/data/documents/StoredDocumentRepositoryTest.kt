@@ -174,4 +174,33 @@ class StoredDocumentRepositoryTest {
         assertEquals(true, summary.favorite)
         assertEquals(2, summary.pageCount)
     }
+
+    @Test
+    fun loImportadoGuardaSusImagenesYLasCopiaAlDuplicar() = runBlocking {
+        val media = mapOf("foto.png" to byteArrayOf(1, 2, 3))
+        val id = repository.add("Carta", document("Hola"), media)
+        val second = repository.add("Carta", document("Hola"), emptyMap())
+
+        assertEquals(document("Hola"), open().content(id))
+        assertEquals(listOf(1, 2, 3), open().media(id).getValue("foto.png").map { it.toInt() })
+        assertEquals(setOf("Carta", "Carta 2"), all().map { it.title }.toSet())
+        assertTrue(repository.media(second).isEmpty())
+
+        repository.duplicate(id)
+        val copy = all().single { it.title == "Carta (copia)" }.id
+        repository.moveToTrash(id)
+        repository.deleteForever(id)
+        assertTrue(repository.media(id).isEmpty())
+        assertEquals(setOf("foto.png"), repository.media(copy).keys)
+    }
+
+    @Test
+    fun unNombreDeImagenPeligrosoNoDejaRestos() = runBlocking {
+        assertFailsWith<IllegalArgumentException> {
+            repository.add("Mala", document("x"), mapOf("../fuera" to byteArrayOf(1)))
+        }
+        assertTrue(all().isEmpty())
+        assertTrue(directory.walk().none { it.isFile })
+    }
+
 }

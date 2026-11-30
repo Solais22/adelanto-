@@ -1,6 +1,7 @@
 package com.amaranto.core.docx
 
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.io.DocumentCodec
 import org.junit.Test
 import java.util.zip.ZipInputStream
 import kotlin.random.Random
@@ -108,7 +109,8 @@ class HostileFilesTest {
             val file = Samples.zip(*changed.map { it.key to it.value }.toTypedArray())
             try {
                 val read = DocxReader.read(file)
-                // Lo leído siempre se puede volver a guardar.
+                // Lo leído siempre se puede guardar, en la app y como Word.
+                DocumentCodec.decode(DocumentCodec.encode(read.document))
                 DocxWriter.write(read.document, read.media)
             } catch (expected: DocxException) {
                 // Rechazado con un mensaje para la persona.

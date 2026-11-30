@@ -48,15 +48,50 @@ class ContentStore(private val directory: File) {
         }
     }
 
+    /** Borra el contenido y las imágenes de un documento. */
     @Throws(IOException::class)
     fun delete(id: String) {
         Files.deleteIfExists(file(id).toPath())
+        val images = mediaFolder(id)
+        images.listFiles()?.forEach { Files.deleteIfExists(it.toPath()) }
+        Files.deleteIfExists(images.toPath())
     }
 
-    private fun file(id: String): File {
+    /** Guarda las imágenes de un documento nuevo. Se llama antes de que el documento exista. */
+    @Throws(IOException::class)
+    fun writeMedia(id: String, media: Map<String, ByteArray>) {
+        val folder = mediaFolder(id)
+        if (media.isEmpty()) return
+        if (!folder.isDirectory && !folder.mkdirs()) {
+            throw IOException("No se pudo crear la carpeta de imágenes")
+        }
+        for ((name, bytes) in media) {
+            require(MediaName.matches(name)) { "Nombre de imagen no válido: $name" }
+            FileOutputStream(File(folder, name)).use { stream ->
+                stream.write(bytes)
+                stream.fd.sync()
+            }
+        }
+    }
+
+    /** Las imágenes de un documento; vacío si no tiene. */
+    @Throws(IOException::class)
+    fun readMedia(id: String): Map<String, ByteArray> =
+        mediaFolder(id).listFiles().orEmpty().sortedBy { it.name }.associate { it.name to it.readBytes() }
+
+    private fun file(id: String): File = File(directory, "${checked(id)}.amd")
+
+    private fun mediaFolder(id: String): File = File(File(directory, "imagenes"), checked(id))
+
+    private fun checked(id: String): String {
         require(id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' }) {
             "Identificador no válido: $id"
         }
-        return File(directory, "$id.amd")
+        return id
+    }
+
+    private companion object {
+        /** Sin separadores de carpetas ni nombres ocultos. */
+        val MediaName = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*")
     }
 }
