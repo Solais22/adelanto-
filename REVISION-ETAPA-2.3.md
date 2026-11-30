@@ -21,6 +21,17 @@ Pedido durante la corrección: al mantener presionado un icono (cinta, barra sup
 muestras de color) aparece un cuadrito con su nombre. Es una ventana emergente propia; se prefirió
 no depender de `TooltipBox` de Material 3 porque su API ha cambiado entre versiones.
 
+## Segunda prueba en el teléfono
+
+| Lo que se vio | Causa | Corrección |
+|---|---|---|
+| Óvalos vacíos en Estilos, mayúsculas, interlineado, sangría, Insertar, Diseño y Disposición | Error del cambio anterior: el rótulo de cada píldora repartía el ancho sobrante, y en una fila desplazable ese reparto le deja ancho cero | Solo la píldora de la fuente, que sí tiene un ancho límite, usa ese reparto |
+| Las pestañas se cortaban al deslizarlas y no llegaban a la orilla | El margen estaba fuera de la fila desplazable | El margen va dentro, el lado que sigue se difumina y la pestaña abierta se trae entera a la vista |
+| Al deslizar las pestañas desde la orilla aparecía el gesto de Atrás | El sistema tomaba el deslizamiento | La fila de pestañas y la píldora del teclado quedan fuera de ese gesto |
+
+Estas correcciones **todavía no se han visto en un teléfono**. No hay pruebas automáticas de la
+interfaz, por eso el error de los rótulos no se detectó antes.
+
 ## Criterios de aceptación
 
 | Criterio | Estado |

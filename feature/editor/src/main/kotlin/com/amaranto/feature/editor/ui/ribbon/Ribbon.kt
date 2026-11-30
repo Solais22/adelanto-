@@ -14,13 +14,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -64,7 +70,6 @@ fun Ribbon(
         modifier = modifier
             .widthIn(max = GlassTokens.Size.MaxContentWidth)
             .fillMaxWidth()
-            .padding(horizontal = GlassTokens.Space.S)
             .padding(bottom = GlassTokens.Space.S),
         verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
     ) {
@@ -72,17 +77,34 @@ fun Ribbon(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val tabScroll = rememberScrollState()
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    // Deslizar las pestañas desde la orilla no debe disparar el gesto Atrás.
+                    .systemGestureExclusion()
+                    .fadeSides(tabScroll)
+                    .horizontalScroll(tabScroll)
+                    // El margen va dentro: al deslizar, las pestañas llegan a la orilla.
+                    .padding(horizontal = GlassTokens.Space.S),
                 horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
             ) {
                 RibbonTab.entries.forEach { tab ->
+                    val inView = remember { BringIntoViewRequester() }
+                    val chosen = tab == ribbon.tab && ribbon.expanded
+                    // La pestaña abierta se trae entera a la vista.
+                    LaunchedEffect(chosen) {
+                        if (chosen) {
+                            // Un cuadro de espera: al abrirse aparece la flecha y cambia el ancho.
+                            withFrameNanos { }
+                            inView.bringIntoView()
+                        }
+                    }
                     GlassChip(
                         label = tab.label,
-                        selected = tab == ribbon.tab && ribbon.expanded,
+                        selected = chosen,
                         onClick = { ribbon.select(tab) },
+                        modifier = Modifier.bringIntoViewRequester(inView),
                     )
                 }
             }
@@ -103,6 +125,7 @@ fun Ribbon(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = GlassTokens.Space.S)
                     .glass(RoundedCornerShape(GlassTokens.Radius.Card), GlassElevation.Card)
                     .padding(GlassTokens.Space.S),
             ) {

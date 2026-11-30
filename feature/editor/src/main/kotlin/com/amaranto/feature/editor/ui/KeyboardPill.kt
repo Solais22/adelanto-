@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,6 +94,8 @@ fun KeyboardPill(host: EditorHost, onMore: () -> Unit, onHideKeyboard: () -> Uni
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                // Pasar de página desde la orilla no debe disparar el gesto Atrás.
+                .systemGestureExclusion()
                 .glass(CircleShape, GlassElevation.Card)
                 .padding(horizontal = GlassTokens.Space.Xs),
         ) {

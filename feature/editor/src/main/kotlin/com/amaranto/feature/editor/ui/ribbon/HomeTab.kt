@@ -116,6 +116,7 @@ private fun FontRow(host: EditorHost) {
                 onClick = { host.ui.ribbon.show(RibbonPage.FONT) },
                 trailing = AmarantoIcons.ChevronDown,
                 description = "Fuente: ${family ?: "varias"}",
+                shrinks = true,
             )
         }
         Stepper(
