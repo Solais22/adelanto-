@@ -1,0 +1,193 @@
+package com.amaranto.core.model.io
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.CellBorders
+import com.amaranto.core.model.block.Crop
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableCell
+import com.amaranto.core.model.block.TableRow
+import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.list.ListKind
+import com.amaranto.core.model.list.Numbering
+import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Margins
+import com.amaranto.core.model.page.Orientation
+import com.amaranto.core.model.page.PageSetup
+import com.amaranto.core.model.page.PageSize
+import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.review.Comment
+import com.amaranto.core.model.review.CommentReply
+import com.amaranto.core.model.review.FormatChange
+import com.amaranto.core.model.review.Revision
+import com.amaranto.core.model.review.RunAnnotations
+import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.NumberingRef
+import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.Style
+import com.amaranto.core.model.style.StyleSheet
+import com.amaranto.core.model.style.StyleType
+import com.amaranto.core.model.style.VerticalPosition
+import java.lang.reflect.Modifier
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+/** Documento que usa todos los campos del modelo con valores distintos de los iniciales. */
+private fun richDocument(): Document {
+    val format = CharFormat(
+        bold = true, italic = false, underline = true, strikethrough = false,
+        verticalPosition = VerticalPosition.SUPERSCRIPT, fontFamily = "Arimo",
+        fontSizeHalfPoints = 31, color = -65536, highlight = -256,
+    )
+    val properties = ParagraphProperties(
+        alignment = Alignment.JUSTIFY, indentStart = 100, indentEnd = 200, firstLineIndent = -300,
+        lineSpacing = 360, spaceBefore = 40, spaceAfter = 50,
+        numbering = NumberingRef(2, 3), outlineLevel = 1,
+    )
+    val revision = Revision(4, "Ana", 1_700_000_000_000)
+    val run = Run(
+        text = "Árbol 🌳 “raro”",
+        format = format,
+        styleId = "Fuerte",
+        annotations = RunAnnotations(
+            insertion = revision,
+            deletion = revision.copy(id = 5),
+            formatChange = FormatChange(revision.copy(id = 6), CharFormat(italic = true)),
+            commentIds = setOf(7, 8),
+        ),
+        field = FieldType.PAGE_NUMBER,
+    )
+    val paragraph = Paragraph(
+        runs = listOf(run, Run("normal")),
+        styleId = "Heading1",
+        properties = properties,
+        markFormat = format,
+        markInsertion = revision,
+        markDeletion = revision,
+    )
+    val image = Image("m1", 1000, 800, 90, Crop(0.1f, 0.2f, 0.3f, 0.4f), TextWrap.TIGHT, "Foto")
+    val dashed = Border(BorderStyle.DASHED, 12, -16776961)
+    val table = Table(
+        columnWidths = listOf(1000, 2000),
+        rows = listOf(
+            TableRow(
+                cells = listOf(
+                    TableCell(listOf(paragraph, image), 1, VerticalMerge.RESTART, CellBorders.all(dashed), -1),
+                    TableCell(borders = CellBorders(dashed, Border(), Border(BorderStyle.NONE), Border(BorderStyle.DOUBLE))),
+                ),
+                isHeader = true,
+                minHeight = 440,
+            ),
+            TableRow(listOf(TableCell(verticalMerge = VerticalMerge.CONTINUE), TableCell())),
+        ),
+    )
+    val (numbering, numId) = Numbering().addList(ListKind.BULLET)
+    val (restarted, _) = numbering.restart(numId, 0, 5)
+    val setup = PageSetup(PageSize.A4, Orientation.LANDSCAPE, Margins(10, 20, 30, 40), -3355444)
+    return Document(
+        sections = listOf(
+            Section(listOf(paragraph, PageBreak, table, image), setup, HeaderFooter(listOf(paragraph)), HeaderFooter(emptyList())),
+            Section(),
+        ),
+        styles = StyleSheet(
+            StyleSheet.builtIn().styles +
+                ("Fuerte" to Style("Fuerte", "Énfasis", StyleType.CHARACTER, "Normal", "Normal", format, properties)),
+            defaultCharFormat = format,
+            defaultParagraphProperties = properties,
+        ),
+        numbering = restarted,
+        comments = mapOf(7 to Comment(7, "Luis", 5L, "Revisar", listOf(CommentReply("Ana", 6L, "Hecho")), true)),
+    )
+}
+
+class DocumentCodecTest {
+
+    @Test
+    fun todoElModeloSobreviveIdaYVuelta() {
+        val document = richDocument()
+        assertEquals(document, DocumentCodec.decode(DocumentCodec.encode(document)))
+    }
+
+    @Test
+    fun documentoEnBlancoSobreviveIdaYVuelta() {
+        assertEquals(Document(), DocumentCodec.decode(DocumentCodec.encode(Document())))
+    }
+
+    @Test
+    fun elMismoDocumentoDaLosMismosBytes() {
+        val bytes = DocumentCodec.encode(richDocument())
+        assertContentEquals(bytes, DocumentCodec.encode(DocumentCodec.decode(bytes)))
+    }
+
+    @Test
+    fun unTextoLargoSeGuardaEntero() {
+        val text = "ñ".repeat(100_000)
+        val document = Document(listOf(Section(listOf(Paragraph(listOf(Run(text)))))))
+        assertEquals(document, DocumentCodec.decode(DocumentCodec.encode(document)))
+    }
+
+    @Test
+    fun cualquierRecorteSeDetectaComoIlegible() {
+        val bytes = DocumentCodec.encode(richDocument())
+        for (size in 0 until bytes.size step 7) {
+            assertFailsWith<UnreadableDocumentException>("con $size bytes") {
+                DocumentCodec.decode(bytes.copyOf(size))
+            }
+        }
+    }
+
+    @Test
+    fun datosAjenosOSobrantesSeRechazan() {
+        assertFailsWith<UnreadableDocumentException> { DocumentCodec.decode("hola mundo".toByteArray()) }
+        assertFailsWith<UnreadableDocumentException> { DocumentCodec.decode(DocumentCodec.encode(Document()) + 0) }
+    }
+
+    @Test
+    fun unaVersionMasNuevaSeRechaza() {
+        val bytes = DocumentCodec.encode(Document())
+        bytes[7] = 99
+        assertFailsWith<UnreadableDocumentException> { DocumentCodec.decode(bytes) }
+    }
+
+    @Test
+    fun bytesDanadosNuncaDanOtroError() {
+        val bytes = DocumentCodec.encode(richDocument())
+        for (position in 8 until bytes.size step 3) {
+            val broken = bytes.copyOf()
+            broken[position] = (broken[position] + 113).toByte()
+            try {
+                DocumentCodec.decode(broken)
+            } catch (_: UnreadableDocumentException) {
+                // Es el único error admitido.
+            }
+        }
+    }
+
+    /** Si el modelo gana un campo, hay que enseñárselo al formato y subir su versión. */
+    @Test
+    fun avisaCuandoElModeloCambia() {
+        val expected = mapOf(
+            Document::class.java to 4, Section::class.java to 4, PageSetup::class.java to 4,
+            Paragraph::class.java to 6, Run::class.java to 5, Table::class.java to 2,
+            TableRow::class.java to 3, TableCell::class.java to 5, Image::class.java to 7,
+            CharFormat::class.java to 9, ParagraphProperties::class.java to 9, Style::class.java to 7,
+            StyleSheet::class.java to 3, Comment::class.java to 6, RunAnnotations::class.java to 4,
+        )
+        expected.forEach { (type, count) ->
+            val fields = type.declaredFields.filter {
+                !Modifier.isStatic(it.modifiers) && !it.name.endsWith("\$delegate")
+            }
+            assertEquals(count, fields.size, "${type.simpleName}: ${fields.map { it.name }}")
+        }
+    }
+}

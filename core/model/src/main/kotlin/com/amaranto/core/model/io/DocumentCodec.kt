@@ -1,0 +1,524 @@
+package com.amaranto.core.model.io
+
+import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Block
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.CellBorders
+import com.amaranto.core.model.block.Crop
+import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.PageBreak
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Run
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableCell
+import com.amaranto.core.model.block.TableRow
+import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalMerge
+import com.amaranto.core.model.list.AbstractNumbering
+import com.amaranto.core.model.list.ListLevel
+import com.amaranto.core.model.list.NumberFormat
+import com.amaranto.core.model.list.Numbering
+import com.amaranto.core.model.list.NumberingInstance
+import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.page.Margins
+import com.amaranto.core.model.page.Orientation
+import com.amaranto.core.model.page.PageSetup
+import com.amaranto.core.model.page.PageSize
+import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.review.Comment
+import com.amaranto.core.model.review.CommentReply
+import com.amaranto.core.model.review.FormatChange
+import com.amaranto.core.model.review.Revision
+import com.amaranto.core.model.review.RunAnnotations
+import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.NumberingRef
+import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.Style
+import com.amaranto.core.model.style.StyleSheet
+import com.amaranto.core.model.style.StyleType
+import com.amaranto.core.model.style.VerticalPosition
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+
+/** El archivo guardado no se puede leer: está dañado o lo escribió una versión más nueva. */
+class UnreadableDocumentException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/**
+ * Formato con el que la app guarda sus documentos en el teléfono. Conserva todo el modelo, sin
+ * pérdidas. No es un formato de intercambio: para eso está el .docx.
+ *
+ * Al cambiar el modelo hay que subir [Version] y seguir leyendo las versiones anteriores.
+ */
+object DocumentCodec {
+
+    /** "AMRD". */
+    private const val Magic = 0x414D5244
+    private const val Version = 1
+
+    /** Ningún texto ni lista de un documento real se acerca a este tamaño. */
+    private const val MaxCount = 8_000_000
+
+    fun encode(document: Document): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        DataOutputStream(bytes).use { out ->
+            out.writeInt(Magic)
+            out.writeInt(Version)
+            out.document(document)
+        }
+        return bytes.toByteArray()
+    }
+
+    /** @throws UnreadableDocumentException si [bytes] no es un documento entero y conocido. */
+    fun decode(bytes: ByteArray): Document = try {
+        val stream = DataInputStream(ByteArrayInputStream(bytes))
+        if (stream.readInt() != Magic) throw UnreadableDocumentException("No es un documento de Amaranto")
+        val version = stream.readInt()
+        if (version !in 1..Version) {
+            throw UnreadableDocumentException("El documento es de una versión más nueva de la app")
+        }
+        val document = stream.document()
+        if (stream.read() != -1) throw UnreadableDocumentException("Sobran datos al final del documento")
+        document
+    } catch (error: UnreadableDocumentException) {
+        throw error
+    } catch (error: IOException) {
+        throw UnreadableDocumentException("El documento está incompleto", error)
+    } catch (error: IllegalArgumentException) {
+        // Las comprobaciones del modelo rechazan valores imposibles.
+        throw UnreadableDocumentException("El documento tiene datos no válidos", error)
+    }
+
+    // --- Piezas comunes ---
+
+    private fun DataOutputStream.text(value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        writeInt(bytes.size)
+        write(bytes)
+    }
+
+    private fun DataInputStream.text(): String {
+        val size = count()
+        val bytes = ByteArray(size)
+        readFully(bytes)
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** Tamaño de un texto o una lista; nunca mayor que lo que queda por leer. */
+    private fun DataInputStream.count(): Int {
+        val value = readInt()
+        if (value < 0 || value > MaxCount || value > available()) {
+            throw UnreadableDocumentException("Tamaño no válido: $value")
+        }
+        return value
+    }
+
+    private fun <T> DataOutputStream.optional(value: T?, item: DataOutputStream.(T) -> Unit) {
+        writeBoolean(value != null)
+        if (value != null) item(value)
+    }
+
+    private fun <T> DataInputStream.optional(item: DataInputStream.() -> T): T? =
+        if (readBoolean()) item() else null
+
+    private fun <T> DataOutputStream.list(values: Collection<T>, item: DataOutputStream.(T) -> Unit) {
+        writeInt(values.size)
+        values.forEach { item(it) }
+    }
+
+    private fun <T> DataInputStream.list(item: DataInputStream.() -> T): List<T> {
+        val size = count()
+        val result = ArrayList<T>(minOf(size, 1024))
+        repeat(size) { result.add(item()) }
+        return result
+    }
+
+    private fun DataOutputStream.int(value: Int?) = optional(value) { writeInt(it) }
+    private fun DataInputStream.intOrNull(): Int? = optional { readInt() }
+    private fun DataOutputStream.flag(value: Boolean?) = optional(value) { writeBoolean(it) }
+    private fun DataInputStream.flagOrNull(): Boolean? = optional { readBoolean() }
+    private fun DataOutputStream.textOrNull(value: String?) = optional(value) { text(it) }
+    private fun DataInputStream.textOrNull(): String? = optional { text() }
+
+    // Los enumerados van por nombre: reordenarlos no estropea lo guardado.
+    private fun DataOutputStream.enum(value: Enum<*>) = text(value.name)
+    private inline fun <reified T : Enum<T>> DataInputStream.enum(): T = enumValueOf<T>(text())
+
+    // --- Documento ---
+
+    private fun DataOutputStream.document(value: Document) {
+        list(value.sections) { section(it) }
+        styleSheet(value.styles)
+        numbering(value.numbering)
+        list(value.comments.entries) {
+            writeInt(it.key)
+            comment(it.value)
+        }
+    }
+
+    private fun DataInputStream.document(): Document = Document(
+        sections = list { section() },
+        styles = styleSheet(),
+        numbering = numbering(),
+        comments = list { readInt() to comment() }.toMap(),
+    )
+
+    private fun DataOutputStream.section(value: Section) {
+        list(value.blocks) { block(it) }
+        pageSetup(value.pageSetup)
+        optional(value.header) { header -> list(header.paragraphs) { paragraph(it) } }
+        optional(value.footer) { footer -> list(footer.paragraphs) { paragraph(it) } }
+    }
+
+    private fun DataInputStream.section(): Section = Section(
+        blocks = list { block() },
+        pageSetup = pageSetup(),
+        header = optional { HeaderFooter(list { paragraph() }) },
+        footer = optional { HeaderFooter(list { paragraph() }) },
+    )
+
+    private fun DataOutputStream.pageSetup(value: PageSetup) {
+        writeInt(value.size.width)
+        writeInt(value.size.height)
+        enum(value.orientation)
+        writeInt(value.margins.top)
+        writeInt(value.margins.bottom)
+        writeInt(value.margins.start)
+        writeInt(value.margins.end)
+        int(value.color)
+    }
+
+    private fun DataInputStream.pageSetup(): PageSetup = PageSetup(
+        size = PageSize(readInt(), readInt()),
+        orientation = enum<Orientation>(),
+        margins = Margins(readInt(), readInt(), readInt(), readInt()),
+        color = intOrNull(),
+    )
+
+    // --- Bloques ---
+
+    private const val ParagraphTag = 1
+    private const val TableTag = 2
+    private const val ImageTag = 3
+    private const val PageBreakTag = 4
+
+    private fun DataOutputStream.block(value: Block) {
+        when (value) {
+            is Paragraph -> {
+                writeByte(ParagraphTag)
+                paragraph(value)
+            }
+            is Table -> {
+                writeByte(TableTag)
+                table(value)
+            }
+            is Image -> {
+                writeByte(ImageTag)
+                image(value)
+            }
+            PageBreak -> writeByte(PageBreakTag)
+        }
+    }
+
+    private fun DataInputStream.block(): Block = when (val tag = readByte().toInt()) {
+        ParagraphTag -> paragraph()
+        TableTag -> table()
+        ImageTag -> image()
+        PageBreakTag -> PageBreak
+        else -> throw UnreadableDocumentException("Bloque desconocido: $tag")
+    }
+
+    private fun DataOutputStream.paragraph(value: Paragraph) {
+        list(value.runs) { run(it) }
+        text(value.styleId)
+        paragraphProperties(value.properties)
+        charFormat(value.markFormat)
+        optional(value.markInsertion) { revision(it) }
+        optional(value.markDeletion) { revision(it) }
+    }
+
+    private fun DataInputStream.paragraph(): Paragraph = Paragraph(
+        runs = list { run() },
+        styleId = text(),
+        properties = paragraphProperties(),
+        markFormat = charFormat(),
+        markInsertion = optional { revision() },
+        markDeletion = optional { revision() },
+    )
+
+    private fun DataOutputStream.run(value: Run) {
+        text(value.text)
+        charFormat(value.format)
+        textOrNull(value.styleId)
+        annotations(value.annotations)
+        optional(value.field) { enum(it) }
+    }
+
+    private fun DataInputStream.run(): Run = Run(
+        text = text(),
+        format = charFormat(),
+        styleId = textOrNull(),
+        annotations = annotations(),
+        field = optional { enum<FieldType>() },
+    )
+
+    private fun DataOutputStream.table(value: Table) {
+        list(value.columnWidths) { writeInt(it) }
+        list(value.rows) { row ->
+            list(row.cells) { cell(it) }
+            writeBoolean(row.isHeader)
+            writeInt(row.minHeight)
+        }
+    }
+
+    private fun DataInputStream.table(): Table = Table(
+        columnWidths = list { readInt() },
+        rows = list { TableRow(cells = list { cell() }, isHeader = readBoolean(), minHeight = readInt()) },
+    )
+
+    private fun DataOutputStream.cell(value: TableCell) {
+        list(value.blocks) { block(it) }
+        writeInt(value.gridSpan)
+        enum(value.verticalMerge)
+        border(value.borders.top)
+        border(value.borders.bottom)
+        border(value.borders.start)
+        border(value.borders.end)
+        int(value.shading)
+    }
+
+    private fun DataInputStream.cell(): TableCell = TableCell(
+        blocks = list { cellBlock() },
+        gridSpan = readInt(),
+        verticalMerge = enum<VerticalMerge>(),
+        borders = CellBorders(border(), border(), border(), border()),
+        shading = intOrNull(),
+    )
+
+    /** Una celda no admite tablas: así un archivo dañado no puede anidar sin fin. */
+    private fun DataInputStream.cellBlock(): Block = when (val tag = readByte().toInt()) {
+        ParagraphTag -> paragraph()
+        ImageTag -> image()
+        else -> throw UnreadableDocumentException("Bloque no admitido en una celda: $tag")
+    }
+
+    private fun DataOutputStream.border(value: Border) {
+        enum(value.style)
+        writeInt(value.widthEighthPoints)
+        int(value.color)
+    }
+
+    private fun DataInputStream.border(): Border =
+        Border(style = enum<BorderStyle>(), widthEighthPoints = readInt(), color = intOrNull())
+
+    private fun DataOutputStream.image(value: Image) {
+        text(value.mediaId)
+        writeInt(value.width)
+        writeInt(value.height)
+        writeInt(value.rotationDegrees)
+        writeFloat(value.crop.left)
+        writeFloat(value.crop.top)
+        writeFloat(value.crop.right)
+        writeFloat(value.crop.bottom)
+        enum(value.wrap)
+        text(value.altText)
+    }
+
+    private fun DataInputStream.image(): Image = Image(
+        mediaId = text(),
+        width = readInt(),
+        height = readInt(),
+        rotationDegrees = readInt(),
+        crop = Crop(readFloat(), readFloat(), readFloat(), readFloat()),
+        wrap = enum<TextWrap>(),
+        altText = text(),
+    )
+
+    // --- Formato y estilos ---
+
+    private fun DataOutputStream.charFormat(value: CharFormat) {
+        flag(value.bold)
+        flag(value.italic)
+        flag(value.underline)
+        flag(value.strikethrough)
+        optional(value.verticalPosition) { enum(it) }
+        textOrNull(value.fontFamily)
+        int(value.fontSizeHalfPoints)
+        int(value.color)
+        int(value.highlight)
+    }
+
+    private fun DataInputStream.charFormat(): CharFormat = CharFormat(
+        bold = flagOrNull(),
+        italic = flagOrNull(),
+        underline = flagOrNull(),
+        strikethrough = flagOrNull(),
+        verticalPosition = optional { enum<VerticalPosition>() },
+        fontFamily = textOrNull(),
+        fontSizeHalfPoints = intOrNull(),
+        color = intOrNull(),
+        highlight = intOrNull(),
+    )
+
+    private fun DataOutputStream.paragraphProperties(value: ParagraphProperties) {
+        optional(value.alignment) { enum(it) }
+        int(value.indentStart)
+        int(value.indentEnd)
+        int(value.firstLineIndent)
+        int(value.lineSpacing)
+        int(value.spaceBefore)
+        int(value.spaceAfter)
+        optional(value.numbering) {
+            writeInt(it.numId)
+            writeInt(it.level)
+        }
+        int(value.outlineLevel)
+    }
+
+    private fun DataInputStream.paragraphProperties(): ParagraphProperties = ParagraphProperties(
+        alignment = optional { enum<Alignment>() },
+        indentStart = intOrNull(),
+        indentEnd = intOrNull(),
+        firstLineIndent = intOrNull(),
+        lineSpacing = intOrNull(),
+        spaceBefore = intOrNull(),
+        spaceAfter = intOrNull(),
+        numbering = optional { NumberingRef(readInt(), readInt()) },
+        outlineLevel = intOrNull(),
+    )
+
+    private fun DataOutputStream.styleSheet(value: StyleSheet) {
+        list(value.styles.entries) {
+            text(it.key)
+            style(it.value)
+        }
+        charFormat(value.defaultCharFormat)
+        paragraphProperties(value.defaultParagraphProperties)
+    }
+
+    private fun DataInputStream.styleSheet(): StyleSheet = StyleSheet(
+        styles = list { text() to style() }.toMap(),
+        defaultCharFormat = charFormat(),
+        defaultParagraphProperties = paragraphProperties(),
+    )
+
+    private fun DataOutputStream.style(value: Style) {
+        text(value.id)
+        text(value.name)
+        enum(value.type)
+        textOrNull(value.basedOn)
+        textOrNull(value.nextStyleId)
+        charFormat(value.charFormat)
+        paragraphProperties(value.paragraphProperties)
+    }
+
+    private fun DataInputStream.style(): Style = Style(
+        id = text(),
+        name = text(),
+        type = enum<StyleType>(),
+        basedOn = textOrNull(),
+        nextStyleId = textOrNull(),
+        charFormat = charFormat(),
+        paragraphProperties = paragraphProperties(),
+    )
+
+    // --- Listas ---
+
+    private fun DataOutputStream.numbering(value: Numbering) {
+        list(value.abstracts.entries) { entry ->
+            writeInt(entry.key)
+            writeInt(entry.value.id)
+            list(entry.value.levels) {
+                enum(it.format)
+                text(it.text)
+                writeInt(it.start)
+                writeInt(it.indentStart)
+                writeInt(it.hanging)
+            }
+        }
+        list(value.instances.entries) { entry ->
+            writeInt(entry.key)
+            writeInt(entry.value.numId)
+            writeInt(entry.value.abstractId)
+            list(entry.value.startOverrides.entries) {
+                writeInt(it.key)
+                writeInt(it.value)
+            }
+        }
+    }
+
+    private fun DataInputStream.numbering(): Numbering = Numbering(
+        abstracts = list {
+            readInt() to AbstractNumbering(
+                id = readInt(),
+                levels = list {
+                    ListLevel(enum<NumberFormat>(), text(), readInt(), readInt(), readInt())
+                },
+            )
+        }.toMap(),
+        instances = list {
+            readInt() to NumberingInstance(
+                numId = readInt(),
+                abstractId = readInt(),
+                startOverrides = list { readInt() to readInt() }.toMap(),
+            )
+        }.toMap(),
+    )
+
+    // --- Revisión ---
+
+    private fun DataOutputStream.revision(value: Revision) {
+        writeInt(value.id)
+        text(value.author)
+        writeLong(value.dateMillis)
+    }
+
+    private fun DataInputStream.revision(): Revision = Revision(readInt(), text(), readLong())
+
+    private fun DataOutputStream.annotations(value: RunAnnotations) {
+        optional(value.insertion) { revision(it) }
+        optional(value.deletion) { revision(it) }
+        optional(value.formatChange) {
+            revision(it.revision)
+            charFormat(it.previousFormat)
+        }
+        list(value.commentIds) { writeInt(it) }
+    }
+
+    private fun DataInputStream.annotations(): RunAnnotations {
+        val value = RunAnnotations(
+            insertion = optional { revision() },
+            deletion = optional { revision() },
+            formatChange = optional { FormatChange(revision(), charFormat()) },
+            commentIds = list { readInt() }.toSet(),
+        )
+        return if (value == RunAnnotations.NONE) RunAnnotations.NONE else value
+    }
+
+    private fun DataOutputStream.comment(value: Comment) {
+        writeInt(value.id)
+        text(value.author)
+        writeLong(value.dateMillis)
+        text(value.text)
+        list(value.replies) {
+            text(it.author)
+            writeLong(it.dateMillis)
+            text(it.text)
+        }
+        writeBoolean(value.resolved)
+    }
+
+    private fun DataInputStream.comment(): Comment = Comment(
+        id = readInt(),
+        author = text(),
+        dateMillis = readLong(),
+        text = text(),
+        replies = list { CommentReply(text(), readLong(), text()) },
+        resolved = readBoolean(),
+    )
+}
