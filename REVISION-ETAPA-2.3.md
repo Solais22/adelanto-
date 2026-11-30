@@ -1,7 +1,25 @@
 # Revisión de la etapa 2.3: cinta de herramientas
 
-Hecha el 29 de noviembre de 2026. La app compila en GitHub Actions; **nada de lo que sigue se ha
-visto funcionando en un teléfono**, tampoco su aspecto.
+Hecha el 29 de noviembre de 2026. La app compila en GitHub Actions. Después se probó en un
+teléfono: los errores y sus correcciones están en «Prueba en el teléfono»; **las correcciones
+todavía no se han visto en un teléfono**.
+
+## Prueba en el teléfono
+
+| Lo que se vio | Causa | Corrección |
+|---|---|---|
+| Acentos con otra letra («SECCIÓN») y negrita que no se veía | Se dibujaba con la letra del teléfono, que parece personalizada y no cubre bien esos casos | La app trae Carlito, Arimo e Inter |
+| Dos toques no seleccionaban la palabra | La zona táctil del asa del cursor cubría la línea y se quedaba con el segundo toque; además se descartaba si la hoja se estaba acomodando | El segundo toque ya no prueba las asas, cada asa responde solo de su lado y los toques siguientes actúan sobre lo señalado por el primero |
+| Texto cortado a la derecha | El zoom quedaba mayor que la pantalla, al pellizcar o con dos toques en el margen (iba al 100 %) | Dos toques alternan hoja completa y texto al ancho; soltar cerca del ajuste lo completa |
+| Hoja pequeña y con marco | Marco de vidrio y márgenes alrededor | Hoja a todo el ancho; barra superior compacta con el teclado |
+| Inicio obligaba a desplazarse para llegar a la fuente y la negrita | Todo iba en un solo panel desplazable | Dos filas fijas arriba |
+| Celdas diminutas y texto fuera de la tabla | Filas de una línea (unos 8 dp con la hoja completa): el toque caía en el párrafo de abajo | Las tablas nuevas tienen filas de al menos 22 pt |
+| El menú de selección tapaba la paleta y la cinta se montaba sobre el teclado | El menú no se cerraba al abrir la bandeja; la cinta salía con animación | Se cierra el menú y la cinta desaparece de inmediato |
+| «Sección 3» tachada | Ningún estilo ni la selección dibujan esa línea: es el formato «Tachado» del texto. Aplicar un estilo conserva el formato puesto a mano | Sin cambio de comportamiento; se quita con «Tachado» o «Borrar formato», ahora a la vista |
+
+Pedido durante la corrección: al mantener presionado un icono (cinta, barra superior, píldora y
+muestras de color) aparece un cuadrito con su nombre. Es una ventana emergente propia; se prefirió
+no depender de `TooltipBox` de Material 3 porque su API ha cambiado entre versiones.
 
 ## Criterios de aceptación
 
@@ -60,10 +78,11 @@ por el límite de uso y no dio resultados.
 - La búsqueda no distingue mayúsculas ni ofrece «palabra completa».
 - El encabezado y el pie son texto sin formato, en una línea.
 - Cambiar la hoja o los márgenes no reajusta el ancho de tablas e imágenes ya puestas.
-- Las fuentes se ven con las letras del teléfono (sin remates, con remates o de ancho fijo).
+- Las familias con remates y de ancho fijo se ven con letras del teléfono.
 - Un juego de estilos o un espaciado cambian los estilos; el formato puesto a mano se conserva.
 
 ## API nuevas
 
 Todas del BOM de Compose 2026.11.01: `HorizontalPager` y `rememberPagerState`, `FlowRow`,
-`LocalWindowInfo.containerSize`, `clearAndSetSemantics` y `KeyboardOptions.keyboardType`.
+`LocalWindowInfo.containerSize`, `clearAndSetSemantics`, `KeyboardOptions.keyboardType`, `Popup`
+con `PopupPositionProvider` y `Font` desde recursos. De Android: `Resources.getFont` (API 26).

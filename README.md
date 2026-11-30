@@ -3,9 +3,10 @@
 Editor de documentos para Android con interfaz de vidrio. Se escribe en la hoja, con zoom,
 selección y teclado en pantalla o físico, y se da formato con la cinta de herramientas.
 
-> El proyecto compila y pasa sus pruebas en GitHub Actions. **El editor (etapas 2.2 y 2.3) todavía
-> no se ha probado en un teléfono.** Ver "Comprobado y por comprobar". Los cambios en los
-> documentos se pierden al cerrar la app: guardar en el teléfono llega en la etapa 2.4.
+> El proyecto compila y pasa sus pruebas en GitHub Actions. La etapa 2.3 se probó en un teléfono
+> y los errores encontrados están corregidos en el código; **falta volver a probar esas
+> correcciones**. Ver "Comprobado y por comprobar". Los cambios en los documentos se pierden al
+> cerrar la app: guardar en el teléfono llega en la etapa 2.4.
 
 ## Módulos
 
@@ -56,6 +57,20 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 
 ## Qué probar en el teléfono
 
+### Correcciones tras la primera prueba
+
+| Prueba | Resultado esperado |
+|---|---|
+| Escribir «SECCIÓN», «cómo estás tú» y ponerlo en negrita | Todas las letras iguales, y la negrita se ve |
+| Dos toques sobre una palabra, con el teclado cerrado y abierto | La palabra queda seleccionada |
+| Dos toques en el margen | Alterna entre la hoja completa y el texto a todo el ancho |
+| Pellizcar hasta casi el ancho de la pantalla y soltar | La hoja queda ajustada exactamente |
+| Abrir un documento | La hoja llega a los bordes, sin marco |
+| Mantener presionado un icono | Sale un cuadrito con su nombre |
+| Abrir Inicio | Fuente, tamaño, colores y B I U S se ven sin desplazar |
+| Insertar una tabla de 4 × 7 y tocar una celda | Se escribe dentro de la celda |
+| Con el teclado abierto, abrir color de letra | Los colores salen en una fila y el menú no los tapa |
+
 ### Cinta de herramientas (etapa 2.3)
 
 | Prueba | Resultado esperado |
@@ -88,7 +103,7 @@ Abre **Notas de lectura** para probar con 50 páginas.
 | Menú: Cortar, Copiar, Pegar, Formato… | Actúan sobre la selección; pegar en otra app funciona |
 | Pellizcar más allá de 25 % o 500 % y soltar | Se resiste y rebota hasta el límite |
 | Lanzar la hoja hasta el principio o el final | Frena con rebote |
-| Dos toques fuera del texto (margen) | Alterna entre ajustar al ancho y 100 % |
+| Dos toques fuera del texto (margen) | Alterna entre la hoja completa y el texto a todo el ancho |
 | Barra superior > Buscar | Salta a cada coincidencia y muestra "2 de 5" |
 | Teclado físico | Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+F, Ctrl+S, Tab, Shift+Tab, flechas |
 | Girar el teléfono | El texto y el cursor se conservan |
@@ -105,7 +120,7 @@ Abre **Notas de lectura** para probar con 50 páginas.
 | Biblioteca | Menú de un documento (pulsación larga) | Renombrar, duplicar, favorito, papelera con "Deshacer" |
 | Documento | Abrirlo y usar el gesto Atrás | La miniatura se transforma en la hoja y regresa |
 | Pestañas | Desde Biblioteca, arrastrar desde el borde sin soltar y regresar el dedo | La pantalla se encoge con el dedo y vuelve; la barra no cambia |
-| Editor | Pellizcar la hoja y tocar el porcentaje | Aparece el porcentaje; al tocarlo alterna ancho y 100 % |
+| Editor | Pellizcar la hoja y tocar el porcentaje | Aparece el porcentaje; al tocarlo alterna hoja completa y texto al ancho |
 | Accesibilidad | TalkBack y tamaño de letra grande | Controles anunciados y nada cortado |
 
 Los documentos son de ejemplo y viven en memoria: al cerrar la app vuelven al estado inicial. Las
@@ -177,11 +192,13 @@ Decisiones:
 Comprobado:
 
 - El 29 de noviembre de 2026, GitHub Actions compiló el APK de depuración y las pruebas pasaron.
-- 289 pruebas con el compilador de Kotlin (85 del modelo, 126 del motor, 36 de maquetación y 42 de
+- 293 pruebas con el compilador de Kotlin (86 del modelo, 127 del motor, 38 de maquetación y 42 de
   la app).
+- Ese mismo día, en un teléfono, la etapa 2.3 mostró errores; en esa prueba funcionaron la píldora
+  sobre el teclado, el menú de cortar, copiar y pegar y el cambio a mayúsculas.
 
-Sin comprobar hasta ejecutarlo en un teléfono: teclados reales, gestos, lupa, rebote del zoom,
-fluidez con 50 páginas, aspecto del vidrio y TalkBack. Las revisiones están en
+Sin comprobar en un teléfono: las correcciones de esa prueba, lupa, rebote del zoom, fluidez con
+50 páginas y TalkBack. Las revisiones están en
 [REVISION-ETAPA-2.3.md](REVISION-ETAPA-2.3.md) y
 [REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md). Los errores corregidos después y el reparto de
 las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
@@ -190,8 +207,9 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 
 - Los documentos no se guardan en el teléfono hasta la etapa 2.4. Room todavía no se usa.
 - Los documentos nuevos creados desde una plantilla empiezan en blanco.
-- Las fuentes de Office no vienen incluidas: se usan las del sistema, así que los cortes de línea
-  no coinciden con Word.
+- Calibri y Arial se dibujan con Carlito y Arimo, que miden lo mismo. Times New Roman, Cambria,
+  Georgia, Courier New y Consolas usan letras del teléfono, así que sus cortes de línea no
+  coinciden con Word.
 - La paginación no controla líneas viudas ni huérfanas y no parte filas de tabla.
 - Las imágenes se muestran como un hueco; los bordes dobles se dibujan sencillos.
 - El teclado no recibe la posición del cursor en pantalla (`CursorAnchorInfo`).
@@ -205,3 +223,10 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 - El control de cambios al escribir y los comentarios llegan en la etapa 3.1; las macros, en la 3.3.
 - El proyecto aún no tiene archivo de licencia.
 - El nombre de paquete es `com.amaranto`; se puede cambiar.
+
+## Letras incluidas
+
+[Carlito](https://github.com/googlefonts/carlito), [Arimo](https://github.com/googlefonts/arimo) e
+[Inter](https://github.com/rsms/inter) se distribuyen con la licencia SIL Open Font 1.1; el texto de
+cada una está en [licencias](licencias). Carlito va sin modificar. De Arimo e Inter se generaron
+con fontTools los pesos fijos a partir de la versión variable publicada en Google Fonts.
