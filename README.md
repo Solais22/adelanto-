@@ -1,12 +1,11 @@
-# Amaranto · Etapa 2.3
+# Amaranto · Etapa 2.4 (parte 1: guardado)
 
 Editor de documentos para Android con interfaz de vidrio. Se escribe en la hoja, con zoom,
 selección y teclado en pantalla o físico, y se da formato con la cinta de herramientas.
 
-> El proyecto compila y pasa sus pruebas en GitHub Actions. La etapa 2.3 se probó en un teléfono
-> y los errores encontrados están corregidos en el código; **falta volver a probar esas
-> correcciones**. Ver "Comprobado y por comprobar". Los cambios en los documentos se pierden al
-> cerrar la app: guardar en el teléfono llega en la etapa 2.4.
+> El proyecto compila, pasa sus pruebas y supera un recorrido en un emulador en GitHub Actions.
+> Los documentos ya se guardan en el teléfono; **el guardado todavía no se ha probado en un
+> teléfono real**. Ver "Comprobado y por comprobar".
 
 ## Módulos
 
@@ -17,7 +16,7 @@ core/engine/            Editor, comandos, historial y sesión de teclado (Kotlin
 core/layout/            paginación, posiciones y cuentas del zoom (Kotlin puro)
 core/designsystem/      tokens, tema, vidrio, rebote, componentes e iconos
 core/ui/                piezas que unen datos y diseño (filas de documento, pestañas)
-data/                   modelos, repositorio de ejemplo y preferencias (DataStore)
+data/                   documentos guardados (Room y archivos) y preferencias (DataStore)
 feature/home/           Inicio
 feature/library/        Biblioteca
 feature/templates/      Plantillas
@@ -27,9 +26,10 @@ build-logic/            complementos de convención
 gradle/libs.versions.toml
 .github/workflows/      compilación del APK en GitHub
 tools/verificar.sh      compila y prueba sin Gradle la lógica que no usa Android
+tools/probar_en_emulador.py   recorre la app en un emulador
 ```
 
-`core/docx` se creará con los archivos de Word (etapa 2.4).
+`core/docx` se creará con los archivos de Word (parte 2 de la etapa 2.4).
 
 ## Obtener el APK
 
@@ -56,6 +56,17 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 `.jar` del wrapper: `./gradlew wrapper`.
 
 ## Qué probar en el teléfono
+
+### Guardado (etapa 2.4, parte 1)
+
+| Prueba | Resultado esperado |
+|---|---|
+| Abrir la app recién instalada | Está vacía y lo dice |
+| Crear un documento y escribir | Arriba pasa de «Sin guardar» a «Guardado» |
+| Cerrar la app desde recientes y volver a abrirla | El documento y su texto siguen ahí |
+| Tocar el nombre del documento arriba | Se puede cambiar |
+| Biblioteca > mantener presionado > Mover a la papelera | Aparece «Deshacer»; después está en el filtro «Papelera» |
+| En la papelera, tocar un documento | Permite restaurar, o eliminar para siempre con confirmación |
 
 ### Correcciones tras la primera prueba
 
@@ -90,8 +101,6 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 
 ### Editor (etapa 2.2)
 
-Abre **Notas de lectura** para probar con 50 páginas.
-
 | Prueba | Resultado esperado |
 |---|---|
 | Tocar el texto | Aparecen cursor, asa y teclado; la píldora queda sobre el teclado |
@@ -122,9 +131,6 @@ Abre **Notas de lectura** para probar con 50 páginas.
 | Pestañas | Desde Biblioteca, arrastrar desde el borde sin soltar y regresar el dedo | La pantalla se encoge con el dedo y vuelve; la barra no cambia |
 | Editor | Pellizcar la hoja y tocar el porcentaje | Aparece el porcentaje; al tocarlo alterna hoja completa y texto al ancho |
 | Accesibilidad | TalkBack y tamaño de letra grande | Controles anunciados y nada cortado |
-
-Los documentos son de ejemplo y viven en memoria: al cerrar la app vuelven al estado inicial. Las
-preferencias sí se guardan.
 
 ## El vidrio y `HazeState`
 
@@ -191,21 +197,27 @@ Decisiones:
 
 Comprobado:
 
-- El 29 de noviembre de 2026, GitHub Actions compiló el APK de depuración y las pruebas pasaron.
-- 293 pruebas con el compilador de Kotlin (86 del modelo, 127 del motor, 38 de maquetación y 42 de
+- El 30 de noviembre de 2026, GitHub Actions compiló el APK, pasaron las pruebas y el recorrido en
+  un emulador de Android 14 (crear, escribir, cerrar, reabrir y papelera).
+- 317 pruebas con el compilador de Kotlin (95 del modelo, 127 del motor, 38 de maquetación y 57 de
   la app).
 - Ese mismo día, en un teléfono, la etapa 2.3 mostró errores; en esa prueba funcionaron la píldora
   sobre el teclado, el menú de cortar, copiar y pegar y el cambio a mayúsculas.
 
-Sin comprobar en un teléfono: las correcciones de esa prueba, lupa, rebote del zoom, fluidez con
-50 páginas y TalkBack. Las revisiones están en
+- Después, en el teléfono, las correcciones funcionaron salvo las píldoras sin rótulo y las
+  pestañas cortadas, ya corregidas.
+
+Sin comprobar en un teléfono: el guardado, lupa, rebote del zoom, fluidez con documentos largos y
+TalkBack. Las revisiones están en [REVISION-ETAPA-2.4.md](REVISION-ETAPA-2.4.md),
 [REVISION-ETAPA-2.3.md](REVISION-ETAPA-2.3.md) y
 [REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md). Los errores corregidos después y el reparto de
 las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 
 ## Limitaciones actuales
 
-- Los documentos no se guardan en el teléfono hasta la etapa 2.4. Room todavía no se usa.
+- Todavía no se pueden abrir ni exportar archivos de Word o PDF.
+- Desinstalar la app borra los documentos. Con el APK de pruebas hay que desinstalar para
+  actualizar, porque cada compilación se firma con una clave distinta.
 - Los documentos nuevos creados desde una plantilla empiezan en blanco.
 - Calibri y Arial se dibujan con Carlito y Arimo, que miden lo mismo. Times New Roman, Cambria,
   Georgia, Courier New y Consolas usan letras del teléfono, así que sus cortes de línea no
@@ -215,7 +227,7 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 - El teclado no recibe la posición del cursor en pantalla (`CursorAnchorInfo`).
 - Al extender una selección con pulsación larga la hoja no se desplaza sola (con las asas sí).
 - TalkBack todavía no lee el texto de la hoja.
-- Compartir, Guardado y archivos, Copia de seguridad, Registros y el apoyo al desarrollo muestran
+- Compartir, Copia de seguridad, Registros y el apoyo al desarrollo muestran
   un aviso.
 - No hay tablas anidadas. Los límites de grafema no cubren las reglas de sílabas hangul ni índicas.
 - Al abrir otro documento se conserva el portapapeles interno, pero sus referencias a listas y
