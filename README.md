@@ -1,11 +1,11 @@
-# Amaranto · Etapa 2.4 (parte 1: guardado)
+# Amaranto · Etapa 2.4 (parte 2: Word)
 
 Editor de documentos para Android con interfaz de vidrio. Se escribe en la hoja, con zoom,
 selección y teclado en pantalla o físico, y se da formato con la cinta de herramientas.
 
 > El proyecto compila, pasa sus pruebas y supera un recorrido en un emulador en GitHub Actions.
-> Los documentos ya se guardan en el teléfono; **el guardado todavía no se ha probado en un
-> teléfono real**. Ver "Comprobado y por comprobar".
+> Ya abre y guarda archivos de Word; **eso todavía no se ha probado en un teléfono real ni con
+> Microsoft Word**. Ver "Comprobado y por comprobar".
 
 ## Módulos
 
@@ -14,6 +14,7 @@ app/                    actividad, navegación, barras flotantes, transición al
 core/model/             documento inmutable (Kotlin puro)
 core/engine/            Editor, comandos, historial y sesión de teclado (Kotlin puro)
 core/layout/            paginación, posiciones y cuentas del zoom (Kotlin puro)
+core/docx/              lectura y escritura de archivos de Word (Kotlin puro)
 core/designsystem/      tokens, tema, vidrio, rebote, componentes e iconos
 core/ui/                piezas que unen datos y diseño (filas de documento, pestañas)
 data/                   documentos guardados (Room y archivos) y preferencias (DataStore)
@@ -28,8 +29,6 @@ gradle/libs.versions.toml
 tools/verificar.sh      compila y prueba sin Gradle la lógica que no usa Android
 tools/probar_en_emulador.py   recorre la app en un emulador
 ```
-
-`core/docx` se creará con los archivos de Word (parte 2 de la etapa 2.4).
 
 ## Obtener el APK
 
@@ -49,13 +48,24 @@ Abre la carpeta, espera la sincronización y ejecuta la app. Necesitas una versi
 Android Gradle Plugin 9.5 y el SDK 37.1. Por terminal:
 
 ```
-./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test
+./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test :core:docx:test
 ```
 
 El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para actualizar también el
 `.jar` del wrapper: `./gradlew wrapper`.
 
 ## Qué probar en el teléfono
+
+### Word (etapa 2.4, parte 2)
+
+| Prueba | Resultado esperado |
+|---|---|
+| Inicio > Menú > Abrir un archivo de Word | Se abre una copia en el editor |
+| Abrir un archivo con cosas que Amaranto no admite | Un aviso dice cuáles |
+| En WhatsApp, Drive o el correo: Abrir con > Amaranto | Se abre en la app |
+| Editor > Más opciones > Guardar como Word | Eliges carpeta y aparece «Guardado como Word» |
+| Abrir ese archivo en Word o en otra app | Se ve el texto con su formato |
+| Biblioteca > mantener presionado > Guardar como Word | Igual, sin abrir el documento |
 
 ### Guardado (etapa 2.4, parte 1)
 
@@ -198,16 +208,18 @@ Decisiones:
 Comprobado:
 
 - El 30 de noviembre de 2026, GitHub Actions compiló el APK, pasaron las pruebas y el recorrido en
-  un emulador de Android 14 (crear, escribir, cerrar, reabrir y papelera).
-- 317 pruebas con el compilador de Kotlin (95 del modelo, 127 del motor, 38 de maquetación y 57 de
-  la app).
+  un emulador de Android 14 (crear, escribir, cerrar, reabrir, papelera, y abrir y guardar Word).
+- 347 pruebas con el compilador de Kotlin (95 del modelo, 127 del motor, 38 de maquetación, 26 de
+  Word y 61 de la app).
 - Ese mismo día, en un teléfono, la etapa 2.3 mostró errores; en esa prueba funcionaron la píldora
   sobre el teclado, el menú de cortar, copiar y pegar y el cambio a mayúsculas.
 
 - Después, en el teléfono, las correcciones funcionaron salvo las píldoras sin rótulo y las
   pestañas cortadas, ya corregidas.
 
-Sin comprobar en un teléfono: el guardado, lupa, rebote del zoom, fluidez con documentos largos y
+- El guardado se confirmó en el teléfono.
+
+Sin comprobar en un teléfono: Word, lupa, rebote del zoom, fluidez con documentos largos y
 TalkBack. Las revisiones están en [REVISION-ETAPA-2.4.md](REVISION-ETAPA-2.4.md),
 [REVISION-ETAPA-2.3.md](REVISION-ETAPA-2.3.md) y
 [REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md). Los errores corregidos después y el reparto de
@@ -215,7 +227,8 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
 
 ## Limitaciones actuales
 
-- Todavía no se pueden abrir ni exportar archivos de Word o PDF.
+- Todavía no se pueden exportar, imprimir ni compartir archivos PDF.
+- De un archivo de Word no se conserva todo; ver [REVISION-ETAPA-2.4.md](REVISION-ETAPA-2.4.md).
 - Desinstalar la app borra los documentos. Con el APK de pruebas hay que desinstalar para
   actualizar, porque cada compilación se firma con una clave distinta.
 - Los documentos nuevos creados desde una plantilla empiezan en blanco.
