@@ -6,15 +6,23 @@ Uso: python3 tools/probar_en_emulador.py ruta/al/app-debug.apk
 Escribe en el registro los textos de cada pantalla. No sustituye a probar en un teléfono:
 no juzga cómo se ve la app.
 """
+import io
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 
 PACKAGE = "com.amaranto.app"
 ACTIVITY = PACKAGE + "/.MainActivity"
 MARK = "HolaAmaranto"
+WORD_MARK = "TextoDeWord"
+WORD_NAME = "informe_prueba.docx"
+WORD_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+DOWNLOADS = "/sdcard/Download"
 
 
 def adb(*args, check=True):
@@ -168,7 +176,152 @@ def main(apk):
     alive("al restaurar")
     find("La papelera está vacía.")
     show("Papelera tras restaurar")
+
+    word_tour()
     print("TODO CORRECTO")
+
+
+def sample_word_file():
+    """Un .docx mínimo con una nota al pie, que Amaranto no conserva y debe avisar."""
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    relations = "http://schemas.openxmlformats.org/package/2006/relationships"
+    office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    parts = {
+        "[Content_Types].xml": (
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/word/document.xml" ContentType="{WORD_MIME}.main+xml"/>'
+            "</Types>"
+        ),
+        "_rels/.rels": (
+            f'<Relationships xmlns="{relations}">'
+            f'<Relationship Id="rId1" Type="{office}/officeDocument" Target="word/document.xml"/>'
+            "</Relationships>"
+        ),
+        "word/document.xml": (
+            f'<w:document xmlns:w="{w}"><w:body>'
+            f"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>{WORD_MARK}</w:t></w:r>"
+            '<w:r><w:footnoteReference w:id="1"/></w:r></w:p>'
+            "</w:body></w:document>"
+        ),
+    }
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in parts.items():
+            archive.writestr(name, text)
+    return data.getvalue()
+
+
+def downloads():
+    return set(adb("shell", "ls", "-1", DOWNLOADS, check=False).splitlines())
+
+
+def tap_bounds(bounds):
+    x1, y1, x2, y2 = bounds
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(2)
+
+
+def go_to_downloads():
+    """En el selector de archivos del sistema (en inglés en el emulador)."""
+    tap("Show roots")
+    tap("Downloads")
+
+
+def pick_file(name):
+    time.sleep(3)
+    show("Selector para abrir")
+    if not has(name):
+        go_to_downloads()
+    tap(name)
+    time.sleep(4)
+
+
+def save_in_picker():
+    """Pulsa Guardar en el selector y devuelve el contenido del archivo que aparece."""
+    time.sleep(3)
+    show("Selector para guardar")
+
+    def button():
+        return next((b for text, _, b in screen() if text.lower() == "save"), None)
+
+    if button() is None:
+        go_to_downloads()
+    before = downloads()
+    target = button()
+    assert target is not None, "El selector no ofrece guardar"
+    tap_bounds(target)
+    time.sleep(3)
+    created = downloads() - before
+    assert len(created) == 1, f"Se esperaba un archivo nuevo en Descargas: {created}"
+    name = created.pop()
+    with tempfile.TemporaryDirectory() as folder:
+        local = os.path.join(folder, "salida.docx")
+        adb("pull", f"{DOWNLOADS}/{name}", local)
+        with zipfile.ZipFile(local) as archive:
+            assert archive.testzip() is None, "El archivo guardado está dañado"
+            body = archive.read("word/document.xml").decode()
+    assert WORD_MARK in body, "El archivo guardado no tiene el texto"
+    print("Guardado como Word:", name)
+
+
+def word_tour():
+    """Abrir un .docx con el selector, guardarlo de dos formas y abrirlo desde fuera."""
+    with tempfile.TemporaryDirectory() as folder:
+        local = os.path.join(folder, WORD_NAME)
+        with open(local, "wb") as file:
+            file.write(sample_word_file())
+        adb("push", local, f"{DOWNLOADS}/{WORD_NAME}")
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume",
+        "--arg", "external_primary", check=False)
+
+    adb("shell", "am", "force-stop", PACKAGE)
+    start()
+    tap("Menú")
+    tap("Abrir un archivo de Word")
+    pick_file(WORD_NAME)
+    alive("al abrir un archivo de Word")
+    show("Archivo de Word abierto")
+    find("Se abrió con cambios")
+    tap("Entendido")
+    find("Guardado")
+    files = saved_files()
+    assert len(files) == 2, f"Se esperaban dos documentos: {files}"
+    contents = [adb("exec-out", "run-as", PACKAGE, "cat", f"files/documentos/{f}") for f in files]
+    assert any(WORD_MARK in c for c in contents), "El documento importado no tiene el texto"
+
+    # Desde las opciones del editor.
+    tap("Más opciones")
+    tap("Guardar como Word (.docx)")
+    save_in_picker()
+    alive("al guardar desde el editor")
+
+    # Desde otra app, con el editor ya abierto.
+    row = adb("shell", "content query --uri content://media/external/file --projection _id "
+                       f"--where \"_display_name='{WORD_NAME}'\"")
+    found = re.search(r"_id=(\d+)", row)
+    assert found, f"El archivo de prueba no está en el índice del teléfono: {row}"
+    answer = adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
+                 "-d", f"content://media/external/file/{found.group(1)}", "-t", WORD_MIME,
+                 "--grant-read-uri-permission", "-p", PACKAGE)
+    print(answer)
+    time.sleep(5)
+    alive("al abrir desde fuera")
+    show("Abierto desde fuera")
+    find("Se abrió con cambios")
+    tap("Entendido")
+    assert len(saved_files()) == 3, f"Se esperaban tres documentos: {saved_files()}"
+
+    # Desde el menú de un documento en la biblioteca.
+    tap("Atrás")
+    tap("Biblioteca")
+    tap("informe_prueba", long=True)
+    tap("Guardar como Word (.docx)")
+    save_in_picker()
+    find("Guardado como Word")
+    tap("Entendido")
+    alive("al guardar desde la biblioteca")
 
 
 def has(label):
