@@ -1,6 +1,7 @@
 package com.amaranto.feature.editor
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,7 @@ import com.amaranto.data.documents.AutoSaver
 import com.amaranto.data.documents.DocumentRepository
 import com.amaranto.data.documents.SaveStatus
 import com.amaranto.data.preferences.PreferencesRepository
+import com.amaranto.data.word.WordTransfer
 import com.amaranto.feature.editor.text.AndroidParagraphMeasurer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,6 +60,7 @@ class EditorViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val documents: DocumentRepository,
     private val preferences: PreferencesRepository,
+    private val word: WordTransfer,
 ) : ViewModel() {
 
     val documentId: String = checkNotNull(savedState[DocumentIdArgument]) {
@@ -120,6 +123,37 @@ class EditorViewModel @Inject constructor(
 
     fun rename(title: String) {
         saveScope.launch { documents.rename(documentId, title) }
+    }
+
+    /** Resultado del último "Guardar como Word", hasta que la pantalla lo muestra. */
+    var exportNotice by mutableStateOf<String?>(null)
+        private set
+
+    fun onExportNoticeShown() {
+        exportNotice = null
+    }
+
+    /** Escribe el documento, tal como se ve ahora, en el archivo [uri]. */
+    fun exportWord(uri: Uri) {
+        saveScope.launch {
+            exportNotice = try {
+                // Tras volver del selector el documento puede estar aún cargando.
+                val content = if (loadState == LoadState.READY) {
+                    session.state.document
+                } else {
+                    documents.content(documentId)
+                }
+                val name = documents.documents.first().firstOrNull { it.id == documentId }?.title
+                if (content == null || name == null) {
+                    "No se pudo guardar: el documento ya no existe"
+                } else {
+                    word.save(uri, documentId, content, name)
+                    "Guardado como Word"
+                }
+            } catch (error: IOException) {
+                error.message ?: "No se pudo guardar el archivo"
+            }
+        }
     }
 
     /** Si se enseña el porcentaje al cambiar el zoom. */

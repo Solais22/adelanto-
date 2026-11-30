@@ -27,7 +27,8 @@ private class LastDocument {
 }
 
 /**
- * Menú contextual de un documento: cambiar nombre, duplicar, favorito, compartir y papelera.
+ * Menú contextual de un documento: cambiar nombre, duplicar, favorito, guardar como Word,
+ * compartir y papelera.
  * Para los de la papelera: restaurar y eliminar, esto último con confirmación.
  */
 @Composable
@@ -40,6 +41,7 @@ internal fun DocumentMenuSheet(
     onTrash: (id: String) -> Unit,
     onRestore: (id: String) -> Unit,
     onDelete: (id: String) -> Unit,
+    onSaveAsWord: (id: String, title: String) -> Unit,
 ) {
     // Conserva el último documento para que la hoja no se vacíe mientras se cierra.
     val memory = remember { LastDocument() }
@@ -85,6 +87,10 @@ internal fun DocumentMenuSheet(
                         close()
                     },
                 )
+                SheetAction(AmarantoIcons.Save, "Guardar como Word (.docx)", onClick = {
+                    onSaveAsWord(target.id, target.title)
+                    close()
+                })
                 SheetAction(AmarantoIcons.Share, "Compartir", onClick = { step = MenuStep.ShareNotice })
                 SheetAction(AmarantoIcons.Trash, "Mover a la papelera", onClick = {
                     onTrash(target.id)
@@ -124,7 +130,8 @@ internal fun DocumentMenuSheet(
 
             MenuStep.ShareNotice -> {
                 Text(
-                    text = "Compartir estará disponible en una etapa posterior, junto con la exportación.",
+                    text = "Compartir directamente llegará en una etapa posterior. Por ahora usa " +
+                        "«Guardar como Word» y envía ese archivo.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 SheetAction(AmarantoIcons.Check, "Entendido", onClick = ::close)

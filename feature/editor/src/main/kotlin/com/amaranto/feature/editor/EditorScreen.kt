@@ -1,6 +1,9 @@
 package com.amaranto.feature.editor
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.VisibilityThreshold
@@ -55,6 +58,8 @@ import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.designsystem.tokens.MotionTokens
 import com.amaranto.core.engine.input.SessionChange
+import com.amaranto.data.word.WordNames
+import com.amaranto.data.word.WordTransfer
 import com.amaranto.feature.editor.canvas.CanvasContext
 import com.amaranto.feature.editor.canvas.CanvasState
 import com.amaranto.feature.editor.canvas.ViewportState
@@ -182,6 +187,17 @@ fun EditorScreen(
         }
     }
 
+    val savePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(WordTransfer.MimeType),
+    ) { uri -> uri?.let(viewModel::exportWord) }
+
+    LaunchedEffect(viewModel.exportNotice) {
+        viewModel.exportNotice?.let {
+            ui.notify(it)
+            viewModel.onExportNoticeShown()
+        }
+    }
+
     val backdrop = rememberBackdropState()
     val bounds = remember { EditorBounds() }
 
@@ -306,7 +322,18 @@ fun EditorScreen(
                     ribbon.open(RibbonTab.HOME)
                 },
             )
-            EditorSheets(host, title, onRename = viewModel::rename)
+            EditorSheets(
+                host = host,
+                title = title,
+                onRename = viewModel::rename,
+                onSaveAsWord = {
+                    try {
+                        savePicker.launch(WordNames.fileName(title))
+                    } catch (_: ActivityNotFoundException) {
+                        ui.notify("Este teléfono no tiene un selector de archivos")
+                    }
+                },
+            )
         }
     }
 }

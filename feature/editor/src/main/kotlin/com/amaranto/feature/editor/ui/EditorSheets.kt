@@ -11,8 +11,8 @@ import com.amaranto.core.designsystem.icons.AmarantoIcons
 
 /** Las ventanas del editor: opciones del documento y las que necesitan escribir o elegir. */
 @Composable
-fun EditorSheets(host: EditorHost, title: String, onRename: (String) -> Unit) {
-    OptionsSheet(host)
+fun EditorSheets(host: EditorHost, title: String, onRename: (String) -> Unit, onSaveAsWord: () -> Unit) {
+    OptionsSheet(host, onSaveAsWord)
     RenameSheet(host.ui, title, onRename)
     HeaderFooterSheet(host)
     MarginsSheet(host)
@@ -22,7 +22,7 @@ fun EditorSheets(host: EditorHost, title: String, onRename: (String) -> Unit) {
 
 /** Lo que no cambia el formato: lo que se hace pocas veces. */
 @Composable
-private fun OptionsSheet(host: EditorHost) {
+private fun OptionsSheet(host: EditorHost, onSaveAsWord: () -> Unit) {
     val ui = host.ui
     val session = host.session
     val dismiss = { ui.dialog = null }
@@ -37,6 +37,7 @@ private fun OptionsSheet(host: EditorHost) {
             SheetAction(AmarantoIcons.Redo, "Rehacer", closing { session.execute("edit.redo") })
         }
         SheetAction(AmarantoIcons.Edit, "Cambiar nombre", { ui.dialog = EditorDialog.RENAME })
+        SheetAction(AmarantoIcons.Save, "Guardar como Word (.docx)", closing(onSaveAsWord))
         SheetAction(AmarantoIcons.Search, "Buscar y reemplazar", closing { ui.openFind(replace = true) })
         SheetAction(
             AmarantoIcons.SelectAll,

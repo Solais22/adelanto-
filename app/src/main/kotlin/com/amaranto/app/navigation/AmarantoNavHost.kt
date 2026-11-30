@@ -53,6 +53,8 @@ internal fun AmarantoNavHost(
     navController: NavHostController,
     bottomPadding: (route: String) -> Dp,
     onDocumentOpened: (String) -> Unit,
+    onOpenWordFile: () -> Unit,
+    onSaveAsWord: (documentId: String, title: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalGlassSettings.current
@@ -112,9 +114,16 @@ internal fun AmarantoNavHost(
                 onOpenLibrary = { navController.openTab(MainDestination.Library) },
                 onOpenTemplates = { navController.openTab(MainDestination.Templates) },
                 onOpenSettings = { navController.openTab(MainDestination.Settings) },
+                onOpenWordFile = onOpenWordFile,
             )
         }
-        screen(Routes.Library, bottomPadding) { LibraryScreen(onOpenDocument = openDocument) }
+        screen(Routes.Library, bottomPadding) {
+            LibraryScreen(
+                onOpenDocument = openDocument,
+                onOpenWordFile = onOpenWordFile,
+                onSaveAsWord = onSaveAsWord,
+            )
+        }
         screen(Routes.Templates, bottomPadding) { TemplatesScreen(onOpenDocument = openDocument) }
         settingsGraph(navController, bottomPadding)
         editor(navController, bottomPadding)

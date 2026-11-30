@@ -48,6 +48,7 @@ fun HomeScreen(
     onOpenLibrary: () -> Unit,
     onOpenTemplates: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenWordFile: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -122,9 +123,13 @@ fun HomeScreen(
         overlay = {
             GlassSheet(
                 visible = sheet == HomeSheet.Menu,
-                title = "Ir a",
+                title = "Menú",
                 onDismiss = { sheet = HomeSheet.None },
             ) {
+                SheetAction(AmarantoIcons.FolderOpen, "Abrir un archivo de Word", onClick = {
+                    sheet = HomeSheet.None
+                    onOpenWordFile()
+                })
                 SheetAction(AmarantoIcons.Grid, "Biblioteca", onClick = {
                     sheet = HomeSheet.None
                     onOpenLibrary()

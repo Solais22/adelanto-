@@ -1,5 +1,8 @@
 package com.amaranto.app
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.amaranto.app.navigation.AmarantoNavHost
@@ -22,6 +26,8 @@ import com.amaranto.app.navigation.destinationOf
 import com.amaranto.app.navigation.openDocument
 import com.amaranto.app.navigation.openTab
 import com.amaranto.app.navigation.route
+import com.amaranto.app.word.WordSheet
+import com.amaranto.app.word.WordViewModel
 import com.amaranto.core.designsystem.components.LocalChromeState
 import com.amaranto.core.designsystem.components.rememberChromeState
 import com.amaranto.core.designsystem.glass.BackdropConsumer
@@ -31,6 +37,8 @@ import com.amaranto.core.designsystem.motion.LocalSharedTransitionScope
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.ui.MainDestination
 import com.amaranto.data.model.DocumentSummary
+import com.amaranto.data.word.WordNames
+import com.amaranto.data.word.WordTransfer
 
 /** Solo Inicio muestra la mini barra: en las listas taparía los documentos. */
 private fun showsMiniBar(route: String?): Boolean = route == Routes.Home
@@ -48,8 +56,24 @@ private fun bottomPaddingFor(route: String): Dp = when {
 internal fun AmarantoApp(
     lastDocument: DocumentSummary?,
     onDocumentOpened: (String) -> Unit,
+    word: WordViewModel,
 ) {
     val navController = rememberNavController()
+    val wordState by word.uiState.collectAsStateWithLifecycle()
+    val openPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(word::open)
+    }
+    val savePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(WordTransfer.MimeType),
+        word::export,
+    )
+    fun launching(launch: () -> Unit) {
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            word.onPickerMissing()
+        }
+    }
     val chrome = rememberChromeState()
     val backdrop = rememberBackdropState()
     val entry by navController.currentBackStackEntryAsState()
@@ -61,6 +85,16 @@ internal fun AmarantoApp(
     LaunchedEffect(destination) { destination?.let { lastDestination = it } }
     LaunchedEffect(route) { chrome.show() }
 
+    LaunchedEffect(wordState.documentToOpen) {
+        wordState.documentToOpen?.let { id ->
+            word.onDocumentOpened()
+            // El editor abierto se cierra antes, para que guarde y no se reutilice.
+            if (navController.currentDestination?.route == Routes.Editor) navController.popBackStack()
+            onDocumentOpened(id)
+            navController.openDocument(id, "")
+        }
+    }
+
     CompositionLocalProvider(LocalChromeState provides chrome) {
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalSharedTransitionScope provides this) {
@@ -69,6 +103,13 @@ internal fun AmarantoApp(
                         navController = navController,
                         bottomPadding = ::bottomPaddingFor,
                         onDocumentOpened = onDocumentOpened,
+                        onOpenWordFile = {
+                            launching { openPicker.launch(WordTransfer.OpenTypes.toTypedArray()) }
+                        },
+                        onSaveAsWord = { id, title ->
+                            word.prepareExport(id)
+                            launching { savePicker.launch(WordNames.fileName(title)) }
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .backdropSource(backdrop)
@@ -88,6 +129,7 @@ internal fun AmarantoApp(
                             },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
+                        WordSheet(wordState, onClose = word::onNoticeClosed)
                     }
                 }
             }

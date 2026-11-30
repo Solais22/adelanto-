@@ -42,6 +42,8 @@ private const val LibraryOrigin = "biblioteca"
 @Composable
 fun LibraryScreen(
     onOpenDocument: (id: String, origin: String) -> Unit,
+    onOpenWordFile: () -> Unit,
+    onSaveAsWord: (id: String, title: String) -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +97,7 @@ fun LibraryScreen(
                 onTrash = viewModel::moveToTrash,
                 onRestore = viewModel::restore,
                 onDelete = viewModel::deleteForever,
+                onSaveAsWord = onSaveAsWord,
             )
             CreateDocumentSheet(
                 visible = creating,
@@ -102,6 +105,10 @@ fun LibraryScreen(
                 onCreate = { template ->
                     creating = false
                     viewModel.create(template)
+                },
+                onOpenFile = {
+                    creating = false
+                    onOpenWordFile()
                 },
             )
         },

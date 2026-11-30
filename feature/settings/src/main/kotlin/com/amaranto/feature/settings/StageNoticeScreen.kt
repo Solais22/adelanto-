@@ -17,8 +17,8 @@ enum class PendingSection(val title: String, val message: String) {
     Saving(
         "Guardado y archivos",
         "Tus documentos se guardan solos en este teléfono mientras escribes. Los que mandas a " +
-            "la papelera se borran a los 30 días. Los archivos de Word y PDF llegan en una " +
-            "próxima entrega.",
+            "la papelera se borran a los 30 días. Puedes abrir archivos de Word y guardar tus " +
+            "documentos como Word. El formato PDF llega en una próxima entrega.",
     ),
     Backup(
         "Copia de seguridad",
