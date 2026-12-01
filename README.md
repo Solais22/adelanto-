@@ -7,6 +7,7 @@
   <img src="docs/portada/etiqueta-android.svg" alt="Android 8.0 o posterior" height="36">
   <img src="docs/portada/etiqueta-kotlin.svg" alt="Kotlin y Jetpack Compose" height="36">
   <img src="docs/portada/etiqueta-idioma.svg" alt="En español" height="36">
+  <a href="LICENSE"><img src="docs/portada/etiqueta-licencia.svg" alt="Licencia Apache 2.0" height="36"></a>
 </p>
 
 **Amaranto** es un editor de documentos para el teléfono, con hojas como las de un procesador de
@@ -125,6 +126,13 @@ Dentro de la app, en tu teléfono. Si la desinstalas se borran: guarda antes una
 Se firmaba con otra clave. Guarda tus documentos como Word, desinstálala e instala la nueva. Solo
 pasa esa vez.
 
+**¿Puedo hacer mi propia versión?**
+Sí. Puedes usar, modificar y distribuir Amaranto, también con cambios propios, según la
+[licencia Apache 2.0](LICENSE). Al distribuirlo, incluye la licencia, conserva los avisos de autoría
+y de [NOTICE](NOTICE), e indica qué archivos cambiaste. La licencia no permite usar el nombre
+Amaranto como marca propia. Firma tu versión con tu propia clave y cambia su identificador
+(`applicationId`) para que no se confunda con esta.
+
 **¿Hay versión para computadora?**
 Todavía no. Primero va Android.
 
@@ -141,4 +149,8 @@ en [docs/DESARROLLO.md](docs/DESARROLLO.md).
   [Arimo](https://github.com/googlefonts/arimo) e [Inter](https://github.com/rsms/inter), con la
   licencia SIL Open Font 1.1 ([textos](licencias)).
 
-El proyecto todavía no tiene archivo de licencia.
+## Licencia
+
+Copyright 2026 Solais22 y colaboradores de Amaranto. Código abierto con la
+[licencia Apache 2.0](LICENSE). Quien proponga cambios para este proyecto los entrega bajo la misma
+licencia, salvo que indique otra cosa.

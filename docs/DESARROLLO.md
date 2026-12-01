@@ -258,7 +258,6 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](../CAMBIOS-PDF-UI.md).
 - Al abrir otro documento se conserva el portapapeles interno, pero sus referencias a listas y
   estilos pertenecen al documento de origen.
 - El control de cambios al escribir y los comentarios llegan en la etapa 3.1; las macros, en la 3.3.
-- El proyecto aún no tiene archivo de licencia.
 - El nombre de paquete es `com.amaranto`; se puede cambiar.
 
 ## Letras incluidas
