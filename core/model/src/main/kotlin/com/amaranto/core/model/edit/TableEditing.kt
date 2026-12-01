@@ -85,7 +85,7 @@ fun Table.merge(region: CellRegion): Table {
         )
         row.copy(cells = before + merged + after)
     }
-    return Table(columnWidths, newRows)
+    return rebuilt(columnWidths, newRows)
 }
 
 /**
@@ -119,7 +119,7 @@ fun Table.splitCell(row: Int, cellIndex: Int): Table {
             current.copy(cells = current.cells.subList(0, index) + parts +
                 current.cells.subList(index + 1, current.cells.size))
         }
-        return Table(columnWidths, newRows)
+        return rebuilt(columnWidths, newRows)
     }
     val width = columnWidths[column]
     val half = maxOf(1, width / 2)
@@ -136,7 +136,7 @@ fun Table.splitCell(row: Int, cellIndex: Int): Table {
         current.copy(cells = current.cells.subList(0, index) + replacement +
             current.cells.subList(index + 1, current.cells.size))
     }
-    return Table(widths, newRows)
+    return rebuilt(widths, newRows)
 }
 
 fun Table.insertRowBelow(row: Int): Table {
@@ -150,7 +150,7 @@ fun Table.insertRowBelow(row: Int): Table {
         )
     }
     val added = TableRow(cells, minHeight = source.minHeight)
-    return Table(columnWidths, rows.subList(0, row + 1) + added + rows.subList(row + 1, rows.size))
+    return rebuilt(columnWidths, rows.subList(0, row + 1) + added + rows.subList(row + 1, rows.size))
 }
 
 fun Table.insertRowAbove(row: Int): Table {
@@ -166,7 +166,7 @@ fun Table.insertRowAbove(row: Int): Table {
     // Entre filas de encabezado, o encima de la primera, la nueva también lo es.
     val header = source.isHeader && (row == 0 || rows[row - 1].isHeader)
     val added = TableRow(cells, isHeader = header, minHeight = source.minHeight)
-    return Table(columnWidths, rows.subList(0, row) + added + rows.subList(row, rows.size))
+    return rebuilt(columnWidths, rows.subList(0, row) + added + rows.subList(row, rows.size))
 }
 
 /** Elimina una fila; devuelve null si era la única. */
@@ -187,7 +187,7 @@ fun Table.deleteRow(row: Int): Table? {
         })
     }
     remaining.removeAt(row)
-    return Table(columnWidths, removeSingleRowMerges(remaining))
+    return rebuilt(columnWidths, removeSingleRowMerges(remaining))
 }
 
 private fun removeSingleRowMerges(rows: List<TableRow>): List<TableRow> = rows.mapIndexed { r, row ->
@@ -215,7 +215,7 @@ fun Table.insertColumnRight(column: Int): Table {
         }
         row.copy(cells = row.cells.subList(0, index) + replacement + row.cells.subList(index + 1, row.cells.size))
     }
-    return Table(widths, newRows)
+    return rebuilt(widths, newRows)
 }
 
 fun Table.insertColumnLeft(column: Int): Table {
@@ -232,7 +232,7 @@ fun Table.insertColumnLeft(column: Int): Table {
         }
         row.copy(cells = row.cells.subList(0, index) + replacement + row.cells.subList(index + 1, row.cells.size))
     }
-    return Table(widths, newRows)
+    return rebuilt(widths, newRows)
 }
 
 /** La misma tabla con [width] de ancho total, conservando la proporción entre columnas. */
@@ -291,5 +291,5 @@ fun Table.deleteColumn(column: Int): Table? {
         val replacement = if (cell.gridSpan > 1) listOf(cell.copy(gridSpan = cell.gridSpan - 1)) else emptyList()
         row.copy(cells = row.cells.subList(0, index) + replacement + row.cells.subList(index + 1, row.cells.size))
     }
-    return Table(widths, newRows)
+    return rebuilt(widths, newRows)
 }

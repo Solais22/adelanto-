@@ -11,9 +11,11 @@ import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TableRow
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.block.normalizeRuns
 import com.amaranto.core.model.review.FormatChange
@@ -509,6 +511,11 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
                             end = edge(listOf("end", "right"), column + raw.span == columns, "insideV"),
                         ),
                         shading = Ooxml.color(settings?.child("w:shd")?.get("w:fill")),
+                        verticalAlign = when (settings?.value("w:vAlign")) {
+                            "center" -> VerticalAlign.CENTER
+                            "bottom" -> VerticalAlign.BOTTOM
+                            else -> VerticalAlign.TOP
+                        },
                     ),
                 )
                 column += raw.span
@@ -523,7 +530,12 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
                 ),
             )
         }
-        return Table(widths, result)
+        val alignment = when (properties?.value("w:jc")) {
+            "center" -> TableAlignment.CENTER
+            "right", "end" -> TableAlignment.END
+            else -> TableAlignment.START
+        }
+        return Table(widths, result, alignment)
     }
 
     private fun rawCells(row: XmlNode): List<RawCell> {

@@ -6,6 +6,7 @@ import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.list.ListLabels
 import com.amaranto.core.model.page.HeaderFooter
@@ -267,8 +268,12 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         labels: Map<DocPosition, String>,
     ) {
         var page = pages.last()
-        val edges = tableEdges(table, 0f, page.contentWidth)
-        table.rows.forEachIndexed { r, row ->
+        val edges = tableEdges(table, tableOffset(table, page.contentWidth), page.contentWidth)
+
+        class RowPlan(val columns: List<Pair<Float, Float>>, val contents: List<CellContent>, val height: Float)
+
+        fun plan(r: Int): RowPlan {
+            val row = table.rows[r]
             val columns = row.cells.indices.map { c ->
                 val start = row.gridStart(c)
                 edges[start] to edges[start + row.cells[c].gridSpan]
@@ -278,14 +283,18 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
                 layoutCell(document, table, blockIndex, r, c, page.contentLeft + from, to - from, labels)
             }
             val height = maxOf(contents.maxOf { it.height }, MinRowHeight, LayoutUnits.fromTwips(row.minHeight))
-            if (page.y + height > page.limit + Tolerance && page.hasContent) page = newPage(pages)
+            return RowPlan(columns, contents, height)
+        }
+
+        fun emit(r: Int, plan: RowPlan, target: PageBuilder) {
+            val row = table.rows[r]
             row.cells.forEachIndexed { c, cell ->
-                val (from, to) = columns[c]
+                val (from, to) = plan.columns[c]
                 val below = table.rows.getOrNull(r + 1)?.cellMatching(row.gridStart(c), cell.gridSpan)
-                page.fragments.add(
+                target.fragments.add(
                     CellFragment(
                         position = DocPosition(blockIndex, 0, CellAddress(r, c, 0)),
-                        bounds = LayoutRect(page.contentLeft + from, page.y, page.contentLeft + to, page.y + height),
+                        bounds = LayoutRect(target.contentLeft + from, target.y, target.contentLeft + to, target.y + plan.height),
                         shading = cell.shading,
                         top = cell.borders.top.takeIf { cell.verticalMerge != VerticalMerge.CONTINUE },
                         bottom = cell.borders.bottom.takeIf { below?.verticalMerge != VerticalMerge.CONTINUE },
@@ -293,10 +302,33 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
                         end = cell.borders.end,
                     ),
                 )
-                contents[c].place(page.y, page.fragments)
+                val free = maxOf(0f, plan.height - plan.contents[c].height)
+                val shift = when (cell.verticalAlign) {
+                    VerticalAlign.TOP -> 0f
+                    VerticalAlign.CENTER -> free / 2
+                    VerticalAlign.BOTTOM -> free
+                }
+                plan.contents[c].place(target.y + shift, target.fragments)
             }
-            page.hasContent = true
-            page.y += height
+            target.hasContent = true
+            target.y += plan.height
+        }
+
+        // Las filas de encabezado iniciales se repiten al empezar cada página nueva.
+        val headerRows = table.rows.takeWhile { it.isHeader }.size.takeIf { it < table.rows.size } ?: 0
+        table.rows.indices.forEach { r ->
+            val current = plan(r)
+            if (page.y + current.height > page.limit + Tolerance && page.hasContent) {
+                page = newPage(pages)
+                if (headerRows in 1..r) {
+                    val repeated = (0 until headerRows).map { plan(it) }
+                    // Si el encabezado casi llena la página, repetirlo dejaría sin sitio a los datos.
+                    if (repeated.sumOf { it.height.toDouble() } < (page.limit - page.y) / 2) {
+                        repeated.forEachIndexed { h, p -> emit(h, p, page) }
+                    }
+                }
+            }
+            emit(r, current, page)
         }
     }
 

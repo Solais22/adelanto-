@@ -8,8 +8,10 @@ import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 
 /** Un comentario o una respuesta tal como se numera en el archivo. */
@@ -255,6 +257,11 @@ internal class BodyWriter(
         xml.element("w:tbl") {
             element("w:tblPr") {
                 element("w:tblW", "w:w" to 0, "w:type" to "auto")
+                when (table.alignment) {
+                    TableAlignment.START -> Unit
+                    TableAlignment.CENTER -> element("w:jc", "w:val" to "center")
+                    TableAlignment.END -> element("w:jc", "w:val" to "right")
+                }
                 element("w:tblLayout", "w:type" to "fixed")
                 element("w:tblCellMar") {
                     element("w:left", "w:w" to 108, "w:type" to "dxa")
@@ -299,6 +306,11 @@ internal class BodyWriter(
                     border(this, "w:right", cell.borders.end)
                 }
                 cell.shading?.let { shading(it) }
+                when (cell.verticalAlign) {
+                    VerticalAlign.TOP -> Unit
+                    VerticalAlign.CENTER -> element("w:vAlign", "w:val" to "center")
+                    VerticalAlign.BOTTOM -> element("w:vAlign", "w:val" to "bottom")
+                }
             }
             cell.blocks.forEach { block(this, it) }
         }

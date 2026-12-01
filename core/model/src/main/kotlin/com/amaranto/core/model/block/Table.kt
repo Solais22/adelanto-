@@ -2,6 +2,12 @@ package com.amaranto.core.model.block
 
 enum class VerticalMerge { NONE, RESTART, CONTINUE }
 
+/** Dónde queda el contenido de una celda más alta que él. */
+enum class VerticalAlign { TOP, CENTER, BOTTOM }
+
+/** Dónde queda una tabla más estrecha que el texto de la página. */
+enum class TableAlignment { START, CENTER, END }
+
 enum class BorderStyle { NONE, SINGLE, DOUBLE, DASHED }
 
 data class Border(val style: BorderStyle = BorderStyle.SINGLE, val widthEighthPoints: Int = 4, val color: Int? = null)
@@ -24,6 +30,7 @@ data class TableCell(
     val verticalMerge: VerticalMerge = VerticalMerge.NONE,
     val borders: CellBorders = CellBorders(),
     val shading: Int? = null,
+    val verticalAlign: VerticalAlign = VerticalAlign.TOP,
 ) {
     init {
         require(gridSpan >= 1) { "gridSpan debe ser al menos 1" }
@@ -64,7 +71,11 @@ data class TableRow(val cells: List<TableCell>, val isHeader: Boolean = false, v
 }
 
 /** Tabla con cuadrícula de columnas. El constructor garantiza que las combinaciones son coherentes. */
-data class Table(val columnWidths: List<Int>, val rows: List<TableRow>) : Block {
+data class Table(
+    val columnWidths: List<Int>,
+    val rows: List<TableRow>,
+    val alignment: TableAlignment = TableAlignment.START,
+) : Block {
     val columnCount: Int get() = columnWidths.size
 
     init {
@@ -84,6 +95,9 @@ data class Table(val columnWidths: List<Int>, val rows: List<TableRow>) : Block 
     }
 
     fun cell(row: Int, cell: Int): TableCell = rows[row].cells[cell]
+
+    /** La misma tabla con otras columnas y filas, conservando su posición en la página. */
+    fun rebuilt(widths: List<Int>, newRows: List<TableRow>): Table = Table(widths, newRows, alignment)
 
     companion object {
         /** Alto de las filas de una tabla nueva (unos 8 mm): se pueden tocar con el dedo. */

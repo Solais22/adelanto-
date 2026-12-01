@@ -10,7 +10,11 @@ import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalAlign
+import com.amaranto.core.model.edit.BorderPreset
+import com.amaranto.core.model.edit.TableStyle
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.page.Orientation
 import com.amaranto.core.model.page.PageSetup
@@ -274,5 +278,102 @@ class ObjectCommandsTest {
         editor.execute("layout.pageNumbers")
         editor.execute("layout.pageNumbers")
         assertNull(editor.document.sections[0].footer)
+    }
+
+    private fun Editor.fill(vararg values: String) {
+        values.forEachIndexed { r, text ->
+            select(inCell(0, r, 0), inCell(0, r, 0))
+            typeText(text)
+        }
+    }
+
+    private fun Table.firstColumn() = rows.map { (it.cells[0].blocks[0] as Paragraph).text }
+
+    @Test
+    fun `ordenar por columna numeros y texto, sin tocar encabezados`() {
+        val editor = tableEditor(4, 2)
+        editor.fill("Nombre", "10", "9", "100")
+        editor.select(inCell(0, 0, 0), inCell(0, 0, 0))
+        editor.execute("table.headerRow")
+        editor.select(inCell(0, 1, 0), inCell(0, 1, 0))
+        editor.execute("table.sortAscending")
+        assertEquals(listOf("Nombre", "9", "10", "100"), editor.table().firstColumn())
+        editor.execute("table.sortDescending")
+        assertEquals(listOf("Nombre", "100", "10", "9"), editor.table().firstColumn())
+        editor.execute("edit.undo")
+        assertEquals(listOf("Nombre", "9", "10", "100"), editor.table().firstColumn())
+    }
+
+    @Test
+    fun `ordenar texto sin distinguir mayusculas y rechazar combinaciones verticales`() {
+        val editor = tableEditor(3, 2)
+        editor.fill("beta", "Alfa", "carlos")
+        editor.select(inCell(0, 0, 0), inCell(0, 0, 0))
+        editor.execute("table.sortAscending")
+        assertEquals(listOf("Alfa", "beta", "carlos"), editor.table().firstColumn())
+        editor.select(inCell(0, 0, 1), inCell(0, 1, 1))
+        editor.execute("table.mergeCells")
+        assertFalse(editor.commandState("table.sortAscending").enabled)
+    }
+
+    @Test
+    fun `alineacion vertical y posicion de la tabla`() {
+        val editor = tableEditor(2, 2)
+        editor.select(inCell(0, 0, 0), inCell(0, 0, 1))
+        editor.execute("table.verticalAlign", CommandArgs.CellAlign(VerticalAlign.CENTER))
+        assertEquals(VerticalAlign.CENTER, editor.table().cell(0, 1).verticalAlign)
+        assertEquals(VerticalAlign.TOP, editor.table().cell(1, 0).verticalAlign)
+        editor.execute("table.alignment", CommandArgs.TableAlign(TableAlignment.END))
+        assertEquals(TableAlignment.END, editor.table().alignment)
+        // Cambiar el tamaño no pierde la posición.
+        editor.execute("table.distributeColumns")
+        editor.execute("table.insertRowBelow")
+        assertEquals(TableAlignment.END, editor.table().alignment)
+    }
+
+    @Test
+    fun `bordes predefinidos y estilos de tabla`() {
+        val editor = tableEditor(3, 3)
+        val red = Border(BorderStyle.DOUBLE, 12, 0xFFFF0000.toInt())
+        editor.select(inCell(0, 0, 0), inCell(0, 2, 2))
+        editor.execute("table.borderPreset", CommandArgs.BorderChoice(BorderPreset.NONE))
+        assertEquals(BorderStyle.NONE, editor.table().cell(1, 1).borders.top.style)
+        editor.execute("table.borderPreset", CommandArgs.BorderChoice(BorderPreset.OUTER, red))
+        assertEquals(red, editor.table().cell(0, 0).borders.top)
+        assertEquals(red, editor.table().cell(2, 2).borders.end)
+        assertEquals(BorderStyle.NONE, editor.table().cell(1, 1).borders.top.style)
+        editor.execute("table.borderPreset", CommandArgs.BorderChoice(BorderPreset.INNER, red))
+        assertEquals(red, editor.table().cell(1, 1).borders.top)
+        editor.execute("table.style", CommandArgs.StyleChoice(TableStyle.BANDED))
+        assertTrue(editor.table().rows[0].isHeader)
+        assertEquals(null, editor.table().cell(1, 0).shading)
+        assertEquals(BorderStyle.SINGLE, editor.table().cell(1, 1).borders.top.style)
+        editor.execute("table.style", CommandArgs.StyleChoice(TableStyle.NO_BORDERS))
+        assertEquals(BorderStyle.NONE, editor.table().cell(1, 1).borders.start.style)
+        editor.execute("edit.undo")
+        assertTrue(editor.table().rows[0].isHeader)
+    }
+
+    @Test
+    fun `mover tabla y dividirla`() {
+        val editor = editor("antes")
+        editor.select(at(0, 5))
+        editor.execute("insert.table", CommandArgs.TableSize(3, 2))
+        assertEquals(1, editor.cursor.blockIndex)
+        editor.execute("table.moveUp")
+        assertTrue(editor.document.block(0) is Table)
+        assertEquals(0, editor.cursor.blockIndex)
+        assertFalse(editor.commandState("table.moveUp").enabled)
+        editor.execute("table.moveDown")
+        assertTrue(editor.document.block(1) is Table)
+        editor.select(inCell(1, 2, 0), inCell(1, 2, 0))
+        editor.execute("table.split")
+        assertEquals(listOf("Paragraph", "Table", "Paragraph", "Table"), editor.document.blocks.map { it::class.simpleName }.take(4))
+        assertEquals(2, (editor.document.block(1) as Table).rows.size)
+        assertEquals(1, (editor.document.block(3) as Table).rows.size)
+        assertEquals(3, editor.cursor.blockIndex)
+        // No se divide por la primera fila.
+        editor.select(inCell(1, 0, 0), inCell(1, 0, 0))
+        assertFalse(editor.commandState("table.split").enabled)
     }
 }

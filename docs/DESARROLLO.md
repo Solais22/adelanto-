@@ -120,6 +120,10 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 | Deslizar el dedo hacia arriba sobre la tabla | La hoja se desplaza |
 | Insertar fila encima y columna a la izquierda; seleccionar columna | Se insertan en ese lado; se resalta la columna |
 | «Ajustar al contenido», «Ajustar a la página», «Igualar filas» | La tabla se acomoda al momento |
+| Insertar > «Estilos de tabla» (Filas alternas) y «Bordes de la selección» (Exteriores, Doble) | Cambian bordes y sombreado de la tabla o la selección |
+| «Al centro» / «Abajo» con una fila alta; «Centrada» / «Derecha» | El texto sube o baja dentro de la celda; la tabla se mueve en la hoja |
+| «Ordenar A-Z» con el cursor en una columna; «Subir», «Bajar», «Dividir tabla» | Se ordenan las filas (sin el encabezado); la tabla cambia de sitio o se parte en dos |
+| Marcar «Fila de encabezado» en una tabla de varias páginas | El encabezado se repite arriba de cada página |
 | Disposición > márgenes, orientación y tamaño | La hoja cambia al momento |
 | Disposición > márgenes a medida, escribiendo «2,5» | Se acepta la coma decimal |
 | Diseño > juego de estilos y color de página | Cambian los títulos, la letra y el fondo |

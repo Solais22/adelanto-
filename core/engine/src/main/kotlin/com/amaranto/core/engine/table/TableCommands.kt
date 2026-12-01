@@ -13,7 +13,13 @@ import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.edit.CellRegion
+import com.amaranto.core.model.edit.canSort
 import com.amaranto.core.model.edit.cellsIn
+import com.amaranto.core.model.edit.sortedByColumn
+import com.amaranto.core.model.edit.splitBefore
+import com.amaranto.core.model.edit.styled
+import com.amaranto.core.model.edit.withBorders
+import com.amaranto.core.model.edit.withVerticalAlign
 import com.amaranto.core.model.edit.deleteColumn
 import com.amaranto.core.model.edit.deleteRow
 import com.amaranto.core.model.edit.distributeColumns
@@ -90,6 +96,18 @@ private fun EditorState.reshaped(context: TableContext, table: Table): CommandRe
     return CommandResult(copy(document = document.replaceBlock(context.blockIndex, table)))
 }
 
+/** Cambia la tabla de sitio con el bloque vecino; el cursor la sigue. */
+private fun EditorState.movedTable(context: TableContext, step: Int): CommandResult? {
+    val target = context.blockIndex + step
+    if (target !in 0 until document.blockCount) return null
+    val first = minOf(target, context.blockIndex)
+    val swapped = listOf(document.block(first + 1), document.block(first))
+    val updated = document.replaceBlocks(first, first + 2, swapped)
+    fun DocPosition.moved() = copy(blockIndex = target)
+    val moved = Selection(selection.anchor.moved(), selection.focus.moved())
+    return CommandResult(copy(document = updated, selection = moved, typingFormat = null))
+}
+
 private fun resizeTable(state: EditorState, context: TableContext, args: CommandArgs): CommandResult? {
     val shape = args.expect<CommandArgs.TableShape>()
     val table = context.table
@@ -99,7 +117,7 @@ private fun resizeTable(state: EditorState, context: TableContext, args: Command
         val height = shape.rowHeights[r]?.coerceIn(0, MaxRowHeight)
         if (height == null) row else row.copy(minHeight = height)
     }
-    return state.reshaped(context, Table(shape.columnWidths, rows))
+    return state.reshaped(context, table.rebuilt(shape.columnWidths, rows))
 }
 
 /** Las columnas elegidas; con una sola, todas. */
@@ -240,6 +258,36 @@ internal fun tableCommands(): List<Command> = listOf(
         val borders = args.expect<CommandArgs.Borders>().borders
         val table = context.table.mapCells(context.region) { it.copy(borders = borders) }
         CommandResult(state.copy(document = state.document.replaceBlock(context.blockIndex, table)))
+    },
+    tableCommand("table.borderPreset", "Bordes") { state, context, args ->
+        val choice = args.expect<CommandArgs.BorderChoice>()
+        state.reshaped(context, context.table.withBorders(context.region, choice.preset, choice.border))
+    },
+    tableCommand("table.style", "Estilo de tabla") { state, context, args ->
+        state.reshaped(context, context.table.styled(args.expect<CommandArgs.StyleChoice>().style))
+    },
+    tableCommand("table.verticalAlign", "Alineación vertical de celda") { state, context, args ->
+        state.reshaped(context, context.table.withVerticalAlign(context.region, args.expect<CommandArgs.CellAlign>().align))
+    },
+    tableCommand("table.alignment", "Posición de la tabla") { state, context, args ->
+        state.reshaped(context, context.table.copy(alignment = args.expect<CommandArgs.TableAlign>().alignment))
+    },
+    tableCommand("table.sortAscending", "Ordenar A-Z", enabled = { it.table.canSort() }) { state, context, _ ->
+        state.reshaped(context, context.table.sortedByColumn(context.region.left, true) ?: return@tableCommand null)
+    },
+    tableCommand("table.sortDescending", "Ordenar Z-A", enabled = { it.table.canSort() }) { state, context, _ ->
+        state.reshaped(context, context.table.sortedByColumn(context.region.left, false) ?: return@tableCommand null)
+    },
+    tableCommand("table.moveUp", "Subir tabla", enabled = { it.blockIndex > 0 }) { state, context, _ ->
+        state.movedTable(context, -1)
+    },
+    tableCommand("table.moveDown", "Bajar tabla") { state, context, _ ->
+        state.movedTable(context, 1)
+    },
+    tableCommand("table.split", "Dividir tabla", enabled = { it.anchor.row > 0 }) { state, context, _ ->
+        val (top, bottom) = context.table.splitBefore(context.anchor.row) ?: return@tableCommand null
+        val document = state.document.replaceBlocks(context.blockIndex, context.blockIndex + 1, listOf(top, Paragraph(), bottom))
+        state.inCell(document, context.blockIndex + 2, 0, context.region.left)
     },
     command(
         "table.headerRow",

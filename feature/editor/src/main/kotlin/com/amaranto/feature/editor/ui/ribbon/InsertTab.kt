@@ -19,6 +19,12 @@ import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.ToggleState
+import com.amaranto.core.model.block.Border
+import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.TableAlignment
+import com.amaranto.core.model.block.VerticalAlign
+import com.amaranto.core.model.edit.BorderPreset
+import com.amaranto.core.model.edit.TableStyle
 import com.amaranto.feature.editor.ui.CommandButton
 import com.amaranto.feature.editor.ui.EditorDialog
 import com.amaranto.feature.editor.ui.EditorHost
@@ -244,7 +250,126 @@ private fun TableToolsSection(host: EditorHost) {
                 enabled = host.state("table.shading").enabled,
             )
         }
+        RibbonRow {
+            AlignPill(host, "Arriba", VerticalAlign.TOP)
+            AlignPill(host, "Al centro", VerticalAlign.CENTER)
+            AlignPill(host, "Abajo", VerticalAlign.BOTTOM)
+        }
     }
+    TableLookSection(host)
+    TableBordersSection(host)
+    RibbonSection("Posición y orden") {
+        RibbonRow {
+            TablePositionPill(host, "Izquierda", TableAlignment.START)
+            TablePositionPill(host, "Centrada", TableAlignment.CENTER)
+            TablePositionPill(host, "Derecha", TableAlignment.END)
+        }
+        RibbonRow {
+            SelectPill(host, "table.moveUp", "Subir", "Subir la tabla un bloque")
+            SelectPill(host, "table.moveDown", "Bajar", "Bajar la tabla un bloque")
+            SelectPill(host, "table.split", "Dividir tabla", "Dividir la tabla en la fila del cursor")
+        }
+        RibbonRow {
+            SelectPill(host, "table.sortAscending", "Ordenar A-Z", "Ordenar por la columna del cursor")
+            SelectPill(host, "table.sortDescending", "Ordenar Z-A", "Ordenar por la columna del cursor, al revés")
+        }
+    }
+}
+
+@Composable
+private fun AlignPill(host: EditorHost, label: String, align: VerticalAlign) {
+    RibbonPill(
+        label,
+        onClick = { host.run("table.verticalAlign", CommandArgs.CellAlign(align)) },
+        enabled = host.state("table.verticalAlign").enabled,
+        description = "Alinear el contenido de la celda: $label",
+    )
+}
+
+@Composable
+private fun TablePositionPill(host: EditorHost, label: String, alignment: TableAlignment) {
+    RibbonPill(
+        label,
+        onClick = { host.run("table.alignment", CommandArgs.TableAlign(alignment)) },
+        enabled = host.state("table.alignment").enabled,
+        description = "Colocar la tabla: $label",
+    )
+}
+
+@Composable
+private fun TableLookSection(host: EditorHost) {
+    RibbonSection("Estilos de tabla") {
+        RibbonRow {
+            StylePill(host, "Cuadrícula", TableStyle.GRID)
+            StylePill(host, "Encabezado", TableStyle.HEADER_COLOR)
+            StylePill(host, "Filas alternas", TableStyle.BANDED)
+        }
+        RibbonRow {
+            StylePill(host, "Solo líneas", TableStyle.HORIZONTAL_LINES)
+            StylePill(host, "Sin bordes", TableStyle.NO_BORDERS)
+        }
+    }
+}
+
+@Composable
+private fun StylePill(host: EditorHost, label: String, style: TableStyle) {
+    RibbonPill(
+        label,
+        onClick = { host.run("table.style", CommandArgs.StyleChoice(style)) },
+        enabled = host.state("table.style").enabled,
+        description = "Estilo de tabla: $label",
+    )
+}
+
+@Composable
+private fun TableBordersSection(host: EditorHost) {
+    val ribbon = host.ui.ribbon
+    RibbonSection("Bordes de la selección") {
+        RibbonRow {
+            BorderPill(host, "Todos", BorderPreset.ALL)
+            BorderPill(host, "Ninguno", BorderPreset.NONE)
+            BorderPill(host, "Exteriores", BorderPreset.OUTER)
+            BorderPill(host, "Interiores", BorderPreset.INNER)
+        }
+        RibbonRow {
+            BorderPill(host, "Arriba", BorderPreset.TOP)
+            BorderPill(host, "Abajo", BorderPreset.BOTTOM)
+            BorderPill(host, "Izquierdo", BorderPreset.START)
+            BorderPill(host, "Derecho", BorderPreset.END)
+        }
+        RibbonRow {
+            RibbonPill("Simple", { ribbon.borderStyle = BorderStyle.SINGLE }, selected = ribbon.borderStyle == BorderStyle.SINGLE)
+            RibbonPill("Doble", { ribbon.borderStyle = BorderStyle.DOUBLE }, selected = ribbon.borderStyle == BorderStyle.DOUBLE)
+            RibbonPill("Guiones", { ribbon.borderStyle = BorderStyle.DASHED }, selected = ribbon.borderStyle == BorderStyle.DASHED)
+        }
+        RibbonRow {
+            for ((label, eighths) in BorderWidths) {
+                RibbonPill(label, { ribbon.borderEighths = eighths }, selected = ribbon.borderEighths == eighths)
+            }
+            RibbonPill(
+                "Color",
+                onClick = { ribbon.show(RibbonPage.BORDER_COLOR) },
+                icon = AmarantoIcons.Palette,
+            )
+        }
+    }
+}
+
+/** Grosores que se ofrecen, en octavos de punto: ½, 1, 2 y 3 pt. */
+private val BorderWidths = listOf("½ pt" to 4, "1 pt" to 8, "2 pt" to 16, "3 pt" to 24)
+
+@Composable
+private fun BorderPill(host: EditorHost, label: String, preset: BorderPreset) {
+    val ribbon = host.ui.ribbon
+    RibbonPill(
+        label,
+        onClick = {
+            val border = Border(ribbon.borderStyle, ribbon.borderEighths, ribbon.borderColor)
+            host.run("table.borderPreset", CommandArgs.BorderChoice(preset, border))
+        },
+        enabled = host.state("table.borderPreset").enabled,
+        description = "Bordes: $label",
+    )
 }
 
 @Composable

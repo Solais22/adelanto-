@@ -12,9 +12,11 @@ import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TableRow
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.list.AbstractNumbering
 import com.amaranto.core.model.list.ListLevel
@@ -59,7 +61,10 @@ object DocumentCodec {
 
     /** "AMRD". */
     private const val Magic = 0x414D5244
-    private const val Version = 1
+    private const val Version = 2
+
+    /** Versión del archivo que se está leyendo; cada lectura corre en un solo hilo. */
+    private val reading = ThreadLocal.withInitial { Version }
 
     /** Ningún texto ni lista de un documento real se acerca a este tamaño. */
     private const val MaxCount = 8_000_000
@@ -82,7 +87,12 @@ object DocumentCodec {
         if (version !in 1..Version) {
             throw UnreadableDocumentException("El documento es de una versión más nueva de la app")
         }
-        val document = stream.document()
+        reading.set(version)
+        val document = try {
+            stream.document()
+        } finally {
+            reading.remove()
+        }
         if (stream.read() != -1) throw UnreadableDocumentException("Sobran datos al final del documento")
         document
     } catch (error: UnreadableDocumentException) {
@@ -274,11 +284,13 @@ object DocumentCodec {
             writeBoolean(row.isHeader)
             writeInt(row.minHeight)
         }
+        enum(value.alignment)
     }
 
     private fun DataInputStream.table(): Table = Table(
         columnWidths = list { readInt() },
         rows = list { TableRow(cells = list { cell() }, isHeader = readBoolean(), minHeight = readInt()) },
+        alignment = if (reading.get() >= 2) enum<TableAlignment>() else TableAlignment.START,
     )
 
     private fun DataOutputStream.cell(value: TableCell) {
@@ -290,6 +302,7 @@ object DocumentCodec {
         border(value.borders.start)
         border(value.borders.end)
         int(value.shading)
+        enum(value.verticalAlign)
     }
 
     private fun DataInputStream.cell(): TableCell = TableCell(
@@ -298,6 +311,7 @@ object DocumentCodec {
         verticalMerge = enum<VerticalMerge>(),
         borders = CellBorders(border(), border(), border(), border()),
         shading = intOrNull(),
+        verticalAlign = if (reading.get() >= 2) enum<VerticalAlign>() else VerticalAlign.TOP,
     )
 
     /** Una celda no admite tablas: así un archivo dañado no puede anidar sin fin. */

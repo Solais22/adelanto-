@@ -11,9 +11,11 @@ import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TableRow
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.io.DocumentCodec
 import com.amaranto.core.model.list.ListKind
@@ -163,7 +165,7 @@ class RoundTripTest {
             rows = listOf(
                 TableRow(
                     listOf(
-                        TableCell(listOf(text("A")), verticalMerge = VerticalMerge.RESTART, shading = 0xFFEEEEEE.toInt()),
+                        TableCell(listOf(text("A")), verticalMerge = VerticalMerge.RESTART, shading = 0xFFEEEEEE.toInt(), verticalAlign = VerticalAlign.CENTER),
                         TableCell(listOf(text("B"), text("B2"), Paragraph()), gridSpan = 2),
                     ),
                     isHeader = true,
@@ -172,12 +174,13 @@ class RoundTripTest {
                 TableRow(
                     listOf(
                         TableCell(verticalMerge = VerticalMerge.CONTINUE),
-                        TableCell(borders = CellBorders.all(thick)),
+                        TableCell(borders = CellBorders.all(thick), verticalAlign = VerticalAlign.BOTTOM),
                         TableCell(borders = CellBorders.all(Border(BorderStyle.NONE, 4, null))),
                     ),
                 ),
                 TableRow(listOf(TableCell(borders = CellBorders(top = Border(BorderStyle.DASHED))), TableCell(), TableCell())),
             ),
+            alignment = TableAlignment.CENTER,
         )
         // Una tabla al principio, dos seguidas, una al final de una sección y otra al final.
         val document = Document(

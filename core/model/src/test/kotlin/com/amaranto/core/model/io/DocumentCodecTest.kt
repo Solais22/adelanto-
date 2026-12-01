@@ -11,9 +11,11 @@ import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TableRow
 import com.amaranto.core.model.block.TextWrap
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.list.ListKind
 import com.amaranto.core.model.list.Numbering
@@ -82,14 +84,15 @@ private fun richDocument(): Document {
         rows = listOf(
             TableRow(
                 cells = listOf(
-                    TableCell(listOf(paragraph, image), 1, VerticalMerge.RESTART, CellBorders.all(dashed), -1),
-                    TableCell(borders = CellBorders(dashed, Border(), Border(BorderStyle.NONE), Border(BorderStyle.DOUBLE))),
+                    TableCell(listOf(paragraph, image), 1, VerticalMerge.RESTART, CellBorders.all(dashed), -1, VerticalAlign.BOTTOM),
+                    TableCell(borders = CellBorders(dashed, Border(), Border(BorderStyle.NONE), Border(BorderStyle.DOUBLE)), verticalAlign = VerticalAlign.CENTER),
                 ),
                 isHeader = true,
                 minHeight = 440,
             ),
             TableRow(listOf(TableCell(verticalMerge = VerticalMerge.CONTINUE), TableCell())),
         ),
+        alignment = TableAlignment.END,
     )
     val (numbering, numId) = Numbering().addList(ListKind.BULLET)
     val (restarted, _) = numbering.restart(numId, 0, 5)
@@ -116,6 +119,14 @@ class DocumentCodecTest {
     fun todoElModeloSobreviveIdaYVuelta() {
         val document = richDocument()
         assertEquals(document, DocumentCodec.decode(DocumentCodec.encode(document)))
+    }
+
+    @Test
+    fun unArchivoDeLaVersionUnoSigueLeyendose() {
+        val bytes = DocumentCodec.encode(Document())
+        // Los 4 bytes siguientes a la marca son la versión.
+        bytes[7] = 1
+        assertEquals(Document(), DocumentCodec.decode(bytes))
     }
 
     @Test
@@ -178,8 +189,8 @@ class DocumentCodecTest {
     fun avisaCuandoElModeloCambia() {
         val expected = mapOf(
             Document::class.java to 4, Section::class.java to 4, PageSetup::class.java to 4,
-            Paragraph::class.java to 6, Run::class.java to 5, Table::class.java to 2,
-            TableRow::class.java to 3, TableCell::class.java to 5, Image::class.java to 7,
+            Paragraph::class.java to 6, Run::class.java to 5, Table::class.java to 3,
+            TableRow::class.java to 3, TableCell::class.java to 6, Image::class.java to 7,
             CharFormat::class.java to 9, ParagraphProperties::class.java to 9, Style::class.java to 7,
             StyleSheet::class.java to 3, Comment::class.java to 6, RunAnnotations::class.java to 4,
         )

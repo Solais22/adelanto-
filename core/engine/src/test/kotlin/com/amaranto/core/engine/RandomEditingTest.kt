@@ -5,6 +5,10 @@ import com.amaranto.core.engine.paragraph.SpecialIndent
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
+import com.amaranto.core.model.block.VerticalAlign
+import com.amaranto.core.model.edit.BorderPreset
+import com.amaranto.core.model.edit.TableStyle
 import com.amaranto.core.model.list.ListLabels
 import com.amaranto.core.model.page.Margins
 import com.amaranto.core.model.position.DocPosition
@@ -66,6 +70,10 @@ class RandomEditingTest {
                 mapOf(random.nextInt(0, 3) to random.nextInt(0, 900)),
             )
         }
+        "table.verticalAlign" -> CommandArgs.CellAlign(VerticalAlign.entries.random(random))
+        "table.alignment" -> CommandArgs.TableAlign(TableAlignment.entries.random(random))
+        "table.style" -> CommandArgs.StyleChoice(TableStyle.entries.random(random))
+        "table.borderPreset" -> CommandArgs.BorderChoice(BorderPreset.entries.random(random))
         "insert.image" -> CommandArgs.Picture(Image("m", 500, 500))
         "image.resize" -> CommandArgs.Size(200, 200)
         "layout.pageSize" -> CommandArgs.Size(random.nextInt(0, 20000), random.nextInt(0, 20000))

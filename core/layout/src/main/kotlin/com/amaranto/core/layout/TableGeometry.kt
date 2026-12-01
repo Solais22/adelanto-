@@ -1,6 +1,7 @@
 package com.amaranto.core.layout
 
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.edit.scaledTo
 import kotlin.math.abs
@@ -52,6 +53,18 @@ internal fun tableEdges(table: Table, left: Float, maxWidth: Float): List<Float>
     val widths = table.columnWidths.map { LayoutUnits.fromTwips(it) }
     val scale = minOf(1f, maxWidth / widths.sum())
     return widths.runningFold(0f) { sum, width -> sum + width * scale }.map { left + it }
+}
+
+/** Desplazamiento a la derecha de una tabla más estrecha que [maxWidth], según su posición. */
+internal fun tableOffset(table: Table, maxWidth: Float): Float {
+    val widths = table.columnWidths.map { LayoutUnits.fromTwips(it) }
+    val shown = widths.sum() * minOf(1f, maxWidth / widths.sum())
+    val free = maxOf(0f, maxWidth - shown)
+    return when (table.alignment) {
+        TableAlignment.START -> 0f
+        TableAlignment.CENTER -> free / 2
+        TableAlignment.END -> free
+    }
 }
 
 /** Dónde están las líneas, filas y puntos de arrastre de una tabla ya paginada. */
@@ -212,7 +225,7 @@ fun DocumentLayout.tableGeometry(blockIndex: Int): TableGeometry? {
         for (fragment in layout.fragments) {
             if (fragment is CellFragment && fragment.position.blockIndex == blockIndex) {
                 val row = fragment.position.cell?.row ?: continue
-                if (row in boxes.indices) boxes[row] = Box(page, fragment.bounds.top, fragment.bounds.bottom)
+                if (row in boxes.indices && boxes[row] == null) boxes[row] = Box(page, fragment.bounds.top, fragment.bounds.bottom)
                 continue
             }
             val position = when (fragment) {
@@ -222,7 +235,7 @@ fun DocumentLayout.tableGeometry(blockIndex: Int): TableGeometry? {
             } ?: continue
             val row = position.cell?.row ?: continue
             if (position.blockIndex != blockIndex) continue
-            val box = boxes.getOrNull(row) ?: continue
+            val box = boxes.getOrNull(row)?.takeIf { it.page == page } ?: continue
             box.content = maxOf(box.content, fragment.bounds.bottom - box.top)
         }
     }
@@ -232,6 +245,7 @@ fun DocumentLayout.tableGeometry(blockIndex: Int): TableGeometry? {
     }
     val section = document.sections[document.sectionIndexOf(blockIndex)]
     val setup = section.pageSetup
-    val edges = tableEdges(table, LayoutUnits.fromTwips(setup.margins.start), LayoutUnits.fromTwips(setup.contentWidth))
+    val contentWidth = LayoutUnits.fromTwips(setup.contentWidth)
+    val edges = tableEdges(table, LayoutUnits.fromTwips(setup.margins.start) + tableOffset(table, contentWidth), contentWidth)
     return TableGeometry(blockIndex, table, edges, rows, setup.contentWidth, LayoutUnits.fromTwips(setup.contentHeight))
 }

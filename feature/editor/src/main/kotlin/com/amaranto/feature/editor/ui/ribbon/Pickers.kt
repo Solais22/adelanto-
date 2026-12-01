@@ -100,6 +100,14 @@ internal fun CellShadingPage(host: EditorHost, onDone: () -> Unit) {
     }
 }
 
+@Composable
+internal fun BorderColorPage(host: EditorHost, onDone: () -> Unit) {
+    ColorGrid(Palettes.highlight + Palettes.page, current = null, noneValue = "none", automatic = "Automático") {
+        host.ui.ribbon.borderColor = it
+        onDone()
+    }
+}
+
 /** Escribe [text] donde está el cursor, como si se tecleara. */
 private fun EditorHost.type(text: String) {
     run("edit.insertText", CommandArgs.Text(text))

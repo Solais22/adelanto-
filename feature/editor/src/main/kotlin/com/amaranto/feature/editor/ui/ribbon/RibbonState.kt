@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.amaranto.core.model.block.BorderStyle
 
 /** Pestañas de la cinta. Las que aún no tienen ninguna función no se muestran. */
 enum class RibbonTab(val label: String) {
@@ -22,6 +23,7 @@ enum class RibbonPage(val title: String) {
     TEXT_COLOR("Color de letra"),
     HIGHLIGHT("Resaltado"),
     CELL_SHADING("Color de celda"),
+    BORDER_COLOR("Color de borde"),
     SYMBOLS("Símbolo"),
     DATE("Fecha y hora"),
 }
@@ -49,6 +51,13 @@ class RibbonState {
     var tableRows by mutableIntStateOf(DefaultTableSide)
 
     var tableColumns by mutableIntStateOf(DefaultTableSide)
+
+    /** Borde que se aplica con los botones de bordes de tabla. */
+    var borderStyle by mutableStateOf(BorderStyle.SINGLE)
+
+    var borderEighths by mutableIntStateOf(4)
+
+    var borderColor by mutableStateOf<Int?>(null)
 
     /** Tocar una pestaña la abre; tocar la que está abierta recoge el panel. */
     fun select(next: RibbonTab) {

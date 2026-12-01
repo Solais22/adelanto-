@@ -1,7 +1,12 @@
 package com.amaranto.core.engine.command
 
 import com.amaranto.core.model.block.Block
+import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.CellBorders
+import com.amaranto.core.model.block.TableAlignment
+import com.amaranto.core.model.block.VerticalAlign
+import com.amaranto.core.model.edit.BorderPreset
+import com.amaranto.core.model.edit.TableStyle
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.TextWrap
@@ -34,6 +39,10 @@ sealed interface CommandArgs {
     data class Cropping(val crop: Crop) : CommandArgs
     data class Wrapping(val wrap: TextWrap) : CommandArgs
     data class Borders(val borders: CellBorders) : CommandArgs
+    data class BorderChoice(val preset: BorderPreset, val border: Border = Border()) : CommandArgs
+    data class StyleChoice(val style: TableStyle) : CommandArgs
+    data class CellAlign(val align: VerticalAlign) : CommandArgs
+    data class TableAlign(val alignment: TableAlignment) : CommandArgs
     data class Page(val setup: PageSetup) : CommandArgs
     data class PageMargins(val margins: Margins) : CommandArgs
     data class StyleDefinition(val style: Style) : CommandArgs

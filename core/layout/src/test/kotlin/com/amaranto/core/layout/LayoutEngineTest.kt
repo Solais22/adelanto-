@@ -7,8 +7,10 @@ import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.TableCell
 import com.amaranto.core.model.block.TableRow
+import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.list.ListKind
 import com.amaranto.core.model.list.Numbering
@@ -236,5 +238,45 @@ class LayoutEngineTest {
         val bigger = plainStyles.copy(defaultCharFormat = StyleSheet.DEFAULT_CHAR.copy(fontSizeHalfPoints = 40))
         engine.layout(document.copy(styles = bigger))
         assertEquals(2, engine.measureCount)
+    }
+
+    @Test
+    fun `la posicion de la tabla la desplaza dentro del ancho de la pagina`() {
+        fun left(alignment: TableAlignment): Float {
+            val table = Table(listOf(1000), listOf(TableRow(listOf(TableCell(listOf(p("A")))))), alignment)
+            return layoutOf(documentOf(table)).pages[0].fragments.filterIsInstance<CellFragment>().first().bounds.left
+        }
+        val start = left(TableAlignment.START)
+        val center = left(TableAlignment.CENTER)
+        val end = left(TableAlignment.END)
+        assertTrue(center > start)
+        assertEquals(end - start, 2 * (center - start), 0.01f)
+    }
+
+    @Test
+    fun `el contenido se alinea arriba, al centro o abajo de la celda`() {
+        fun textTop(align: VerticalAlign): Float {
+            val row = TableRow(listOf(TableCell(listOf(p("A")), verticalAlign = align)), minHeight = 3000)
+            val layout = layoutOf(documentOf(Table(listOf(1000), listOf(row))))
+            return layout.pages[0].fragments.filterIsInstance<TextFragment>().first { it.text == "A" }.bounds.top
+        }
+        val top = textTop(VerticalAlign.TOP)
+        val center = textTop(VerticalAlign.CENTER)
+        val bottom = textTop(VerticalAlign.BOTTOM)
+        assertTrue(top < center && center < bottom)
+    }
+
+    @Test
+    fun `las filas de encabezado se repiten en cada pagina nueva`() {
+        val header = TableRow(listOf(TableCell(listOf(p("H"))), TableCell(listOf(p("H2")))), isHeader = true)
+        val row = TableRow(listOf(TableCell(listOf(p("x"))), TableCell(listOf(p("y")))))
+        val layout = layoutOf(documentOf(Table(listOf(2000, 2000), listOf(header, row, row, row, row, row))))
+        assertTrue(layout.pages.size >= 2)
+        layout.pages.drop(1).forEachIndexed { i, _ ->
+            assertEquals(listOf("H", "H2"), layout.bodyText(i + 1).take(2))
+        }
+        // Sin marcar como encabezado no se repite.
+        val plain = layoutOf(documentOf(Table(listOf(2000, 2000), listOf(header.copy(isHeader = false), row, row, row, row, row))))
+        assertEquals("x", plain.bodyText(1).first())
     }
 }
