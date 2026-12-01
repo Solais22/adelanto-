@@ -16,7 +16,7 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.Selection
 
-private enum class Decision { TAP, MOVE, CANCEL }
+private enum class Decision { TAP, MOVE, TABLE, CANCEL }
 
 /** Lo que señaló el primer toque de una serie, tal como estaba la hoja en ese momento. */
 private data class TapTarget(val position: DocPosition?, val onText: Boolean)
@@ -56,8 +56,8 @@ private class TapCounter {
 }
 
 /**
- * Gestos de la hoja: tocar (una, dos o tres veces), mantener presionado, arrastrar asas,
- * desplazar y pellizcar.
+ * Gestos de la hoja: tocar (una, dos o tres veces), mantener presionado, arrastrar asas y
+ * bordes de tabla, desplazar y pellizcar.
  *
  * [onLongPress] avisa para que el teléfono vibre.
  */
@@ -91,6 +91,17 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
             if (wasMoving) settle(viewport)
             return@awaitEachGesture
         }
+        // Un borde de tabla solo se arrastra si el dedo se mueve: tocarlo sigue siendo tocar el texto.
+        val table = if (follows) {
+            null
+        } else {
+            context.tableAt(
+                down.position,
+                offset = GlassTokens.Editor.TableDotOffset.toPx(),
+                dotReach = GlassTokens.Editor.TableDotTouch.toPx(),
+                lineReach = GlassTokens.Editor.TableLineTouch.toPx(),
+            )
+        }
 
         var released = down
         // withTimeoutOrNull devuelve null cuando se agota el tiempo: es una pulsación larga.
@@ -107,7 +118,8 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
                         change.consume()
                         Decision.TAP
                     }
-                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> Decision.MOVE
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop ->
+                        if (table?.accepts(change.position - down.position) == true) Decision.TABLE else Decision.MOVE
                     else -> null
                 }
             }
@@ -134,10 +146,16 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
                 taps.reset()
                 moveSheet(context, down)
             }
+            Decision.TABLE -> {
+                taps.reset()
+                table?.let { dragTable(context, down, it) }
+                if (wasMoving) settle(viewport)
+            }
             null -> {
                 taps.reset()
                 onLongPress()
-                longPress(context, down)
+                // Quien mantiene un punto de la tabla quiere arrastrarlo, no seleccionar texto.
+                if (table?.onDot == true) dragTable(context, down, table) else longPress(context, down)
                 if (wasMoving) settle(viewport)
             }
             Decision.CANCEL -> if (wasMoving) settle(viewport)
@@ -284,4 +302,31 @@ private suspend fun AwaitPointerEventScope.dragHandle(
     }
     // Tocar el asa del cursor sin moverla abre o cierra el menú.
     ui.menuVisible = if (!drag.moved && place.handle == Handle.CARET) !menuWasVisible else true
+}
+
+private suspend fun AwaitPointerEventScope.dragTable(
+    context: CanvasContext,
+    down: PointerInputChange,
+    drag: TableDrag,
+) {
+    val ui = context.ui
+    ui.menuVisible = false
+    ui.tableDrag = drag
+    var released = false
+    try {
+        while (!released) {
+            val event = awaitPointerEvent()
+            // Un segundo dedo cancela: sirve para arrepentirse.
+            if (event.changes.count { it.pressed } > 1) break
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            change.consume()
+            released = !change.pressed
+            val delta = change.position - down.position
+            // Soltar sin haberse movido no cambia nada.
+            if (delta.getDistance() > viewConfiguration.touchSlop) context.moveTableDrag(drag, delta)
+        }
+    } finally {
+        ui.tableDrag = null
+    }
+    if (released) context.finishTableDrag(drag)
 }

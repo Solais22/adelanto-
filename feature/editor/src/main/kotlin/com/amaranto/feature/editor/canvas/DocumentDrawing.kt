@@ -15,9 +15,11 @@ import com.amaranto.core.layout.BreakFragment
 import com.amaranto.core.layout.CellFragment
 import com.amaranto.core.layout.DocumentLayout
 import com.amaranto.core.layout.ImageFragment
+import com.amaranto.core.layout.LayoutPoint
 import com.amaranto.core.layout.LayoutRect
 import com.amaranto.core.layout.LayoutUnits
 import com.amaranto.core.layout.PageLayout
+import com.amaranto.core.layout.TableGrip
 import com.amaranto.core.layout.TextFragment
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
@@ -71,6 +73,8 @@ fun DrawScope.drawDocument(context: CanvasContext, layout: DocumentLayout, accen
         }
     }
 
+    drawTableControls(context, accent)
+
     if (selection.isCollapsed && caretOn) {
         context.caretOnScreen(selection.focus)?.let { (top, bottom) ->
             drawLine(accent, top, bottom, strokeWidth = GlassTokens.Editor.CaretWidth.toPx())
@@ -89,6 +93,83 @@ fun DrawScope.drawDocument(context: CanvasContext, layout: DocumentLayout, accen
             place.center,
             style = Stroke(GlassTokens.Editor.CaretWidth.toPx()),
         )
+    }
+}
+
+/**
+ * Los puntos de la tabla donde está el cursor: sobre cada línea vertical, junto a cada fila y
+ * en la esquina. Mientras se arrastra uno, se ve a trazos cómo va a quedar la tabla.
+ */
+private fun DrawScope.drawTableControls(context: CanvasContext, accent: Color) {
+    val viewport = context.viewport
+    val drag = context.ui.tableDrag
+    val geometry = drag?.geometry ?: context.activeTable() ?: return
+    val offset = viewport.toUnits(GlassTokens.Editor.TableDotOffset.toPx())
+    val radius = GlassTokens.Editor.TableDotRadius.toPx()
+    for (page in viewport.visiblePages()) {
+        if (page >= viewport.stack.count) break
+        if (drag != null) {
+            drawTableGuide(context, drag, page, accent)
+            continue
+        }
+        for ((grip, point) in geometry.dots(page, offset)) {
+            val center = viewport.toScreen(page, point.x, point.y)
+            drawTableDot(center, radius, accent, square = grip == TableGrip.Corner)
+        }
+    }
+}
+
+private fun DrawScope.drawTableGuide(context: CanvasContext, drag: TableDrag, page: Int, accent: Color) {
+    val rows = drag.geometry.rowsOn(page)
+    if (rows.isEmpty()) return
+    val viewport = context.viewport
+    val resize = drag.resize
+    val lines = rows.runningFold(rows.first().top) { y, box -> y + resize.heights[box.row] }
+    val left = resize.edges.first()
+    val right = resize.edges.last()
+    val stroke = GlassTokens.Editor.TableGuideStroke.toPx()
+    val dash = GlassTokens.Editor.TableGuideDash.toPx()
+    val effect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
+    fun guide(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(
+        accent,
+        viewport.toScreen(page, x1, y1),
+        viewport.toScreen(page, x2, y2),
+        strokeWidth = stroke,
+        pathEffect = effect,
+    )
+    for (x in resize.edges) guide(x, lines.first(), x, lines.last())
+    for (y in lines) guide(left, y, right, y)
+
+    // El punto que se arrastra acompaña a su línea.
+    val offset = viewport.toUnits(GlassTokens.Editor.TableDotOffset.toPx())
+    val radius = GlassTokens.Editor.TableDotRadius.toPx() * GlassTokens.Editor.TableDotGrabbed
+    val point = when (val grip = drag.grip) {
+        is TableGrip.Column -> LayoutPoint(resize.edges[grip.line], lines.first() - offset)
+        is TableGrip.Row -> {
+            val index = rows.indexOfFirst { it.row == grip.row }
+            if (index < 0) return
+            LayoutPoint(left - offset, lines[index + 1])
+        }
+        TableGrip.Corner -> {
+            if (rows.last().row != drag.geometry.table.rows.lastIndex) return
+            LayoutPoint(right + offset, lines.last() + offset)
+        }
+    }
+    val center = viewport.toScreen(page, point.x, point.y)
+    drawTableDot(center, radius, accent, square = drag.grip == TableGrip.Corner)
+}
+
+private fun DrawScope.drawTableDot(center: Offset, radius: Float, accent: Color, square: Boolean) {
+    val edge = Stroke(GlassTokens.Editor.TableGuideStroke.toPx())
+    if (square) {
+        val corner = Offset(center.x - radius, center.y - radius)
+        val size = Size(radius * 2, radius * 2)
+        val round = CornerRadius(radius / 2, radius / 2)
+        drawRoundRect(accent, corner, size, round)
+        drawRoundRect(GlassTokens.Colors.Paper, corner, size, round, style = edge)
+    } else {
+        drawCircle(accent, radius, center)
+        drawCircle(GlassTokens.Colors.Paper, radius, center, style = edge)
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.designsystem.motion.pressClickable
@@ -18,6 +19,7 @@ import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.ToggleState
+import com.amaranto.feature.editor.ui.CommandButton
 import com.amaranto.feature.editor.ui.EditorDialog
 import com.amaranto.feature.editor.ui.EditorHost
 
@@ -164,19 +166,71 @@ private fun TableGrid(ribbon: RibbonState) {
     }
 }
 
+/** Lo que se hace con la tabla donde está el cursor. */
 @Composable
 private fun TableToolsSection(host: EditorHost) {
-    RibbonSection("En la tabla") {
+    RibbonSection("Filas y columnas") {
         RibbonRow {
-            ActionPill(host, "table.insertRowBelow", "Fila debajo")
-            ActionPill(host, "table.insertColumnRight", "Columna a la derecha")
-            ActionPill(host, "table.deleteRow", "Eliminar fila")
-            ActionPill(host, "table.deleteColumn", "Eliminar columna")
-            ActionPill(host, "table.delete", "Eliminar tabla")
+            TableButton(host, "table.insertRowAbove", AmarantoIcons.TableRowAbove, "Insertar fila encima")
+            TableButton(host, "table.insertRowBelow", AmarantoIcons.TableRowBelow, "Insertar fila debajo")
+            TableButton(
+                host,
+                "table.insertColumnLeft",
+                AmarantoIcons.TableColumnLeft,
+                "Insertar columna a la izquierda",
+            )
+            TableButton(
+                host,
+                "table.insertColumnRight",
+                AmarantoIcons.TableColumnRight,
+                "Insertar columna a la derecha",
+            )
         }
         RibbonRow {
-            ActionPill(host, "table.mergeCells", "Combinar celdas")
-            ActionPill(host, "table.splitCell", "Dividir celda")
+            TableButton(host, "table.deleteRow", AmarantoIcons.TableDeleteRow, "Eliminar fila")
+            TableButton(host, "table.deleteColumn", AmarantoIcons.TableDeleteColumn, "Eliminar columna")
+            TableButton(host, "table.delete", AmarantoIcons.Trash, "Eliminar tabla")
+            RibbonDivider()
+            TableButton(host, "table.mergeCells", AmarantoIcons.MergeCells, "Combinar celdas")
+            TableButton(host, "table.splitCell", AmarantoIcons.SplitCell, "Dividir celda")
+        }
+    }
+    RibbonSection("Tamaño · arrastra los puntos de la tabla") {
+        RibbonRow {
+            RibbonPill(
+                "Ajustar al contenido",
+                onClick = {
+                    val shape = host.context.autofitShape()
+                    if (shape == null || !host.run("table.resize", shape)) {
+                        host.ui.notify("La tabla ya está ajustada a su contenido")
+                    }
+                },
+            )
+            ActionPill(host, "table.fitPage", "Ajustar a la página")
+        }
+        RibbonRow {
+            ActionPill(host, "table.distributeColumns", "Igualar columnas")
+            RibbonPill(
+                "Igualar filas",
+                onClick = {
+                    val shape = host.context.evenRowsShape()
+                    if (shape == null || !host.run("table.resize", shape)) {
+                        host.ui.notify("Las filas ya miden lo mismo")
+                    }
+                },
+            )
+        }
+    }
+    RibbonSection("Seleccionar") {
+        RibbonRow {
+            SelectPill(host, "table.selectCell", "Celda", "Seleccionar celda")
+            SelectPill(host, "table.selectRow", "Fila", "Seleccionar fila")
+            SelectPill(host, "table.selectColumn", "Columna", "Seleccionar columna")
+            SelectPill(host, "table.selectTable", "Tabla", "Seleccionar tabla")
+        }
+    }
+    RibbonSection("Celdas") {
+        RibbonRow {
             RibbonPill(
                 "Fila de encabezado",
                 onClick = { host.run("table.headerRow") },
@@ -191,4 +245,19 @@ private fun TableToolsSection(host: EditorHost) {
             )
         }
     }
+}
+
+@Composable
+private fun TableButton(host: EditorHost, command: String, icon: ImageVector, description: String) {
+    CommandButton(host.session, host.revision, command, icon, description, toggles = false)
+}
+
+@Composable
+private fun SelectPill(host: EditorHost, command: String, label: String, description: String) {
+    RibbonPill(
+        label,
+        onClick = { host.run(command) },
+        enabled = host.state(command).enabled,
+        description = description,
+    )
 }

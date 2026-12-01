@@ -17,6 +17,7 @@ import com.amaranto.core.engine.input.LineMove
 import com.amaranto.core.engine.input.LineNavigator
 import com.amaranto.core.layout.DocumentLayout
 import com.amaranto.core.layout.LayoutEngine
+import com.amaranto.core.layout.ParagraphMeasurer
 import com.amaranto.core.model.Document
 import com.amaranto.core.model.position.DocPosition
 import com.amaranto.data.documents.AutoSaver
@@ -91,6 +92,10 @@ class EditorViewModel @Inject constructor(
     private val engine = LayoutEngine(
         AndroidParagraphMeasurer(GlassTokens.Colors.PaperInk.toArgb(), context.resources),
     )
+
+    /** Para medir desde la pantalla: el de la paginación trabaja en su propio hilo. */
+    val screenMeasurer: ParagraphMeasurer =
+        AndroidParagraphMeasurer(GlassTokens.Colors.PaperInk.toArgb(), context.resources)
 
     /** Título del documento; vacío mientras se lee. */
     val title: StateFlow<String> = documents.documents

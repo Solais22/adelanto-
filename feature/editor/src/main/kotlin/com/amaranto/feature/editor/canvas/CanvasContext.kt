@@ -5,13 +5,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.input.EditorSession
 import com.amaranto.core.layout.DocumentLayout
+import com.amaranto.core.layout.ParagraphMeasurer
+import com.amaranto.core.layout.TableGeometry
+import com.amaranto.core.layout.TableGrip
 import com.amaranto.core.layout.TextFragment
 import com.amaranto.core.layout.TextRole
+import com.amaranto.core.layout.autofitWidths
+import com.amaranto.core.layout.tableGeometry
+import com.amaranto.core.model.edit.regionOf
 import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.Selection
 import com.amaranto.feature.editor.input.InputController
+import kotlin.math.abs
 
 enum class Handle { START, END, CARET }
 
@@ -32,6 +40,19 @@ class HandleDrag(
     var moved = false
 }
 
+/** El arrastre de un borde o de un punto de una tabla. [resize] es cómo quedaría al soltar. */
+@Stable
+class TableDrag(val geometry: TableGeometry, val grip: TableGrip, val onDot: Boolean) {
+    var resize by mutableStateOf(geometry.drag(grip, 0f, 0f))
+
+    /** Si un dedo que se movió [delta] quiere arrastrar la tabla y no desplazar la hoja. */
+    fun accepts(delta: Offset): Boolean = when (grip) {
+        is TableGrip.Column -> abs(delta.x) >= abs(delta.y)
+        is TableGrip.Row -> abs(delta.y) >= abs(delta.x)
+        TableGrip.Corner -> true
+    }
+}
+
 /** Lo que se muestra sobre la hoja además del texto. */
 @Stable
 class CanvasState {
@@ -44,6 +65,8 @@ class CanvasState {
     var magnifier by mutableStateOf(Offset.Unspecified)
 
     var drag by mutableStateOf<HandleDrag?>(null)
+
+    var tableDrag by mutableStateOf<TableDrag?>(null)
 }
 
 /** Reúne lo que necesitan los gestos y el dibujo de la hoja. */
@@ -52,9 +75,83 @@ class CanvasContext(
     val input: InputController,
     val viewport: ViewportState,
     val ui: CanvasState,
+    /** Mide desde la pantalla lo que hace falta para ajustar tablas. */
+    private val measurer: ParagraphMeasurer,
     /** La paginación más reciente. */
     val layout: () -> DocumentLayout?,
 ) {
+    private var measuredTable: Pair<DocumentLayout, TableGeometry>? = null
+
+    /** La tabla donde está el cursor, medida sobre la paginación actual. */
+    fun activeTable(): TableGeometry? {
+        val current = layout() ?: return null
+        val selection = session.state.selection
+        val block = selection.focus.blockIndex
+        if (selection.focus.cell == null || selection.anchor.cell == null || selection.anchor.blockIndex != block) {
+            return null
+        }
+        // Se pide en cada cuadro al desplazar: solo se mide al cambiar la paginación o la tabla.
+        measuredTable?.let { (from, geometry) -> if (from === current && geometry.blockIndex == block) return geometry }
+        return current.tableGeometry(block)?.also { measuredTable = current to it }
+    }
+
+    /**
+     * Lo que se puede arrastrar de la tabla activa al tocar en [touch]. Las distancias van en
+     * píxeles: [offset] separa los puntos de la tabla y los alcances dicen cuán cerca hay que tocar.
+     */
+    fun tableAt(touch: Offset, offset: Float, dotReach: Float, lineReach: Float): TableDrag? {
+        if (!viewport.ready) return null
+        val geometry = activeTable()?.takeIf(::isUpToDate) ?: return null
+        val point = viewport.toPage(touch)
+        val hit = geometry.hitAt(
+            point.page,
+            point.x,
+            point.y,
+            offset = viewport.toUnits(offset),
+            dotReach = viewport.toUnits(dotReach),
+            lineReach = viewport.toUnits(lineReach),
+        ) ?: return null
+        return TableDrag(geometry, hit.grip, hit.onDot)
+    }
+
+    /** Con la paginación atrasada las medidas serían las de antes. */
+    private fun isUpToDate(geometry: TableGeometry): Boolean {
+        val document = session.state.document
+        return geometry.blockIndex < document.blockCount && document.block(geometry.blockIndex) === geometry.table
+    }
+
+    /** [delta] es lo que se ha movido el dedo desde que tocó, en píxeles. */
+    fun moveTableDrag(drag: TableDrag, delta: Offset) {
+        drag.resize = drag.geometry.drag(drag.grip, viewport.toUnits(delta.x), viewport.toUnits(delta.y))
+    }
+
+    /** Aplica el arrastre de una vez, como un solo paso de deshacer. */
+    fun finishTableDrag(drag: TableDrag) {
+        val resize = drag.resize
+        val unchanged = resize.rowHeights.isEmpty() &&
+            resize.columnWidths == drag.geometry.drag(drag.grip, 0f, 0f).columnWidths
+        if (unchanged || !isUpToDate(drag.geometry)) return
+        if (session.state.selection.focus.blockIndex != drag.geometry.blockIndex) return
+        session.execute("table.resize", CommandArgs.TableShape(resize.columnWidths, resize.rowHeights))
+    }
+
+    /** Las medidas que ajustan la tabla activa a lo que contiene, o null fuera de una tabla. */
+    fun autofitShape(): CommandArgs.TableShape? {
+        val block = activeTable()?.blockIndex ?: return null
+        return autofitWidths(session.state.document, block, measurer)?.let { CommandArgs.TableShape(it) }
+    }
+
+    /** Las medidas que igualan las filas elegidas (con una sola, todas), o null si ya son iguales. */
+    fun evenRowsShape(): CommandArgs.TableShape? {
+        val geometry = activeTable()?.takeIf(::isUpToDate) ?: return null
+        val selection = session.state.selection
+        val from = selection.anchor.cell ?: return null
+        val to = selection.focus.cell ?: return null
+        val region = geometry.table.regionOf(from, to)
+        val rows = if (region.top == region.bottom) geometry.table.rows.indices else region.top..region.bottom
+        return geometry.distributedHeights(rows)?.let { CommandArgs.TableShape(geometry.table.columnWidths, it) }
+    }
+
     /** Posición del texto más cercana a un punto de la pantalla. */
     fun positionAt(screen: Offset): DocPosition? {
         val current = layout() ?: return null

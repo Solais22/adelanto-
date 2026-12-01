@@ -114,6 +114,12 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 | Píldora: color, resaltado, estilos, alineación y símbolo | Se despliegan encima sin cerrar el teclado |
 | Píldora: «Más herramientas» y «Tabla» | Se cierra el teclado y se abre la cinta |
 | Insertar > tocar la cuadrícula e «Insertar tabla» | Aparece la tabla; dentro de ella salen sus herramientas |
+| Con el cursor en una tabla, arrastrar un punto de arriba | Cambian los anchos; la tabla no se sale de la página |
+| Arrastrar un punto de la izquierda y el cuadro de la esquina | Cambian el alto de la fila y el tamaño de toda la tabla |
+| Deshacer después de arrastrar | Cada arrastre se deshace de una sola vez |
+| Deslizar el dedo hacia arriba sobre la tabla | La hoja se desplaza |
+| Insertar fila encima y columna a la izquierda; seleccionar columna | Se insertan en ese lado; se resalta la columna |
+| «Ajustar al contenido», «Ajustar a la página», «Igualar filas» | La tabla se acomoda al momento |
 | Disposición > márgenes, orientación y tamaño | La hoja cambia al momento |
 | Disposición > márgenes a medida, escribiendo «2,5» | Se acepta la coma decimal |
 | Diseño > juego de estilos y color de página | Cambian los títulos, la letra y el fondo |

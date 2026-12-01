@@ -60,7 +60,7 @@ Abre y guarda <code>.docx</code>, también con «Abrir con» desde otras apps. A
 <td valign="top">
 <img src="docs/portada/icono-tabla.svg" alt="" width="44"><br>
 <b>Tablas</b><br>
-Insértalas, agrega y quita filas y columnas, combina celdas y dales sombreado.
+Cambia su forma arrastrando con el dedo, agrega filas y columnas en cualquier lado, selecciona y combina celdas.
 </td>
 <td valign="top">
 <img src="docs/portada/icono-pagina.svg" alt="" width="44"><br>
@@ -98,7 +98,7 @@ La app no usa internet: no hay cuentas ni anuncios.
 
 | Orden | Entrega |
 |:---:|---|
-| 1 | **Tablas completas:** cambiar su forma con el dedo, insertar en cualquier lado, bordes y estilos |
+| 1 | **Tablas, apariencia y acomodo:** bordes, estilos, alineación en celdas, mover y ordenar |
 | 2 | **PDF:** exportar, compartir e imprimir |
 | 3 | **Imágenes:** verlas, insertarlas y acomodarlas |
 | 4 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |

@@ -227,7 +227,9 @@ private fun RevealCaret(context: CanvasContext, layout: State<DocumentLayout?>, 
             val current = now.layout
             if (onlyGrew || current == null) return@collect
             // Mientras un dedo arrastra, la hoja la mueve el arrastre.
-            if (context.ui.drag != null || context.ui.magnifier.isSpecified) return@collect
+            if (context.ui.drag != null || context.ui.tableDrag != null || context.ui.magnifier.isSpecified) {
+                return@collect
+            }
             val caret = current.caret(now.selection.focus) ?: return@collect
             // Abrir las herramientas encoge la hoja: quien estaba leyendo en otro sitio
             // no vuelve de golpe al cursor.

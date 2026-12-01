@@ -245,6 +245,16 @@ object GlassTokens {
         val AutoScrollEdge = 48.dp
         /** Avance máximo por cuadro al desplazar con una asa. */
         val AutoScrollStep = 12.dp
+        /** Puntos para arrastrar columnas, filas y la tabla entera: tamaño y separación. */
+        val TableDotRadius = 5.dp
+        val TableDotOffset = 12.dp
+        val TableDotTouch = 18.dp
+        /** Cuánto fuera de una línea de la tabla se puede tocar para arrastrarla. */
+        val TableLineTouch = 12.dp
+        val TableGuideStroke = 1.5.dp
+        val TableGuideDash = 5.dp
+        /** Cuánto crece el punto que se está arrastrando. */
+        const val TableDotGrabbed = 1.4f
         val RevealMargin = 32.dp
         val MagnifierWidth = 144.dp
         val MagnifierHeight = 56.dp

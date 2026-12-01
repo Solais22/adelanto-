@@ -435,6 +435,56 @@ object AmarantoIcons {
             moveTo(9f, 4f); lineTo(9f, 20f); moveTo(15f, 4f); lineTo(15f, 20f)
         }
     }
+    val TableRowAbove by lazy {
+        icon("TableRowAbove") {
+            roundRect(3f, 11f, 18f, 10f, 2f); moveTo(3f, 16f); lineTo(21f, 16f); moveTo(12f, 11f); lineTo(12f, 21f)
+            plus(12f, 5f)
+        }
+    }
+    val TableRowBelow by lazy {
+        icon("TableRowBelow") {
+            roundRect(3f, 3f, 18f, 10f, 2f); moveTo(3f, 8f); lineTo(21f, 8f); moveTo(12f, 3f); lineTo(12f, 13f)
+            plus(12f, 19f)
+        }
+    }
+    val TableColumnLeft by lazy {
+        icon("TableColumnLeft") {
+            roundRect(11f, 3f, 10f, 18f, 2f); moveTo(16f, 3f); lineTo(16f, 21f); moveTo(11f, 12f); lineTo(21f, 12f)
+            plus(5f, 12f)
+        }
+    }
+    val TableColumnRight by lazy {
+        icon("TableColumnRight") {
+            roundRect(3f, 3f, 10f, 18f, 2f); moveTo(8f, 3f); lineTo(8f, 21f); moveTo(3f, 12f); lineTo(13f, 12f)
+            plus(19f, 12f)
+        }
+    }
+    val TableDeleteRow by lazy {
+        icon("TableDeleteRow") {
+            roundRect(3f, 3f, 18f, 10f, 2f); moveTo(3f, 8f); lineTo(21f, 8f); moveTo(12f, 3f); lineTo(12f, 13f)
+            cross(12f, 19f)
+        }
+    }
+    val TableDeleteColumn by lazy {
+        icon("TableDeleteColumn") {
+            roundRect(3f, 3f, 10f, 18f, 2f); moveTo(8f, 3f); lineTo(8f, 21f); moveTo(3f, 12f); lineTo(13f, 12f)
+            cross(19f, 12f)
+        }
+    }
+    val MergeCells by lazy {
+        icon("MergeCells") {
+            roundRect(2.5f, 5f, 19f, 14f, 2.5f)
+            moveTo(5.5f, 12f); lineTo(10f, 12f); moveTo(8f, 9.5f); lineTo(10.5f, 12f); lineTo(8f, 14.5f)
+            moveTo(18.5f, 12f); lineTo(14f, 12f); moveTo(16f, 9.5f); lineTo(13.5f, 12f); lineTo(16f, 14.5f)
+        }
+    }
+    val SplitCell by lazy {
+        icon("SplitCell") {
+            roundRect(2.5f, 5f, 19f, 14f, 2.5f); moveTo(12f, 5f); lineTo(12f, 19f)
+            moveTo(9.5f, 12f); lineTo(5.5f, 12f); moveTo(7.5f, 9.5f); lineTo(5f, 12f); lineTo(7.5f, 14.5f)
+            moveTo(14.5f, 12f); lineTo(18.5f, 12f); moveTo(16.5f, 9.5f); lineTo(19f, 12f); lineTo(16.5f, 14.5f)
+        }
+    }
     val PageBreak by lazy {
         icon("PageBreak") {
             moveTo(5f, 8f); lineTo(5f, 3.5f); lineTo(19f, 3.5f); lineTo(19f, 8f)
@@ -493,6 +543,16 @@ private fun icon(name: String, filled: Boolean = false, draw: PathBuilder.() -> 
         strokeLineJoin = StrokeJoin.Round,
         pathBuilder = draw,
     ).build()
+
+private fun PathBuilder.plus(cx: Float, cy: Float) {
+    moveTo(cx - 2.5f, cy); lineTo(cx + 2.5f, cy)
+    moveTo(cx, cy - 2.5f); lineTo(cx, cy + 2.5f)
+}
+
+private fun PathBuilder.cross(cx: Float, cy: Float) {
+    moveTo(cx - 2.2f, cy - 2.2f); lineTo(cx + 2.2f, cy + 2.2f)
+    moveTo(cx + 2.2f, cy - 2.2f); lineTo(cx - 2.2f, cy + 2.2f)
+}
 
 private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
     moveTo(cx - r, cy)

@@ -9,6 +9,7 @@ no juzga cómo se ve la app.
 import io
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -186,6 +187,7 @@ def main(apk, signed_apk=None):
     show("Papelera tras restaurar")
 
     word_tour()
+    table_tour()
     if signed_apk:
         signed_check(signed_apk)
     print("TODO CORRECTO")
@@ -358,6 +360,94 @@ def signed_check(apk):
     find("Guardado")
     show("APK firmado")
     print("APK firmado: correcto")
+
+
+def saved_bytes(name):
+    command = ["adb", "exec-out", "run-as", PACKAGE, "cat", f"files/documentos/{name}"]
+    return subprocess.run(command, capture_output=True, timeout=180, check=True).stdout
+
+
+def table_widths(data, columns):
+    """Anchos, en twips, de la primera tabla guardada con [columns] columnas."""
+    # En el archivo: la marca de tabla (2), el número de columnas y sus anchos.
+    mark = b"\x02" + struct.pack(">i", columns)
+    for match in re.finditer(re.escape(mark), data):
+        chunk = data[match.end():match.end() + 4 * columns]
+        if len(chunk) < 4 * columns:
+            continue
+        widths = list(struct.unpack(f">{columns}i", chunk))
+        if all(100 < width < 20000 for width in widths):
+            return widths
+    raise AssertionError(f"No hay una tabla de {columns} columnas en el archivo")
+
+
+def drag(start, end):
+    points = [str(round(value)) for value in (*start, *end)]
+    adb("shell", "input", "swipe", *points, "600")
+    time.sleep(5)
+
+
+def table_tour():
+    """Insertar una tabla, añadirle filas y columnas y cambiarle la forma con el dedo."""
+    adb("shell", "am", "force-stop", PACKAGE)
+    start()
+    before = set(saved_files())
+    tap("En blanco")
+    time.sleep(3)
+    tap("Insertar")
+    tap("Insertar tabla")
+    alive("al insertar una tabla")
+    show("Tabla recién insertada")
+    tap("Insertar fila debajo")
+    tap("Insertar columna a la derecha")
+    alive("al añadir filas y columnas")
+    # Se cierra el panel para dejar la hoja libre.
+    tap("Insertar")
+    time.sleep(5)
+    created = set(saved_files()) - before
+    assert len(created) == 1, f"Se esperaba un documento nuevo: {created}"
+    name = created.pop()
+    widths = table_widths(saved_bytes(name), 4)
+    print("Columnas:", widths)
+    assert sum(widths) == 9360, f"La tabla se salió de la página: {widths}"
+
+    # Dónde quedan los puntos: la hoja (carta) ocupa el ancho con 4 dp a cada lado; sus
+    # márgenes miden 1440 twips y los puntos están a 12 dp de la tabla.
+    left, top, right, _ = find("Hoja del documento")
+    density = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    pixels = (right - left - 8 * density) / 12240  # píxeles por twip
+    table_x = left + 4 * density + 1440 * pixels
+    table_y = top + 4 * density + 1440 * pixels
+
+    # La línea entre la segunda y la tercera columna, 1000 twips a la derecha.
+    line = table_x + (widths[0] + widths[1]) * pixels
+    dot = (line, table_y - 12 * density)
+    drag(dot, (line + 1000 * pixels, dot[1]))
+    alive("al arrastrar una columna")
+    show("Columna arrastrada")
+    moved = table_widths(saved_bytes(name), 4)
+    print("Columnas tras arrastrar:", moved)
+    assert moved[1] > widths[1] + 700 and moved[2] < widths[2] - 700, "La columna no se movió"
+    assert sum(moved) == 9360 and moved[0] == widths[0] and moved[3] == widths[3]
+
+    # El borde inferior de la primera fila (440 twips), hacia abajo.
+    new_height = b"\x00" + struct.pack(">i", 440)
+    rows = saved_bytes(name).count(new_height)
+    dot = (table_x - 12 * density, table_y + 440 * pixels)
+    drag(dot, (dot[0], dot[1] + 1000 * pixels))
+    alive("al arrastrar una fila")
+    show("Fila arrastrada")
+    after = saved_bytes(name).count(new_height)
+    assert after == rows - 1, f"La fila no cambió de alto: {rows} -> {after}"
+
+    # Cada arrastre se deshace de un solo paso.
+    tap("Deshacer")
+    time.sleep(4)
+    assert saved_bytes(name).count(new_height) == rows, "Deshacer no devolvió el alto"
+    tap("Deshacer")
+    time.sleep(4)
+    assert table_widths(saved_bytes(name), 4) == widths, "Deshacer no devolvió los anchos"
+    print("Tablas: correcto")
 
 
 def has(label):
