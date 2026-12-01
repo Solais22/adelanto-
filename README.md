@@ -13,6 +13,21 @@
 textos de escritorio, una cinta de herramientas pensada para los dedos y una interfaz de vidrio.
 Está en desarrollo: ya sirve para escribir y dar formato, y todavía le faltan funciones.
 
+## Así se ve
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/capturas/inicio.png" alt="Pantalla de inicio con el documento sugerido y las plantillas"></td>
+<td width="33%" align="center"><img src="docs/capturas/biblioteca.png" alt="Biblioteca «Mis documentos»"></td>
+<td width="33%" align="center"><img src="docs/capturas/editor.png" alt="Editor con la hoja y la pestaña Diseño"></td>
+</tr>
+<tr>
+<td align="center"><b>Inicio</b></td>
+<td align="center"><b>Biblioteca</b></td>
+<td align="center"><b>Editor</b></td>
+</tr>
+</table>
+
 ## Lo que ya hace
 
 <table>
