@@ -119,7 +119,11 @@ def main(apk, signed_apk=None):
         alive(f"en la pestaña {tab}")
         show(f"Pestaña {tab}")
         if tab == "Inicio":
-            # Los botones de solo icono se anuncian con su nombre.
+            # En esta pantalla quedan más abajo: se desliza el panel. Los botones de solo
+            # icono se anuncian con su nombre.
+            adb("shell", "input", "swipe", "540", "2150", "540", "1750", "400")
+            time.sleep(2)
+            show("Inicio desplazado")
             for name in ("Cambiar a mayúsculas", "Cambiar a minúsculas", "Mayúscula en cada palabra"):
                 find(name)
     tap("Diseño")
