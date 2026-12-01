@@ -341,6 +341,24 @@ object AmarantoIcons {
             moveTo(16f, 15f); curveTo(17f, 13f, 21f, 14f, 19.5f, 16.5f); lineTo(16f, 20f); lineTo(20.5f, 20f)
         }
     }
+    val Uppercase by lazy {
+        icon("Uppercase") {
+            moveTo(2.5f, 18f); lineTo(6.25f, 6f); lineTo(10f, 18f); moveTo(3.9f, 13.5f); lineTo(8.6f, 13.5f)
+            moveTo(14f, 18f); lineTo(17.75f, 6f); lineTo(21.5f, 18f); moveTo(15.4f, 13.5f); lineTo(20.1f, 13.5f)
+        }
+    }
+    val Lowercase by lazy {
+        icon("Lowercase") {
+            circle(6.25f, 14.5f, 3.5f); moveTo(9.75f, 11f); lineTo(9.75f, 18f)
+            circle(17.25f, 14.5f, 3.5f); moveTo(20.75f, 11f); lineTo(20.75f, 18f)
+        }
+    }
+    val Capitalize by lazy {
+        icon("Capitalize") {
+            moveTo(2.5f, 18f); lineTo(7.25f, 6f); lineTo(12f, 18f); moveTo(4.4f, 13.5f); lineTo(10.1f, 13.5f)
+            circle(17.75f, 14.5f, 3.5f); moveTo(21.25f, 11f); lineTo(21.25f, 18f)
+        }
+    }
     val TextColor by lazy {
         icon("TextColor") {
             moveTo(6.5f, 16f); lineTo(12f, 3.5f); lineTo(17.5f, 16f)

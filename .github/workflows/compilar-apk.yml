@@ -1,5 +1,9 @@
-# Compila el APK de depuración y ejecuta las pruebas en un servidor de GitHub.
+# Compila la app, la firma, ejecuta las pruebas y publica la versión en un servidor de GitHub.
 # Se lanza al subir cambios o a mano (pestaña Actions > "Compilar APK" > Run workflow).
+#
+# Firma: el secreto FIRMA_AMARANTO contiene "contraseña:clave en base64" (un archivo PKCS12 con
+# el alias "amaranto"). Sin el secreto se firma con una clave temporal, solo para probar que todo
+# funciona, y no se publica nada.
 name: Compilar APK
 
 on:
@@ -13,6 +17,10 @@ jobs:
   compilar:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      firma_fija: ${{ steps.firma.outputs.fija }}
+      artefacto: ${{ steps.firma.outputs.artefacto }}
     steps:
       - name: Descargar el código
         uses: actions/checkout@v7
@@ -32,17 +40,93 @@ jobs:
       - name: Aceptar las licencias del SDK de Android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Compilar el APK y ejecutar las pruebas
+      - name: Leer el número de versión
+        id: version
+        shell: bash
+        run: |
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Preparar la firma
+        id: firma
+        shell: bash
+        env:
+          FIRMA: ${{ secrets.FIRMA_AMARANTO }}
+        run: |
+          llave="$RUNNER_TEMP/amaranto.p12"
+          # Se ignoran espacios y saltos de línea que se cuelen al pegar el secreto.
+          firma="$(printf '%s' "$FIRMA" | tr -d '[:space:]')"
+          if [ -n "$firma" ]; then
+            clave="${firma%%:*}"
+            echo "::add-mask::$clave"
+            printf '%s' "${firma#*:}" | base64 -d > "$llave"
+            echo "fija=true" >> "$GITHUB_OUTPUT"
+            echo "artefacto=Amaranto-apk" >> "$GITHUB_OUTPUT"
+          else
+            clave="$(openssl rand -hex 16)"
+            echo "::add-mask::$clave"
+            keytool -genkeypair -keystore "$llave" -storetype PKCS12 -storepass "$clave" -keypass "$clave" \
+              -alias amaranto -keyalg RSA -keysize 3072 -validity 30 -dname "CN=Prueba temporal"
+            echo "fija=false" >> "$GITHUB_OUTPUT"
+            echo "artefacto=Amaranto-apk-firma-temporal" >> "$GITHUB_OUTPUT"
+            echo "::warning::Falta el secreto FIRMA_AMARANTO: este APK usa una clave temporal y no se publica."
+          fi
+          keytool -list -keystore "$llave" -storepass "$clave" -alias amaranto > /dev/null
+          echo "AMARANTO_LLAVE=$llave" >> "$GITHUB_ENV"
+          echo "AMARANTO_CLAVE=$clave" >> "$GITHUB_ENV"
+
+      - name: Compilar los APK y ejecutar las pruebas
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test :core:docx:test \
+          ./gradlew assembleDebug assembleRelease testDebugUnitTest \
+            :core:model:test :core:engine:test :core:layout:test :core:docx:test \
             --continue --warning-mode all --stacktrace 2>&1 | tee registro.txt
 
-      - name: Guardar el APK
+      - name: Comprobar la firma del APK
+        shell: bash
+        env:
+          FIJA: ${{ steps.firma.outputs.fija }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          herramientas="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$herramientas/apksigner" verify --print-certs "$apk" | tee firma.txt
+          "$herramientas/aapt2" dump permissions "$apk"
+          if "$herramientas/aapt2" dump badging "$apk" | grep -q application-debuggable; then
+            echo "::error::El APK de publicación permite depuración."
+            exit 1
+          fi
+          # La huella es pública. Si el secreto se cambia por otra clave, los teléfonos ya no
+          # podrían actualizar la app, así que se detiene aquí.
+          huella="$(grep -m1 'SHA-256 digest' firma.txt | awk '{print $NF}')"
+          test -n "$huella"
+          echo "Huella del certificado: $huella"
+          if [ "$FIJA" = true ]; then
+            test "$huella" = "$(tr -d '[:space:]' < tools/huella-firma.txt)" || {
+              echo "::error::La clave del secreto no es la de Amaranto (ver tools/huella-firma.txt)."
+              exit 1
+            }
+          fi
+          mkdir -p salida
+          cp "$apk" "salida/Amaranto-$VERSION.apk"
+
+      - name: Borrar la clave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/amaranto.p12"
+
+      - name: Guardar el APK firmado
         uses: actions/upload-artifact@v7
         with:
-          name: Amaranto-apk
+          name: ${{ steps.firma.outputs.artefacto }}
+          path: salida/*.apk
+          if-no-files-found: error
+
+      - name: Guardar el APK de pruebas
+        uses: actions/upload-artifact@v7
+        with:
+          name: Amaranto-apk-pruebas
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -65,11 +149,17 @@ jobs:
       - name: Descargar el código
         uses: actions/checkout@v7
 
-      - name: Descargar el APK
+      - name: Descargar el APK de pruebas
         uses: actions/download-artifact@v8
         with:
-          name: Amaranto-apk
+          name: Amaranto-apk-pruebas
           path: apk
+
+      - name: Descargar el APK firmado
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.compilar.outputs.artefacto }}
+          path: firmado
 
       - name: Permitir la aceleración del emulador
         run: |
@@ -83,4 +173,39 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
-          script: python3 tools/probar_en_emulador.py apk/app-debug.apk
+          script: python3 tools/probar_en_emulador.py apk/app-debug.apk firmado/Amaranto-${{ needs.compilar.outputs.version }}.apk
+
+  # Publica la versión en "Releases": solo desde main, con la clave de Amaranto, después de las
+  # pruebas y una sola vez por número de versión.
+  publicar:
+    needs: [compilar, emulador]
+    if: github.ref == 'refs/heads/main' && needs.compilar.outputs.firma_fija == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Descargar el APK firmado
+        uses: actions/download-artifact@v8
+        with:
+          name: Amaranto-apk
+          path: firmado
+
+      - name: Publicar la versión
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.compilar.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "La versión $VERSION ya está publicada."
+            exit 0
+          fi
+          # Las imágenes de las notas necesitan la dirección completa del repositorio.
+          sed "s|{{REPO}}|$GITHUB_REPOSITORY|g" "docs/versiones/$VERSION.md" > notas.md
+          titulo="$(sed -n 's/^<!-- titulo: \(.*\) -->$/\1/p' notas.md)"
+          gh release create "v$VERSION" "firmado/Amaranto-$VERSION.apk" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "${titulo:-Amaranto $VERSION}" --notes-file notas.md

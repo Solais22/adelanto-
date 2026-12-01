@@ -1,257 +1,129 @@
-# Amaranto · Etapa 2.4 (parte 2: Word)
+<p align="center">
+  <img src="docs/portada/banner.svg" alt="Amaranto, editor de documentos para Android" width="100%">
+</p>
 
-Editor de documentos para Android con interfaz de vidrio. Se escribe en la hoja, con zoom,
-selección y teclado en pantalla o físico, y se da formato con la cinta de herramientas.
+<p align="center">
+  <a href="../../releases/latest"><img src="docs/portada/boton-descargar.svg" alt="Descargar el APK" height="36"></a>
+  <img src="docs/portada/etiqueta-android.svg" alt="Android 8.0 o posterior" height="36">
+  <img src="docs/portada/etiqueta-kotlin.svg" alt="Kotlin y Jetpack Compose" height="36">
+  <img src="docs/portada/etiqueta-idioma.svg" alt="En español" height="36">
+</p>
 
-> El proyecto compila, pasa sus pruebas y supera un recorrido en un emulador en GitHub Actions.
-> Ya abre y guarda archivos de Word; **eso todavía no se ha probado en un teléfono real ni con
-> Microsoft Word**. Ver "Comprobado y por comprobar".
+**Amaranto** es un editor de documentos para el teléfono, con hojas como las de un procesador de
+textos de escritorio, una cinta de herramientas pensada para los dedos y una interfaz de vidrio.
+Está en desarrollo: ya sirve para escribir y dar formato, y todavía le faltan funciones.
 
-## Módulos
+## Lo que ya hace
 
-```
-app/                    actividad, navegación, barras flotantes, transición al editor
-core/model/             documento inmutable (Kotlin puro)
-core/engine/            Editor, comandos, historial y sesión de teclado (Kotlin puro)
-core/layout/            paginación, posiciones y cuentas del zoom (Kotlin puro)
-core/docx/              lectura y escritura de archivos de Word (Kotlin puro)
-core/designsystem/      tokens, tema, vidrio, rebote, componentes e iconos
-core/ui/                piezas que unen datos y diseño (filas de documento, pestañas)
-data/                   documentos guardados (Room y archivos) y preferencias (DataStore)
-feature/home/           Inicio
-feature/library/        Biblioteca
-feature/templates/      Plantillas
-feature/settings/       Ajustes, Apariencia, Edición, Acerca de y laboratorio (solo debug)
-feature/editor/         hoja, gestos, teclado, cinta, píldora del teclado y búsqueda
-build-logic/            complementos de convención
-gradle/libs.versions.toml
-.github/workflows/      compilación del APK en GitHub
-tools/verificar.sh      compila y prueba sin Gradle la lógica que no usa Android
-tools/probar_en_emulador.py   recorre la app en un emulador
-```
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/portada/icono-escribir.svg" alt="" width="44"><br>
+<b>Escribe en la hoja</b><br>
+Páginas reales, zoom de 25 % a 500 %, selección con asas y teclado en pantalla o físico.
+</td>
+<td width="50%" valign="top">
+<img src="docs/portada/icono-letra.svg" alt="" width="44"><br>
+<b>Formato de letra</b><br>
+Fuente, tamaño, color, resaltado, estilos, mayúsculas y copiar formato.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/portada/icono-parrafo.svg" alt="" width="44"><br>
+<b>Párrafos y listas</b><br>
+Alineación, sangrías, interlineado, espaciado, viñetas, números y letras.
+</td>
+<td valign="top">
+<img src="docs/portada/icono-word.svg" alt="" width="44"><br>
+<b>Archivos de Word</b><br>
+Abre y guarda <code>.docx</code>, también con «Abrir con» desde otras apps. Avisa lo que no conserva.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/portada/icono-tabla.svg" alt="" width="44"><br>
+<b>Tablas</b><br>
+Insértalas, agrega y quita filas y columnas, combina celdas y dales sombreado.
+</td>
+<td valign="top">
+<img src="docs/portada/icono-pagina.svg" alt="" width="44"><br>
+<b>La hoja a tu medida</b><br>
+Tamaño, orientación, márgenes, color de página, encabezado, pie y número de página.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/portada/icono-buscar.svg" alt="" width="44"><br>
+<b>Buscar y contar</b><br>
+Buscar y reemplazar, y conteo de palabras, caracteres, párrafos y páginas.
+</td>
+<td valign="top">
+<img src="docs/portada/icono-guardado.svg" alt="" width="44"><br>
+<b>Guardado automático</b><br>
+Biblioteca con favoritos y papelera, y deshacer y rehacer mientras escribes.
+</td>
+</tr>
+<tr>
+<td valign="top">
+<img src="docs/portada/icono-apariencia.svg" alt="" width="44"><br>
+<b>A tu gusto</b><br>
+Vidrio o Material, claro u oscuro, color de acento, transparencia, velocidad y rebote.
+</td>
+<td valign="top">
+<img src="docs/portada/icono-privacidad.svg" alt="" width="44"><br>
+<b>Sin conexión</b><br>
+La app no usa internet: no hay cuentas ni anuncios.
+</td>
+</tr>
+</table>
 
-## Obtener el APK
+## Lo que viene
 
-### Con GitHub (sin computadora potente)
+| Orden | Entrega |
+|:---:|---|
+| 1 | **Tablas completas:** cambiar su forma con el dedo, insertar en cualquier lado, bordes y estilos |
+| 2 | **PDF:** exportar, compartir e imprimir |
+| 3 | **Imágenes:** verlas, insertarlas y acomodarlas |
+| 4 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |
+| 5 | **Rediseño visual:** color guinda y tema claro |
 
-1. Crea un repositorio en GitHub y sube **el contenido** de esta carpeta a la raíz, incluida la
-   carpeta oculta `.github`.
-2. Abre la pestaña **Actions** y entra en "Compilar APK". Se ejecuta al subir cambios; también
-   puedes pulsar **Run workflow**.
-3. Al terminar, descarga **Amaranto-apk** (un `.zip` con `app-debug.apk`) e instálalo en el
-   teléfono. Android pedirá permiso para instalar apps de origen desconocido.
-4. Si falla, descarga **registro-de-compilacion** y compártelo para corregir los errores.
+## Instalar
 
-### Con Android Studio
+1. Abre [la última versión](../../releases/latest) en el teléfono y descarga el archivo `.apk`.
+2. Ábrelo. Android pedirá permiso para instalar apps de ese origen.
+3. Para actualizar, instala el nuevo `.apk` encima: tus documentos se conservan.
 
-Abre la carpeta, espera la sincronización y ejecuta la app. Necesitas una versión compatible con
-Android Gradle Plugin 9.5 y el SDK 37.1. Por terminal:
+## Preguntas frecuentes
 
-```
-./gradlew assembleDebug testDebugUnitTest :core:model:test :core:engine:test :core:layout:test :core:docx:test
-```
+**¿Es Microsoft Word?**
+No. Es un proyecto independiente, sin relación con Microsoft. Word es una marca de Microsoft.
 
-El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para actualizar también el
-`.jar` del wrapper: `./gradlew wrapper`.
+**¿Mi archivo de Word se verá igual?**
+No siempre. El texto y gran parte del formato se conservan; las notas al pie, las formas y otros
+elementos todavía no. Al abrirlo, la app dice cuáles. Trabaja sobre una copia y el original no cambia.
 
-## Qué probar en el teléfono
+**¿Dónde se guardan mis documentos?**
+Dentro de la app, en tu teléfono. Si la desinstalas se borran: guarda antes una copia como Word.
 
-### Word (etapa 2.4, parte 2)
+**Tengo una versión de prueba anterior y no deja actualizar.**
+Se firmaba con otra clave. Guarda tus documentos como Word, desinstálala e instala la nueva. Solo
+pasa esa vez.
 
-| Prueba | Resultado esperado |
-|---|---|
-| Inicio > Menú > Abrir un archivo de Word | Se abre una copia en el editor |
-| Abrir un archivo con cosas que Amaranto no admite | Un aviso dice cuáles |
-| En WhatsApp, Drive o el correo: Abrir con > Amaranto | Se abre en la app |
-| Editor > Más opciones > Guardar como Word | Eliges carpeta y aparece «Guardado como Word» |
-| Abrir ese archivo en Word o en otra app | Se ve el texto con su formato |
-| Biblioteca > mantener presionado > Guardar como Word | Igual, sin abrir el documento |
+**¿Hay versión para computadora?**
+Todavía no. Primero va Android.
 
-### Guardado (etapa 2.4, parte 1)
+## Desarrollo
 
-| Prueba | Resultado esperado |
-|---|---|
-| Abrir la app recién instalada | Está vacía y lo dice |
-| Crear un documento y escribir | Arriba pasa de «Sin guardar» a «Guardado» |
-| Cerrar la app desde recientes y volver a abrirla | El documento y su texto siguen ahí |
-| Tocar el nombre del documento arriba | Se puede cambiar |
-| Biblioteca > mantener presionado > Mover a la papelera | Aparece «Deshacer»; después está en el filtro «Papelera» |
-| En la papelera, tocar un documento | Permite restaurar, o eliminar para siempre con confirmación |
+Escrito en Kotlin con Jetpack Compose. La estructura, la compilación, la firma y las pruebas están
+en [docs/DESARROLLO.md](docs/DESARROLLO.md).
 
-### Correcciones tras la primera prueba
+## Créditos
 
-| Prueba | Resultado esperado |
-|---|---|
-| Escribir «SECCIÓN», «cómo estás tú» y ponerlo en negrita | Todas las letras iguales, y la negrita se ve |
-| Dos toques sobre una palabra, con el teclado cerrado y abierto | La palabra queda seleccionada |
-| Dos toques en el margen | Alterna entre la hoja completa y el texto a todo el ancho |
-| Pellizcar hasta casi el ancho de la pantalla y soltar | La hoja queda ajustada exactamente |
-| Abrir un documento | La hoja llega a los bordes, sin marco |
-| Mantener presionado un icono | Sale un cuadrito con su nombre |
-| Abrir Inicio | Fuente, tamaño, colores y B I U S se ven sin desplazar |
-| Insertar una tabla de 4 × 7 y tocar una celda | Se escribe dentro de la celda |
-| Con el teclado abierto, abrir color de letra | Los colores salen en una fila y el menú no los tapa |
+- Las funciones toman como referencia a [WordCraft](https://github.com/storytold/wordcraft). El
+  código de Amaranto es propio.
+- Letras [Carlito](https://github.com/googlefonts/carlito),
+  [Arimo](https://github.com/googlefonts/arimo) e [Inter](https://github.com/rsms/inter), con la
+  licencia SIL Open Font 1.1 ([textos](licencias)).
 
-### Cinta de herramientas (etapa 2.3)
-
-| Prueba | Resultado esperado |
-|---|---|
-| Tocar una pestaña y volver a tocarla | El panel se abre y se recoge |
-| Seleccionar texto y usar Inicio | El formato se aplica y los botones muestran lo que está puesto |
-| Con el teclado abierto, deslizar la píldora | Pasan las páginas de herramientas |
-| Píldora: color, resaltado, estilos, alineación y símbolo | Se despliegan encima sin cerrar el teclado |
-| Píldora: «Más herramientas» y «Tabla» | Se cierra el teclado y se abre la cinta |
-| Insertar > tocar la cuadrícula e «Insertar tabla» | Aparece la tabla; dentro de ella salen sus herramientas |
-| Disposición > márgenes, orientación y tamaño | La hoja cambia al momento |
-| Disposición > márgenes a medida, escribiendo «2,5» | Se acepta la coma decimal |
-| Diseño > juego de estilos y color de página | Cambian los títulos, la letra y el fondo |
-| Vista > deslizador y botones de zoom | De 25 % a 500 % |
-| Barra superior > buscar, y luego «Reemplazar…» | Reemplaza una coincidencia o todas |
-| Atrás con herramientas abiertas | Cierra una cosa cada vez antes de salir |
-
-### Editor (etapa 2.2)
-
-| Prueba | Resultado esperado |
-|---|---|
-| Tocar el texto | Aparecen cursor, asa y teclado; la píldora queda sobre el teclado |
-| Escribir con Gboard: autocorrección, deslizar y dictar | El texto entra una sola vez y la palabra en curso se subraya |
-| Borrar, Enter dentro de una lista y emojis | La lista continúa; un emoji se borra completo |
-| Dos y tres toques sobre una palabra | Selecciona la palabra y luego el párrafo |
-| Mantener presionado y arrastrar | Selecciona, muestra la lupa (Android 9+) y el menú |
-| Arrastrar un asa hasta el borde | La hoja se desplaza sola y la selección crece |
-| Menú: Cortar, Copiar, Pegar, Formato… | Actúan sobre la selección; pegar en otra app funciona |
-| Pellizcar más allá de 25 % o 500 % y soltar | Se resiste y rebota hasta el límite |
-| Lanzar la hoja hasta el principio o el final | Frena con rebote |
-| Dos toques fuera del texto (margen) | Alterna entre la hoja completa y el texto a todo el ancho |
-| Barra superior > Buscar | Salta a cada coincidencia y muestra "2 de 5" |
-| Teclado físico | Ctrl+B/I/U, Ctrl+Z/Y, Ctrl+C/X/V, Ctrl+F, Ctrl+S, Tab, Shift+Tab, flechas |
-| Girar el teléfono | El texto y el cursor se conservan |
-
-### Interfaz (entrega 1)
-
-| Dónde | Prueba | Resultado esperado |
-|---|---|---|
-| Cualquier lista | Arrastrar más allá del borde y soltar | Se estira con resistencia y vuelve con un rebote |
-| Ajustes > Apariencia | Apagar "Rebote al desplazar" | Vuelve el efecto normal de Android |
-| Ajustes del sistema | Activar "Quitar animaciones" | Sin rebote ni animaciones de resorte |
-| Apariencia | Cambiar transparencia, velocidad, tema, acento y estilo | Cambian en vivo y se conservan |
-| Barra inferior | Tocar pestañas | La píldora se desliza y se estira |
-| Biblioteca | Menú de un documento (pulsación larga) | Renombrar, duplicar, favorito, papelera con "Deshacer" |
-| Documento | Abrirlo y usar el gesto Atrás | La miniatura se transforma en la hoja y regresa |
-| Pestañas | Desde Biblioteca, arrastrar desde el borde sin soltar y regresar el dedo | La pantalla se encoge con el dedo y vuelve; la barra no cambia |
-| Editor | Pellizcar la hoja y tocar el porcentaje | Aparece el porcentaje; al tocarlo alterna hoja completa y texto al ancho |
-| Accesibilidad | TalkBack y tamaño de letra grande | Controles anunciados y nada cortado |
-
-## El vidrio y `HazeState`
-
-- Cada pantalla (`GlassScaffold`) marca su fondo y su lista como **origen** del desenfoque. La
-  barra superior contraída y las hojas lo **consumen** (`BackdropConsumer`).
-- `AmarantoApp` marca el `NavHost` como origen; la barra inferior y la mini barra lo consumen.
-- El estado se pasa con un `CompositionLocal`. Ningún efecto lee un origen que lo contenga.
-- Las tarjetas dentro de listas no desenfocan: usan relleno translúcido.
-- Android 11 o anterior: relleno más opaco, sin desenfoque.
-
-## Rebote
-
-`BounceOverscrollEffect` implementa `OverscrollEffect` (API estable) y se activa para toda la app con
-`LocalOverscrollFactory` en `AmarantoTheme`. La resistencia usa c = 0,55 y al soltar vuelve con un
-resorte.
-
-## El editor (etapa 2.2)
-
-- `core:layout` reparte el documento en páginas; quien mide cada párrafo es una pieza que en
-  Android usa `StaticLayout`. Los párrafos medidos se guardan en caché.
-- Se pagina en un hilo de fondo; si se escribe más rápido, se saltan los pasos intermedios.
-- Solo se dibujan las páginas visibles y una a cada lado. El zoom se aplica al dibujar.
-- `EditorInputConnection` conecta el teclado con `EditorSession`, que no depende de Android.
-
-## Motor de documentos (etapa 2.1)
-
-```kotlin
-val editor = Editor()
-editor.execute("edit.insertText", CommandArgs.Text("Hola"))
-editor.execute("select.all")
-editor.execute("format.bold")
-editor.commandState("format.bold").toggle   // ToggleState.ON
-editor.execute("edit.undo")
-editor.registry.search("negrita")            // buscador de comandos
-```
-
-La interfaz solo debe leer `editor.state` y llamar a `editor.execute`. `Editor` no es seguro entre
-hilos.
-
-| Prefijo | Comandos |
-|---|---|
-| `select.` | set, all, word, sentence, paragraph |
-| `edit.` | insertText, newParagraph, deleteBackward, deleteForward, copy, cut, paste, findNext, replace, replaceAll, undo, redo |
-| `format.` | bold, italic, underline, strikethrough, superscript, subscript, fontFamily, fontSize, color, highlight, clear, copy, paste, uppercase, lowercase, capitalize |
-| `para.` | alignLeft, alignCenter, alignRight, justify, indentIncrease, indentDecrease, lineSpacing, spaceBefore, spaceAfter, indentStart, indentEnd, firstLineIndent, specialIndent, bullets, numbering, letters, restartNumbering |
-| `style.` | apply, create, update |
-| `insert.` | table, image, pageBreak, blankPage |
-| `table.` | insertRowBelow, insertColumnRight, deleteRow, deleteColumn, delete, mergeCells, splitCell, shading, borders, headerRow |
-| `image.` | resize, rotate, crop, wrap, altText |
-| `layout.` | pageSetup, portrait, landscape, pageSize, margins, pageColor, header, footer, pageNumbers |
-| `design.` | paragraphSpacing, styleSet |
-| `review.` | acceptAll, rejectAll, accept, reject |
-
-Decisiones:
-
-- Las medidas van en twips; el tamaño de fuente, en medios puntos (como en OOXML).
-- Los offsets cuentan puntos de código. Borrar elimina un grafema completo.
-- `DocPosition` añade `cell` a `(blockIndex, offset)` para situar el cursor dentro de una tabla.
-- Escribir de corrido una palabra es un paso de deshacer; una pausa de más de 1 s o un cambio de
-  selección cierra el grupo. Máximo 200 pasos.
-- El autoformato de listas ("- ", "1. ", "a) ") se deshace por separado.
-
-## Comprobado y por comprobar
-
-Comprobado:
-
-- El 30 de noviembre de 2026, GitHub Actions compiló el APK, pasaron las pruebas y el recorrido en
-  un emulador de Android 14 (crear, escribir, cerrar, reabrir, papelera, y abrir y guardar Word).
-- 347 pruebas con el compilador de Kotlin (95 del modelo, 127 del motor, 38 de maquetación, 26 de
-  Word y 61 de la app).
-- Ese mismo día, en un teléfono, la etapa 2.3 mostró errores; en esa prueba funcionaron la píldora
-  sobre el teclado, el menú de cortar, copiar y pegar y el cambio a mayúsculas.
-
-- Después, en el teléfono, las correcciones funcionaron salvo las píldoras sin rótulo y las
-  pestañas cortadas, ya corregidas.
-
-- El guardado se confirmó en el teléfono.
-
-Sin comprobar en un teléfono: Word, lupa, rebote del zoom, fluidez con documentos largos y
-TalkBack. Las revisiones están en [REVISION-ETAPA-2.4.md](REVISION-ETAPA-2.4.md),
-[REVISION-ETAPA-2.3.md](REVISION-ETAPA-2.3.md) y
-[REVISION-ETAPA-2.2.md](REVISION-ETAPA-2.2.md). Los errores corregidos después y el reparto de
-las funciones pendientes están en [CAMBIOS-PDF-UI.md](CAMBIOS-PDF-UI.md).
-
-## Limitaciones actuales
-
-- Todavía no se pueden exportar, imprimir ni compartir archivos PDF.
-- De un archivo de Word no se conserva todo; ver [REVISION-ETAPA-2.4.md](REVISION-ETAPA-2.4.md).
-- Desinstalar la app borra los documentos. Con el APK de pruebas hay que desinstalar para
-  actualizar, porque cada compilación se firma con una clave distinta.
-- Los documentos nuevos creados desde una plantilla empiezan en blanco.
-- Calibri y Arial se dibujan con Carlito y Arimo, que miden lo mismo. Times New Roman, Cambria,
-  Georgia, Courier New y Consolas usan letras del teléfono, así que sus cortes de línea no
-  coinciden con Word.
-- La paginación no controla líneas viudas ni huérfanas y no parte filas de tabla.
-- Las imágenes se muestran como un hueco; los bordes dobles se dibujan sencillos.
-- El teclado no recibe la posición del cursor en pantalla (`CursorAnchorInfo`).
-- Al extender una selección con pulsación larga la hoja no se desplaza sola (con las asas sí).
-- TalkBack todavía no lee el texto de la hoja.
-- Compartir, Copia de seguridad, Registros y el apoyo al desarrollo muestran
-  un aviso.
-- No hay tablas anidadas. Los límites de grafema no cubren las reglas de sílabas hangul ni índicas.
-- Al abrir otro documento se conserva el portapapeles interno, pero sus referencias a listas y
-  estilos pertenecen al documento de origen.
-- El control de cambios al escribir y los comentarios llegan en la etapa 3.1; las macros, en la 3.3.
-- El proyecto aún no tiene archivo de licencia.
-- El nombre de paquete es `com.amaranto`; se puede cambiar.
-
-## Letras incluidas
-
-[Carlito](https://github.com/googlefonts/carlito), [Arimo](https://github.com/googlefonts/arimo) e
-[Inter](https://github.com/rsms/inter) se distribuyen con la licencia SIL Open Font 1.1; el texto de
-cada una está en [licencias](licencias). Carlito va sin modificar. De Arimo e Inter se generaron
-con fontTools los pesos fijos a partir de la versión variable publicada en Google Fonts.
+El proyecto todavía no tiene archivo de licencia.

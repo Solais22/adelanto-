@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.amaranto.app"
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = 2
+        versionName = "0.3.0"
     }
 
     buildFeatures {
@@ -18,10 +18,27 @@ android {
         buildConfig = true
     }
 
+    // La clave de firma no está en el repositorio: GitHub Actions la deja en un archivo temporal
+    // y avisa dónde con estas dos variables. Sin ellas, el APK de publicación sale sin firmar.
+    val llave = providers.environmentVariable("AMARANTO_LLAVE").orNull
+    val clave = providers.environmentVariable("AMARANTO_CLAVE").orNull
+    if (llave != null && clave != null) {
+        signingConfigs {
+            create("amaranto") {
+                storeFile = file(llave)
+                storeType = "pkcs12"
+                storePassword = clave
+                keyAlias = "amaranto"
+                keyPassword = clave
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // La optimización y la firma se configuran en la fase de lanzamiento (Parte 5).
+            // La optimización se configura en la fase de lanzamiento (Parte 5).
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("amaranto")
         }
     }
 }

@@ -67,13 +67,7 @@ internal fun HomePinned(host: EditorHost) {
 internal fun HomeTab(host: EditorHost) {
     ParagraphRow(host)
     StyleRow(host)
-    RibbonSection("Cambiar mayúsculas") {
-        RibbonRow {
-            ActionPill(host, "format.uppercase", "MAYÚSCULAS")
-            ActionPill(host, "format.lowercase", "minúsculas")
-            ActionPill(host, "format.capitalize", "Cada Palabra")
-        }
-    }
+    LetterCaseSection(host)
     LineSpacingSection(host)
     SpacingSection(host)
     SpecialIndentSection(host)
@@ -87,6 +81,29 @@ internal fun HomeTab(host: EditorHost) {
             onClick = { host.ui.openFind(replace = true) },
             icon = AmarantoIcons.Search,
         )
+    }
+}
+
+/** Mayúsculas, minúsculas o inicial de cada palabra; se activan al seleccionar texto. */
+@Composable
+private fun LetterCaseSection(host: EditorHost) {
+    val session = host.session
+    val revision = host.revision
+    RibbonSection("Cambiar mayúsculas") {
+        RibbonRow {
+            CommandButton(
+                session, revision, "format.uppercase", AmarantoIcons.Uppercase, "Cambiar a mayúsculas",
+                toggles = false,
+            )
+            CommandButton(
+                session, revision, "format.lowercase", AmarantoIcons.Lowercase, "Cambiar a minúsculas",
+                toggles = false,
+            )
+            CommandButton(
+                session, revision, "format.capitalize", AmarantoIcons.Capitalize, "Mayúscula en cada palabra",
+                toggles = false,
+            )
+        }
     }
 }
 

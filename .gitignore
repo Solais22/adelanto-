@@ -4,3 +4,8 @@ build/
 local.properties
 .idea/
 *.iml
+# Claves de firma: nunca se suben.
+*.jks
+*.keystore
+*.p12
+FIRMA_AMARANTO*

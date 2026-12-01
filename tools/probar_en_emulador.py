@@ -99,7 +99,7 @@ def start():
     time.sleep(6)
 
 
-def main(apk):
+def main(apk, signed_apk=None):
     adb("install", "-r", apk)
     adb("logcat", "-c")
     start()
@@ -118,6 +118,10 @@ def main(apk):
         tap(tab)
         alive(f"en la pestaña {tab}")
         show(f"Pestaña {tab}")
+        if tab == "Inicio":
+            # Los botones de solo icono se anuncian con su nombre.
+            for name in ("Cambiar a mayúsculas", "Cambiar a minúsculas", "Mayúscula en cada palabra"):
+                find(name)
     tap("Diseño")
 
     tap("Hoja del documento")
@@ -178,6 +182,8 @@ def main(apk):
     show("Papelera tras restaurar")
 
     word_tour()
+    if signed_apk:
+        signed_check(signed_apk)
     print("TODO CORRECTO")
 
 
@@ -324,13 +330,39 @@ def word_tour():
     alive("al guardar desde la biblioteca")
 
 
+def signed_check(apk):
+    """El APK firmado no permite leer sus archivos; se comprueba que se instala y funciona."""
+    adb("uninstall", PACKAGE)
+    adb("install", apk)
+    adb("logcat", "-c")
+    start()
+    alive("al abrir el APK firmado")
+    tap("En blanco")
+    time.sleep(3)
+    tap("Hoja del documento")
+    adb("shell", "input", "text", MARK)
+    time.sleep(5)
+    adb("shell", "input", "keyevent", "BACK")
+    time.sleep(3)
+    alive("al escribir en el APK firmado")
+    find("Guardado")
+    adb("shell", "am", "force-stop", PACKAGE)
+    start()
+    tap("Documento sin título")
+    time.sleep(3)
+    alive("al reabrir en el APK firmado")
+    find("Guardado")
+    show("APK firmado")
+    print("APK firmado: correcto")
+
+
 def has(label):
     return any(label in (text, description) for text, description, _ in screen())
 
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1])
+        main(*sys.argv[1:3])
     except Exception:
         try:
             show("Pantalla al fallar")
