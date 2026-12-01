@@ -267,9 +267,7 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         labels: Map<DocPosition, String>,
     ) {
         var page = pages.last()
-        val widths = table.columnWidths.map { LayoutUnits.fromTwips(it) }
-        val scale = minOf(1f, page.contentWidth / widths.sum())
-        val edges = widths.runningFold(0f) { sum, width -> sum + width * scale }
+        val edges = tableEdges(table, 0f, page.contentWidth)
         table.rows.forEachIndexed { r, row ->
             val columns = row.cells.indices.map { c ->
                 val start = row.gridStart(c)
@@ -348,7 +346,7 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val Tolerance = 0.5f
         val BreakHeight = LayoutUnits.fromTwips(240)
         val CellPadding = LayoutUnits.fromTwips(108)

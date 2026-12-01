@@ -9,10 +9,16 @@ import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.edit.CellRegion
 import com.amaranto.core.model.edit.deleteColumn
 import com.amaranto.core.model.edit.deleteRow
+import com.amaranto.core.model.edit.distributeColumns
+import com.amaranto.core.model.edit.fitWithin
+import com.amaranto.core.model.edit.insertColumnLeft
 import com.amaranto.core.model.edit.insertColumnRight
+import com.amaranto.core.model.edit.insertRowAbove
 import com.amaranto.core.model.edit.insertRowBelow
 import com.amaranto.core.model.edit.merge
+import com.amaranto.core.model.edit.originOf
 import com.amaranto.core.model.edit.regionOf
+import com.amaranto.core.model.edit.scaledTo
 import com.amaranto.core.model.edit.splitCell
 import com.amaranto.core.model.position.CellAddress
 import kotlin.random.Random
@@ -109,6 +115,40 @@ class TableEditingTest {
     }
 
     @Test
+    fun `insertar encima dentro de una combinacion la prolonga`() {
+        val merged = grid().merge(CellRegion(0, 1, 0, 0))
+        assertEquals(VerticalMerge.CONTINUE, merged.insertRowAbove(1).cell(1, 0).verticalMerge)
+        assertEquals(VerticalMerge.NONE, merged.insertRowAbove(0).cell(0, 0).verticalMerge)
+        assertEquals("20", merged.insertRowAbove(2).cell(3, 0).text())
+    }
+
+    @Test
+    fun `insertar a la izquierda ensancha las celdas que cruzan el borde`() {
+        val merged = grid().merge(CellRegion(0, 0, 0, 1))
+        assertEquals(listOf("3N", "1N"), merged.insertColumnLeft(1).shape()[0])
+        assertEquals(listOf("1N", "2N", "1N"), merged.insertColumnLeft(0).shape()[0])
+        assertEquals("", merged.insertColumnLeft(0).cell(0, 0).text())
+    }
+
+    @Test
+    fun `escalar, estrechar y repartir columnas`() {
+        val table = Table(listOf(100, 200, 300), listOf(TableRow(List(3) { TableCell() })))
+        assertEquals(listOf(50, 100, 150), table.scaledTo(300).columnWidths)
+        assertEquals(1000, table.scaledTo(1000).columnWidths.sum())
+        assertEquals(table, table.fitWithin(600))
+        assertEquals(300, table.fitWithin(300).columnWidths.sum())
+        assertEquals(listOf(200, 200, 200), table.distributeColumns(0..2).columnWidths)
+        assertEquals(listOf(100, 250, 250), table.distributeColumns(1..2).columnWidths)
+    }
+
+    @Test
+    fun `el origen de una celda combinada esta arriba`() {
+        val merged = grid().merge(CellRegion(0, 2, 1, 2))
+        assertEquals(CellAddress(0, 1), merged.originOf(2, 2))
+        assertEquals(CellAddress(2, 0), merged.originOf(2, 0))
+    }
+
+    @Test
     fun `operaciones al azar mantienen una tabla valida`() {
         val random = Random(7)
         var table = Table.create(3, 3, 900)
@@ -119,12 +159,14 @@ class TableEditingTest {
             val otherRow = random.nextInt(table.rows.size)
             val other = CellAddress(otherRow, random.nextInt(table.rows[otherRow].cells.size))
             // El constructor de Table valida las invariantes y falla si algo queda incoherente.
-            val next = when (random.nextInt(6)) {
+            val next = when (random.nextInt(8)) {
                 0 -> table.merge(table.regionOf(CellAddress(row, cell), other))
                 1 -> if (table.columnCount < 12) table.splitCell(row, cell) else table
                 2 -> if (table.rows.size < 12) table.insertRowBelow(row) else table
                 3 -> table.deleteRow(row)
                 4 -> if (table.columnCount < 12) table.insertColumnRight(column) else table
+                5 -> if (table.rows.size < 12) table.insertRowAbove(row) else table
+                6 -> if (table.columnCount < 12) table.insertColumnLeft(column).fitWithin(900) else table
                 else -> table.deleteColumn(column)
             }
             table = next ?: Table.create(3, 3, 900)

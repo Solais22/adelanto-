@@ -153,6 +153,22 @@ fun Table.insertRowBelow(row: Int): Table {
     return Table(columnWidths, rows.subList(0, row + 1) + added + rows.subList(row + 1, rows.size))
 }
 
+fun Table.insertRowAbove(row: Int): Table {
+    val source = rows[row]
+    val cells = source.cells.map { cell ->
+        // Si una combinación venía de arriba, la fila nueva queda dentro de ella.
+        val continues = cell.verticalMerge == VerticalMerge.CONTINUE
+        cell.copy(
+            blocks = listOf(Paragraph()),
+            verticalMerge = if (continues) VerticalMerge.CONTINUE else VerticalMerge.NONE,
+        )
+    }
+    // Entre filas de encabezado, o encima de la primera, la nueva también lo es.
+    val header = source.isHeader && (row == 0 || rows[row - 1].isHeader)
+    val added = TableRow(cells, isHeader = header, minHeight = source.minHeight)
+    return Table(columnWidths, rows.subList(0, row) + added + rows.subList(row, rows.size))
+}
+
 /** Elimina una fila; devuelve null si era la única. */
 fun Table.deleteRow(row: Int): Table? {
     if (rows.size == 1) return null
@@ -200,6 +216,69 @@ fun Table.insertColumnRight(column: Int): Table {
         row.copy(cells = row.cells.subList(0, index) + replacement + row.cells.subList(index + 1, row.cells.size))
     }
     return Table(widths, newRows)
+}
+
+fun Table.insertColumnLeft(column: Int): Table {
+    val widths = columnWidths.subList(0, column) + columnWidths[column] +
+        columnWidths.subList(column, columnCount)
+    val newRows = rows.map { row ->
+        val index = row.cellIndexAt(column)
+        val cell = row.cells[index]
+        // Una celda combinada que cruza el borde se ensancha en vez de partirse.
+        val replacement = if (row.gridStart(index) < column) {
+            listOf(cell.copy(gridSpan = cell.gridSpan + 1))
+        } else {
+            listOf(cell.copy(blocks = listOf(Paragraph()), gridSpan = 1, verticalMerge = VerticalMerge.NONE), cell)
+        }
+        row.copy(cells = row.cells.subList(0, index) + replacement + row.cells.subList(index + 1, row.cells.size))
+    }
+    return Table(widths, newRows)
+}
+
+/** La misma tabla con [width] de ancho total, conservando la proporción entre columnas. */
+fun Table.scaledTo(width: Int): Table {
+    val total = columnWidths.sumOf { it.toLong() }
+    // Se redondean los bordes y no los anchos: así la suma no se desvía.
+    var sum = 0L
+    var previous = 0
+    val widths = columnWidths.map { column ->
+        sum += column
+        val edge = ((sum * width + total / 2) / total).toInt()
+        val result = maxOf(1, edge - previous)
+        previous = edge
+        result
+    }
+    return copy(columnWidths = widths)
+}
+
+/** Estrecha la tabla solo si pasa de [maxWidth]. */
+fun Table.fitWithin(maxWidth: Int): Table =
+    if (columnWidths.sum() > maxWidth) scaledTo(maxWidth) else this
+
+/** Reparte a partes iguales el ancho que suman las columnas de [columns]. */
+fun Table.distributeColumns(columns: IntRange): Table {
+    val total = columns.sumOf { columnWidths[it] }
+    val count = columns.last - columns.first + 1
+    val widths = columnWidths.mapIndexed { index, width ->
+        if (index !in columns) {
+            width
+        } else {
+            val part = index - columns.first
+            maxOf(1, total * (part + 1) / count - total * part / count)
+        }
+    }
+    return copy(columnWidths = widths)
+}
+
+/** Celda donde empieza lo que se ve en (fila, columna): sube hasta el origen de una combinación. */
+fun Table.originOf(row: Int, column: Int): CellAddress {
+    var r = row
+    var index = rows[r].cellIndexAt(column)
+    while (cell(r, index).verticalMerge == VerticalMerge.CONTINUE) {
+        r--
+        index = rows[r].cellIndexAt(column)
+    }
+    return CellAddress(r, index, 0)
 }
 
 /** Elimina una columna de la cuadrícula; devuelve null si era la única. */

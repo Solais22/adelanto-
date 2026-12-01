@@ -27,6 +27,8 @@ sealed interface CommandArgs {
         val options: SearchOptions = SearchOptions(),
     ) : CommandArgs
     data class TableSize(val rows: Int, val columns: Int) : CommandArgs
+    /** Medidas nuevas de una tabla, en twips. Las filas que no están en [rowHeights] no cambian. */
+    data class TableShape(val columnWidths: List<Int>, val rowHeights: Map<Int, Int> = emptyMap()) : CommandArgs
     data class Picture(val image: Image) : CommandArgs
     data class Size(val width: Int, val height: Int) : CommandArgs
     data class Cropping(val crop: Crop) : CommandArgs

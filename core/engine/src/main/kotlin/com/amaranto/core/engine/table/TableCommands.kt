@@ -8,6 +8,7 @@ import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.command.expect
 import com.amaranto.core.engine.command.toggleOf
 import com.amaranto.core.model.Document
+import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.block.VerticalMerge
@@ -15,12 +16,18 @@ import com.amaranto.core.model.edit.CellRegion
 import com.amaranto.core.model.edit.cellsIn
 import com.amaranto.core.model.edit.deleteColumn
 import com.amaranto.core.model.edit.deleteRow
+import com.amaranto.core.model.edit.distributeColumns
+import com.amaranto.core.model.edit.fitWithin
+import com.amaranto.core.model.edit.insertColumnLeft
 import com.amaranto.core.model.edit.insertColumnRight
+import com.amaranto.core.model.edit.insertRowAbove
 import com.amaranto.core.model.edit.insertRowBelow
 import com.amaranto.core.model.edit.mapCells
 import com.amaranto.core.model.edit.merge
+import com.amaranto.core.model.edit.originOf
 import com.amaranto.core.model.edit.placeBlock
 import com.amaranto.core.model.edit.regionOf
+import com.amaranto.core.model.edit.scaledTo
 import com.amaranto.core.model.edit.splitCell
 import com.amaranto.core.model.position.CellAddress
 import com.amaranto.core.model.position.DocPosition
@@ -43,7 +50,7 @@ private fun tableCommand(
     id: String,
     title: String,
     enabled: (TableContext) -> Boolean = { true },
-    execute: (EditorState, TableContext, CommandArgs) -> CommandResult,
+    execute: (EditorState, TableContext, CommandArgs) -> CommandResult?,
 ): Command = command(id, title, enabled = { state -> state.tableContext()?.let(enabled) == true }) { state, args ->
     state.tableContext()?.let { execute(state, it, args) }
 }
@@ -66,6 +73,66 @@ private fun EditorState.removeTable(context: TableContext): CommandResult {
     return CommandResult(copy(document = updated, selection = Selection(position), typingFormat = null))
 }
 
+/** Alto máximo que admite Word para una fila (22 pulgadas). */
+private const val MaxRowHeight = 31680
+
+/** Ancho de texto de la página donde está la tabla. */
+private fun EditorState.pageWidthFor(context: TableContext): Int =
+    document.sections[document.sectionIndexOf(context.blockIndex)].pageSetup.contentWidth
+
+/** Al añadir columnas, la tabla no crece más allá del ancho de la página (o del que ya tenía). */
+private fun EditorState.keptOnPage(context: TableContext, table: Table): Table =
+    table.fitWithin(maxOf(context.table.columnWidths.sum(), pageWidthFor(context)))
+
+/** Cambia la forma de la tabla sin mover el cursor; null si no cambia nada. */
+private fun EditorState.reshaped(context: TableContext, table: Table): CommandResult? {
+    if (table == context.table) return null
+    return CommandResult(copy(document = document.replaceBlock(context.blockIndex, table)))
+}
+
+private fun resizeTable(state: EditorState, context: TableContext, args: CommandArgs): CommandResult? {
+    val shape = args.expect<CommandArgs.TableShape>()
+    val table = context.table
+    // Puede llegar tarde: la tabla pudo cambiar mientras se arrastraba.
+    if (shape.columnWidths.size != table.columnCount || shape.columnWidths.any { it <= 0 }) return null
+    val rows = table.rows.mapIndexed { r, row ->
+        val height = shape.rowHeights[r]?.coerceIn(0, MaxRowHeight)
+        if (height == null) row else row.copy(minHeight = height)
+    }
+    return state.reshaped(context, Table(shape.columnWidths, rows))
+}
+
+/** Las columnas elegidas; con una sola, todas. */
+private fun TableContext.columnsToDistribute(): IntRange =
+    if (region.left == region.right) 0 until table.columnCount else region.left..region.right
+
+/** Selección que abarca todo el contenido de las celdas de [region]. */
+private fun TableContext.selectionOf(region: CellRegion): Selection {
+    val first = table.originOf(region.top, region.left)
+    val last = table.originOf(region.bottom, region.right)
+    val blocks = table.cell(last.row, last.cell).blocks
+    val end = when (val block = blocks.last()) {
+        is Paragraph -> block.length
+        is Image -> 1
+        else -> 0
+    }
+    return Selection(
+        DocPosition(blockIndex, 0, first),
+        DocPosition(blockIndex, end, last.copy(block = blocks.lastIndex)),
+    )
+}
+
+/** Comando que selecciona una parte de la tabla; apagado si no cambiaría nada. */
+private fun selectCommand(id: String, title: String, region: (TableContext) -> CellRegion): Command {
+    fun selection(state: EditorState): Selection? = state.tableContext()
+        ?.let { it.selectionOf(region(it)) }
+        // Una sola celda vacía no tiene nada que resaltar.
+        ?.takeIf { !it.isCollapsed && it != state.selection }
+    return command(id, title, enabled = { selection(it) != null }) { state, _ ->
+        selection(state)?.let { CommandResult(state.copy(selection = it, typingFormat = null)) }
+    }
+}
+
 private fun insertTable(state: EditorState, args: CommandArgs): CommandResult? {
     val size = args.expect<CommandArgs.TableSize>()
     val base = state.deleteSelection()
@@ -84,13 +151,23 @@ internal fun tableCommands(): List<Command> = listOf(
         enabled = { it.selection.start.cell == null && it.selection.end.cell == null },
         execute = ::insertTable,
     ),
+    tableCommand("table.insertRowAbove", "Insertar fila encima") { state, context, _ ->
+        val row = context.region.top
+        state.withTable(context, context.table.insertRowAbove(row), row, context.region.left)
+    },
     tableCommand("table.insertRowBelow", "Insertar fila debajo") { state, context, _ ->
         val row = context.region.bottom
         state.withTable(context, context.table.insertRowBelow(row), row + 1, context.region.left)
     },
+    tableCommand("table.insertColumnLeft", "Insertar columna a la izquierda") { state, context, _ ->
+        val column = context.region.left
+        val table = state.keptOnPage(context, context.table.insertColumnLeft(column))
+        state.withTable(context, table, context.region.top, column)
+    },
     tableCommand("table.insertColumnRight", "Insertar columna a la derecha") { state, context, _ ->
         val column = context.region.right
-        state.withTable(context, context.table.insertColumnRight(column), context.region.top, column + 1)
+        val table = state.keptOnPage(context, context.table.insertColumnRight(column))
+        state.withTable(context, table, context.region.top, column + 1)
     },
     tableCommand("table.deleteRow", "Eliminar filas") { state, context, _ ->
         var table: Table? = context.table
@@ -120,6 +197,39 @@ internal fun tableCommands(): List<Command> = listOf(
         val cell = context.anchor
         val column = context.table.rows[cell.row].gridStart(cell.cell)
         state.withTable(context, context.table.splitCell(cell.row, cell.cell), cell.row, column)
+    },
+    tableCommand("table.resize", "Cambiar tamaño de la tabla", execute = ::resizeTable),
+    tableCommand(
+        "table.distributeColumns",
+        "Igualar columnas",
+        enabled = { context ->
+            val widths = context.table.columnWidths.slice(context.columnsToDistribute())
+            // Un twip de diferencia es solo redondeo.
+            widths.max() - widths.min() > 1
+        },
+    ) { state, context, _ ->
+        state.reshaped(context, context.table.distributeColumns(context.columnsToDistribute()))
+    },
+    command(
+        "table.fitPage",
+        "Ajustar tabla al ancho de la página",
+        enabled = { state ->
+            state.tableContext()?.let { it.table.columnWidths.sum() != state.pageWidthFor(it) } == true
+        },
+    ) { state, _ ->
+        state.tableContext()?.let { state.reshaped(it, it.table.scaledTo(state.pageWidthFor(it))) }
+    },
+    selectCommand("table.selectCell", "Seleccionar celda") { context ->
+        context.table.regionOf(context.anchor, context.anchor)
+    },
+    selectCommand("table.selectRow", "Seleccionar fila") { context ->
+        context.region.copy(left = 0, right = context.table.columnCount - 1)
+    },
+    selectCommand("table.selectColumn", "Seleccionar columna") { context ->
+        context.region.copy(top = 0, bottom = context.table.rows.lastIndex)
+    },
+    selectCommand("table.selectTable", "Seleccionar tabla") { context ->
+        CellRegion(0, context.table.rows.lastIndex, 0, context.table.columnCount - 1)
     },
     tableCommand("table.shading", "Sombreado de celda") { state, context, args ->
         val color = args.expect<CommandArgs.Color>().argb

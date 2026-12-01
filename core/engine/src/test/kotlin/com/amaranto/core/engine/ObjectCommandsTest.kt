@@ -8,6 +8,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.VerticalMerge
@@ -22,6 +23,8 @@ import kotlin.test.assertTrue
 
 class ObjectCommandsTest {
     private fun Editor.table(index: Int = 0) = document.block(index) as Table
+
+    private val Editor.span get() = state.selection.anchor to state.selection.focus
 
     private fun tableEditor(rows: Int = 3, columns: Int = 3): Editor {
         val editor = editor("")
@@ -58,6 +61,87 @@ class ObjectCommandsTest {
         editor.select(inCell(0, 0, 0), inCell(0, 1, 1))
         editor.execute("table.deleteRow")
         assertEquals(listOf("", ""), editor.texts)
+    }
+
+    @Test
+    fun `insertar encima y a la izquierda sin salirse de la pagina`() {
+        val editor = tableEditor(2, 2)
+        editor.typeText("a")
+        editor.execute("table.insertRowAbove")
+        assertEquals(3 to inCell(0, 0, 0), editor.table().rows.size to editor.cursor)
+        assertEquals("a", (editor.table().cell(1, 0).blocks[0] as Paragraph).text)
+        editor.execute("table.insertColumnLeft")
+        assertEquals(3 to inCell(0, 0, 0), editor.table().columnCount to editor.cursor)
+        assertEquals("a", (editor.table().cell(1, 1).blocks[0] as Paragraph).text)
+        assertEquals(listOf(3120, 3120, 3120), editor.table().columnWidths)
+    }
+
+    @Test
+    fun `cambiar medidas es un solo paso de deshacer`() {
+        val editor = tableEditor(2, 3)
+        val before = editor.table()
+        assertTrue(editor.execute("table.resize", CommandArgs.TableShape(listOf(2000, 4240, 3120), mapOf(1 to 900))))
+        assertEquals(listOf(2000, 4240, 3120), editor.table().columnWidths)
+        assertEquals(listOf(440, 900), editor.table().rows.map { it.minHeight })
+        assertEquals(inCell(0, 0, 0), editor.cursor)
+        editor.execute("edit.undo")
+        assertEquals(before, editor.table())
+        // Sin cambios, con columnas de más o con anchos imposibles no hace nada.
+        assertFalse(editor.execute("table.resize", CommandArgs.TableShape(before.columnWidths)))
+        assertFalse(editor.execute("table.resize", CommandArgs.TableShape(listOf(100, 100))))
+        assertFalse(editor.execute("table.resize", CommandArgs.TableShape(listOf(0, 100, 100))))
+    }
+
+    @Test
+    fun `igualar columnas y ajustar a la pagina`() {
+        val editor = tableEditor(1, 3)
+        assertFalse(editor.commandState("table.distributeColumns").enabled)
+        assertFalse(editor.commandState("table.fitPage").enabled)
+        editor.execute("table.resize", CommandArgs.TableShape(listOf(1000, 2000, 3000)))
+        editor.execute("table.distributeColumns")
+        assertEquals(listOf(2000, 2000, 2000), editor.table().columnWidths)
+        editor.execute("table.fitPage")
+        assertEquals(listOf(3120, 3120, 3120), editor.table().columnWidths)
+        editor.execute("table.resize", CommandArgs.TableShape(listOf(1000, 2000, 3000)))
+        editor.select(inCell(0, 0, 0), inCell(0, 0, 1))
+        editor.execute("table.distributeColumns")
+        assertEquals(listOf(1500, 1500, 3000), editor.table().columnWidths)
+    }
+
+    @Test
+    fun `seleccionar celda, fila, columna y tabla`() {
+        val editor = tableEditor(3, 3)
+        // Una celda vacía no tiene nada que resaltar.
+        assertFalse(editor.commandState("table.selectCell").enabled)
+        editor.typeText("hola")
+        editor.select(inCell(0, 0, 0, offset = 2), inCell(0, 0, 0, offset = 2))
+        editor.execute("table.selectCell")
+        assertEquals(inCell(0, 0, 0) to inCell(0, 0, 0, offset = 4), editor.span)
+        editor.select(inCell(0, 1, 1), inCell(0, 1, 1))
+        editor.execute("table.selectRow")
+        assertEquals(inCell(0, 1, 0) to inCell(0, 1, 2), editor.span)
+        assertFalse(editor.commandState("table.selectRow").enabled)
+        editor.select(inCell(0, 1, 1), inCell(0, 1, 1))
+        editor.execute("table.selectColumn")
+        assertEquals(inCell(0, 0, 1) to inCell(0, 2, 1), editor.span)
+        editor.execute("table.selectTable")
+        assertEquals(inCell(0, 0, 0) to inCell(0, 2, 2), editor.span)
+        editor.execute("table.deleteRow")
+        assertEquals(listOf("", ""), editor.texts)
+    }
+
+    @Test
+    fun `seleccionar con celdas combinadas`() {
+        val editor = tableEditor(3, 3)
+        editor.select(inCell(0, 0, 2), inCell(0, 2, 2))
+        editor.execute("table.mergeCells")
+        editor.select(inCell(0, 2, 0), inCell(0, 2, 0))
+        editor.execute("table.selectRow")
+        // La celda alta obliga a incluir las tres filas; el final queda en su origen.
+        assertEquals(inCell(0, 2, 0) to inCell(0, 0, 2), editor.span)
+        editor.execute("table.insertRowAbove")
+        assertEquals(4, editor.table().rows.size)
+        assertEquals(VerticalMerge.RESTART, editor.table().cell(1, 2).verticalMerge)
     }
 
     @Test

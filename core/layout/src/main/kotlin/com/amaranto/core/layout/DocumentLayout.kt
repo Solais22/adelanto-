@@ -3,8 +3,13 @@ package com.amaranto.core.layout
 import com.amaranto.core.model.Document
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.edit.cellsIn
+import com.amaranto.core.model.edit.isCellRange
+import com.amaranto.core.model.edit.regionOf
 import com.amaranto.core.model.page.PageSetup
 import com.amaranto.core.model.position.DocPosition
+import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.text.Graphemes
 import com.amaranto.core.model.text.codePointLength
 import kotlin.math.abs
@@ -227,6 +232,8 @@ class DocumentLayout(val document: Document, val pages: List<PageLayout>) {
     /** Rectángulos que resaltan en la página [page] el tramo entre [start] y [end]. */
     fun selectionRects(page: Int, start: DocPosition, end: DocPosition): List<LayoutRect> {
         val layout = pages.getOrNull(page) ?: return emptyList()
+        val range = DocRange(start, end)
+        if (range.isCellRange()) return cellRects(layout, range)
         val result = ArrayList<LayoutRect>()
         for (fragment in layout.fragments) {
             val key = editableKey(fragment) ?: continue
@@ -257,6 +264,22 @@ class DocumentLayout(val document: Document, val pages: List<PageLayout>) {
             }
         }
         return result
+    }
+
+    /** Entre celdas distintas se resalta el rectángulo de celdas, no el texto en orden de lectura. */
+    private fun cellRects(layout: PageLayout, range: DocRange): List<LayoutRect> {
+        val block = range.start.blockIndex
+        val table = (if (block < document.blockCount) document.block(block) else null) as? Table
+            ?: return emptyList()
+        val from = range.start.cell ?: return emptyList()
+        val to = range.end.cell ?: return emptyList()
+        // La maquetación puede ir un paso atrás respecto a la selección.
+        if (listOf(from, to).any { it.cell >= (table.rows.getOrNull(it.row)?.cells?.size ?: 0) }) return emptyList()
+        val cells = table.cellsIn(table.regionOf(from, to)).toSet()
+        return layout.fragments.filter { fragment ->
+            val address = (fragment as? CellFragment)?.position?.takeIf { it.blockIndex == block }?.cell
+            address != null && (address.row to address.cell) in cells
+        }.map { it.bounds }
     }
 
     /** Principio de la línea visual donde está [position]. */

@@ -56,6 +56,16 @@ class RandomEditingTest {
             CommandArgs.Number(random.nextInt(0, 500))
         "style.apply" -> CommandArgs.Text(listOf("Normal", "Title", "Heading1").random(random))
         "insert.table" -> CommandArgs.TableSize(random.nextInt(1, 4), random.nextInt(1, 4))
+        "table.resize" -> {
+            // Casi siempre el número de columnas de la tabla donde está el cursor.
+            val table = editor.state.selection.anchor.cell
+                ?.let { editor.document.block(editor.state.selection.anchor.blockIndex) as? Table }
+            val columns = if (table == null || random.nextInt(10) == 0) random.nextInt(1, 4) else table.columnCount
+            CommandArgs.TableShape(
+                List(columns) { random.nextInt(200, 5000) },
+                mapOf(random.nextInt(0, 3) to random.nextInt(0, 900)),
+            )
+        }
         "insert.image" -> CommandArgs.Picture(Image("m", 500, 500))
         "image.resize" -> CommandArgs.Size(200, 200)
         "layout.pageSize" -> CommandArgs.Size(random.nextInt(0, 20000), random.nextInt(0, 20000))
