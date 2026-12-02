@@ -37,6 +37,32 @@ class UpdateChecker(private val repository: String = Repository) {
     }
 
     /**
+     * Las últimas versiones publicadas con sus novedades, o null si no se pudo consultar.
+     * Nunca lanza.
+     */
+    suspend fun history(): List<ReleaseNote>? = withContext(Dispatchers.IO) {
+        try {
+            val connection = open("https://api.github.com/repos/$repository/releases?per_page=$HistorySize")
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            try {
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
+                val json = connection.inputStream.use { stream ->
+                    val bytes = stream.readNBytes(MaxResponse + 1)
+                    if (bytes.size > MaxResponse) return@withContext null
+                    String(bytes, Charsets.UTF_8)
+                }
+                ReleaseParser.parseList(json)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
+    /**
      * Baja el APK de [url] a [target], avisando del avance (0 a 1) en [onProgress].
      *
      * @throws IOException si la descarga falla o llega incompleta.
@@ -111,5 +137,6 @@ class UpdateChecker(private val repository: String = Repository) {
         private const val TimeoutMillis = 10_000
         private const val BufferSize = 16 * 1024
         private const val MaxResponse = 512 * 1024
+        private const val HistorySize = 15
     }
 }

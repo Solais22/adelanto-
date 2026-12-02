@@ -45,9 +45,26 @@ class ReleaseParserTest {
     fun recortaLasNovedadesLargas() {
         val long = "x".repeat(200)
         val offer = ReleaseParser.parse(
-            """{"tag_name":"v2.0.0","body":"## Novedades\n- $long\n- a\n- b\n- c\n- d\n","assets":[{"browser_download_url":"https://a/b.apk"}]}""",
+            """{"tag_name":"v2.0.0","body":"## Novedades\n- $long\n- a\n- b\n- c\n- d\n- e\n- f\n- g\n- h\n- i\n","assets":[{"browser_download_url":"https://a/b.apk"}]}""",
         )!!
-        assertEquals(4, offer.changes.size)
-        assertEquals(90, offer.changes.first().length)
+        assertEquals(8, offer.changes.size)
+        assertEquals(140, offer.changes.first().length)
+    }
+
+    @Test
+    fun leeLaListaDeVersiones() {
+        val list = """[{"tag_name":"v0.10.0","draft":false,"published_at":"2026-12-02T17:01:00Z",
+            "body":"<!-- titulo: Amaranto 0.10.0 · Avisos de actualización -->\n## 🔔 Nuevo\n- Avisa de versiones {nuevas}\n- Otra \"cosa\"\n",
+            "assets":[{"name":"a"}]},
+            {"tag_name":"v0.9.0","published_at":"2026-12-02T10:00:00Z","body":"## Hola\n- Plantillas","assets":[]},
+            {"tag_name":"borrador","body":"x"},{"tag_name":"v0.8.0","draft":true,"body":"y"}]"""
+        val notes = ReleaseParser.parseList(list)
+        assertEquals(listOf("0.10.0", "0.9.0"), notes.map { it.version })
+        assertEquals("Avisos de actualización", notes[0].title)
+        assertEquals("2026-12-02", notes[0].date)
+        assertEquals(listOf("Avisa de versiones {nuevas}", "Otra \"cosa\""), notes[0].changes)
+        assertEquals("", notes[1].title)
+        assertEquals(listOf("Plantillas"), notes[1].changes)
+        assertEquals(emptyList(), ReleaseParser.parseList("no es json"))
     }
 }

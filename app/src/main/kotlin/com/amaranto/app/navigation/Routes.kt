@@ -18,6 +18,7 @@ internal object Routes {
     const val Backup = "settings/backup"
     const val Logs = "settings/logs"
     const val About = "settings/about"
+    const val WhatsNew = "settings/novedades"
     const val Lab = "settings/lab"
 
     private const val EditorBase = "editor"

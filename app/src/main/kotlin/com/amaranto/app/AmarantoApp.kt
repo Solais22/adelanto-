@@ -64,6 +64,13 @@ internal fun AmarantoApp(
     val navController = rememberNavController()
     val wordState by word.uiState.collectAsStateWithLifecycle()
     val updateState by update.uiState.collectAsStateWithLifecycle()
+    // Tras actualizar, la app abre sola las novedades, una vez.
+    LaunchedEffect(updateState.openWhatsNew) {
+        if (updateState.openWhatsNew) {
+            navController.navigate(Routes.WhatsNew) { launchSingleTop = true }
+            update.whatsNewOpened()
+        }
+    }
     val openPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(word::open)
     }
@@ -114,6 +121,9 @@ internal fun AmarantoApp(
                             word.prepareExport(id)
                             launching { savePicker.launch(WordNames.fileName(title)) }
                         },
+                        updateState = updateState,
+                        onLoadNotes = update::loadNotes,
+                        onCheckUpdate = update::checkNow,
                         modifier = Modifier
                             .fillMaxSize()
                             .backdropSource(backdrop)

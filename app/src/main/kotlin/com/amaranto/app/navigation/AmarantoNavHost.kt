@@ -34,6 +34,8 @@ import com.amaranto.feature.editor.DocumentIdArgument
 import com.amaranto.feature.editor.EditorScreen
 import com.amaranto.feature.home.HomeScreen
 import com.amaranto.feature.library.LibraryScreen
+import com.amaranto.app.update.UpdateUiState
+import com.amaranto.app.update.WhatsNewScreen
 import com.amaranto.feature.settings.AboutScreen
 import com.amaranto.feature.settings.AppearanceScreen
 import com.amaranto.feature.settings.EditingScreen
@@ -55,6 +57,9 @@ internal fun AmarantoNavHost(
     onDocumentOpened: (String) -> Unit,
     onOpenWordFile: () -> Unit,
     onSaveAsWord: (documentId: String, title: String) -> Unit,
+    updateState: UpdateUiState,
+    onLoadNotes: () -> Unit,
+    onCheckUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = LocalGlassSettings.current
@@ -125,7 +130,7 @@ internal fun AmarantoNavHost(
             )
         }
         screen(Routes.Templates, bottomPadding) { TemplatesScreen(onOpenDocument = openDocument) }
-        settingsGraph(navController, bottomPadding)
+        settingsGraph(navController, bottomPadding, updateState, onLoadNotes, onCheckUpdate)
         editor(navController, bottomPadding)
     }
 }
@@ -133,6 +138,9 @@ internal fun AmarantoNavHost(
 private fun NavGraphBuilder.settingsGraph(
     navController: NavHostController,
     bottomPadding: (route: String) -> Dp,
+    updateState: UpdateUiState,
+    onLoadNotes: () -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     val lab = motionLabScreen()
     fun open(route: String) = navController.navigate(route) { launchSingleTop = true }
@@ -144,6 +152,7 @@ private fun NavGraphBuilder.settingsGraph(
             onOpenSaving = { open(Routes.Saving) },
             onOpenBackup = { open(Routes.Backup) },
             onOpenLogs = { open(Routes.Logs) },
+            onOpenWhatsNew = { open(Routes.WhatsNew) },
             onOpenAbout = { open(Routes.About) },
             onOpenLab = if (lab != null) {
                 { open(Routes.Lab) }
@@ -166,6 +175,14 @@ private fun NavGraphBuilder.settingsGraph(
     }
     screen(Routes.Logs, bottomPadding) {
         StageNoticeScreen(PendingSection.Logs, onBack = rememberBack(navController))
+    }
+    screen(Routes.WhatsNew, bottomPadding) {
+        WhatsNewScreen(
+            state = updateState,
+            onLoad = onLoadNotes,
+            onCheck = onCheckUpdate,
+            onBack = rememberBack(navController),
+        )
     }
     screen(Routes.About, bottomPadding) {
         AboutScreen(versionName = BuildConfig.VERSION_NAME, onBack = rememberBack(navController))

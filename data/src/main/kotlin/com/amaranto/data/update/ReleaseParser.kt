@@ -9,14 +9,25 @@ data class UpdateOffer(
     val changes: List<String>,
 )
 
+/** Una versión publicada y lo que trajo, para la pantalla de novedades. */
+data class ReleaseNote(
+    val version: String,
+    /** Título corto de la versión, por ejemplo «Plantillas y texto». */
+    val title: String,
+    /** Fecha de publicación (AAAA-MM-DD); vacía si GitHub no la dio. */
+    val date: String,
+    val changes: List<String>,
+)
+
 /**
  * Lee la respuesta de la API de GitHub Releases («releases/latest») y compara versiones.
  * No usa librerías de JSON: solo necesita tres campos de texto.
  */
 object ReleaseParser {
 
-    private const val MaxChanges = 4
-    private const val MaxChangeLength = 90
+    private const val OfferChanges = 8
+    private const val NoteChanges = 12
+    private const val MaxChangeLength = 140
 
     /** La oferta que describe [json], o null si no es una versión instalable. */
     fun parse(json: String): UpdateOffer? {
@@ -28,7 +39,47 @@ object ReleaseParser {
             .findAll(json).map { it.groupValues[1] }
             .firstOrNull { it.endsWith(".apk", ignoreCase = true) && it.startsWith("https://") }
             ?: return null
-        return UpdateOffer(version, apk, changesIn(stringAt(json, "body").orEmpty()))
+        return UpdateOffer(version, apk, changesIn(stringAt(json, "body").orEmpty(), OfferChanges))
+    }
+
+    /** Las versiones de la lista de releases de GitHub (la más nueva primero); lo ilegible se omite. */
+    fun parseList(json: String): List<ReleaseNote> = objects(json).mapNotNull { item ->
+        if (stringAt(item, "draft") == "true") return@mapNotNull null
+        val tag = stringAt(item, "tag_name") ?: return@mapNotNull null
+        val version = tag.trim().removePrefix("v").removePrefix("V")
+        if (versionParts(version) == null) return@mapNotNull null
+        val body = stringAt(item, "body").orEmpty()
+        val title = Regex("<!--\\s*titulo:\\s*(.*?)\\s*-->").find(body)?.groupValues?.get(1)
+            ?.removePrefix("Amaranto $version")?.trimStart(' ', '·', '-', '—')?.trim()
+            .orEmpty()
+        val date = stringAt(item, "published_at").orEmpty().take(10)
+        ReleaseNote(version, title, date, changesIn(body, NoteChanges))
+    }
+
+    /** Los objetos `{…}` de primer nivel de un arreglo JSON, respetando textos y anidación. */
+    private fun objects(json: String): List<String> {
+        val result = mutableListOf<String>()
+        var depth = 0
+        var start = -1
+        var inString = false
+        var i = 0
+        while (i < json.length) {
+            val c = json[i]
+            when {
+                inString -> if (c == '\\') i++ else if (c == '"') inString = false
+                c == '"' -> inString = true
+                c == '{' -> {
+                    if (depth == 0) start = i
+                    depth++
+                }
+                c == '}' && depth > 0 -> {
+                    depth--
+                    if (depth == 0 && start >= 0) result += json.substring(start, i + 1)
+                }
+            }
+            i++
+        }
+        return result
     }
 
     /** Si [remote] es una versión más nueva que [local]. Lo que no se entiende no ofrece nada. */
@@ -51,7 +102,7 @@ object ReleaseParser {
     }
 
     /** Las viñetas de las secciones de novedades; las de «Todavía no» se dejan fuera. */
-    private fun changesIn(body: String): List<String> {
+    private fun changesIn(body: String, limit: Int): List<String> {
         val changes = mutableListOf<String>()
         var pending = true
         for (raw in body.lines()) {
@@ -63,7 +114,7 @@ object ReleaseParser {
             if (!pending || !(line.startsWith("- ") || line.startsWith("• ") || line.startsWith("* "))) continue
             val text = clean(line.drop(2))
             if (text.isNotEmpty()) changes += text
-            if (changes.size == MaxChanges) break
+            if (changes.size == limit) break
         }
         return changes
     }

@@ -47,6 +47,7 @@ fun SettingsScreen(
     onOpenSaving: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenLogs: () -> Unit,
+    onOpenWhatsNew: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenLab: (() -> Unit)?,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -76,6 +77,7 @@ fun SettingsScreen(
         add(
             listOf(
                 Entry(AmarantoIcons.Logs, "Registros", "Actividad y errores de la app", onOpenLogs),
+                Entry(AmarantoIcons.Star, "Novedades", "Lo nuevo de cada versión y buscar actualizaciones", onOpenWhatsNew),
                 Entry(AmarantoIcons.Info, "Acerca de", "Versión, créditos y licencias", onOpenAbout),
             ),
         )
