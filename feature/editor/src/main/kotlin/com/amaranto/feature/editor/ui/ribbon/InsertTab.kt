@@ -45,6 +45,7 @@ internal fun InsertTab(host: EditorHost) {
     if (host.state("table.delete").enabled) TableToolsSection(host)
     // Con una imagen seleccionada, sus herramientas van primero.
     if (host.state("image.rotate").enabled) ImageToolsSection(host)
+    TableSection(host)
     RibbonSection("Imagen") {
         RibbonRow {
             RibbonPill(
@@ -55,7 +56,6 @@ internal fun InsertTab(host: EditorHost) {
             )
         }
     }
-    TableSection(host)
     RibbonSection("Páginas") {
         RibbonRow {
             val pageBreak = host.state("insert.pageBreak")
