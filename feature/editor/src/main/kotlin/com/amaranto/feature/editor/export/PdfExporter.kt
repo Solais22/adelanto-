@@ -4,7 +4,7 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
-import com.amaranto.core.designsystem.GlassTokens
+import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.layout.BreakFragment
 import com.amaranto.core.layout.CellFragment
 import com.amaranto.core.layout.DocumentLayout
