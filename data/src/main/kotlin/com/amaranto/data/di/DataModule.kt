@@ -16,6 +16,7 @@ import com.amaranto.data.documents.db.AmarantoDatabase
 import com.amaranto.data.documents.db.RoomDocumentIndex
 import com.amaranto.data.preferences.DataStorePreferencesRepository
 import com.amaranto.data.preferences.PreferencesRepository
+import com.amaranto.data.update.UpdateChecker
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -36,6 +37,10 @@ object DataModule {
             corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
             produceFile = { context.preferencesDataStoreFile("ajustes") },
         )
+
+    @Provides
+    @Singleton
+    fun provideUpdateChecker(): UpdateChecker = UpdateChecker()
 
     @Provides
     @Singleton

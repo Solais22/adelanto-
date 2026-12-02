@@ -173,6 +173,13 @@ object AmarantoIcons {
             moveTo(3.5f, 17.5f); lineTo(9f, 13f); lineTo(13f, 16f); lineTo(16f, 13.5f); lineTo(20.5f, 17.5f)
         }
     }
+    val Download by lazy {
+        icon("Download") {
+            moveTo(12f, 4f); lineTo(12f, 15f)
+            moveTo(7f, 10.5f); lineTo(12f, 15.5f); lineTo(17f, 10.5f)
+            moveTo(5f, 20f); lineTo(19f, 20f)
+        }
+    }
     val Print by lazy {
         icon("Print") {
             moveTo(7f, 9f); lineTo(7f, 3.5f); lineTo(17f, 3.5f); lineTo(17f, 9f)

@@ -26,6 +26,8 @@ import com.amaranto.app.navigation.destinationOf
 import com.amaranto.app.navigation.openDocument
 import com.amaranto.app.navigation.openTab
 import com.amaranto.app.navigation.route
+import com.amaranto.app.update.UpdateDialog
+import com.amaranto.app.update.UpdateViewModel
 import com.amaranto.app.word.WordSheet
 import com.amaranto.app.word.WordViewModel
 import com.amaranto.core.designsystem.components.LocalChromeState
@@ -57,9 +59,11 @@ internal fun AmarantoApp(
     lastDocument: DocumentSummary?,
     onDocumentOpened: (String) -> Unit,
     word: WordViewModel,
+    update: UpdateViewModel,
 ) {
     val navController = rememberNavController()
     val wordState by word.uiState.collectAsStateWithLifecycle()
+    val updateState by update.uiState.collectAsStateWithLifecycle()
     val openPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(word::open)
     }
@@ -130,6 +134,12 @@ internal fun AmarantoApp(
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                         WordSheet(wordState, onClose = word::onNoticeClosed)
+                        UpdateDialog(
+                            state = updateState,
+                            onInstall = update::install,
+                            onSkip = update::skip,
+                            onLater = update::later,
+                        )
                     }
                 }
             }

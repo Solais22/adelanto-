@@ -1,0 +1,110 @@
+package com.amaranto.data.update
+
+/** Una versión nueva lista para instalar. */
+data class UpdateOffer(
+    /** Número de versión sin la «v», por ejemplo «0.9.0». */
+    val version: String,
+    val apkUrl: String,
+    /** Lo nuevo de esa versión, en pocas líneas. */
+    val changes: List<String>,
+)
+
+/**
+ * Lee la respuesta de la API de GitHub Releases («releases/latest») y compara versiones.
+ * No usa librerías de JSON: solo necesita tres campos de texto.
+ */
+object ReleaseParser {
+
+    private const val MaxChanges = 4
+    private const val MaxChangeLength = 90
+
+    /** La oferta que describe [json], o null si no es una versión instalable. */
+    fun parse(json: String): UpdateOffer? {
+        if (stringAt(json, "draft")?.isNotEmpty() == true) return null
+        val tag = stringAt(json, "tag_name") ?: return null
+        val version = tag.trim().removePrefix("v").removePrefix("V")
+        if (versionParts(version) == null) return null
+        val apk = Regex("\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"")
+            .findAll(json).map { it.groupValues[1] }
+            .firstOrNull { it.endsWith(".apk", ignoreCase = true) && it.startsWith("https://") }
+            ?: return null
+        return UpdateOffer(version, apk, changesIn(stringAt(json, "body").orEmpty()))
+    }
+
+    /** Si [remote] es una versión más nueva que [local]. Lo que no se entiende no ofrece nada. */
+    fun isNewer(remote: String, local: String): Boolean {
+        val a = versionParts(remote.removePrefix("v")) ?: return false
+        val b = versionParts(local.removePrefix("v")) ?: return false
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    private fun versionParts(version: String): List<Int>? {
+        // «0.9.0-beta» se compara por sus números.
+        val parts = version.substringBefore('-').substringBefore('+').split('.')
+        val numbers = parts.map { it.toIntOrNull() ?: return null }
+        return numbers.takeIf { it.isNotEmpty() }
+    }
+
+    /** Las viñetas de las secciones de novedades; las de «Todavía no» se dejan fuera. */
+    private fun changesIn(body: String): List<String> {
+        val changes = mutableListOf<String>()
+        var pending = true
+        for (raw in body.lines()) {
+            val line = raw.trim()
+            if (line.startsWith("#")) {
+                pending = !line.contains("Todavía no", ignoreCase = true) && !line.contains("🚧")
+                continue
+            }
+            if (!pending || !(line.startsWith("- ") || line.startsWith("• ") || line.startsWith("* "))) continue
+            val text = clean(line.drop(2))
+            if (text.isNotEmpty()) changes += text
+            if (changes.size == MaxChanges) break
+        }
+        return changes
+    }
+
+    /** Quita las marcas de Markdown y deja la primera frase, de largo razonable. */
+    private fun clean(text: String): String {
+        val plain = text.replace("**", "").replace("`", "").replace("__", "").trim()
+        val sentence = plain.substringBefore(". ").trimEnd('.')
+        return if (sentence.length <= MaxChangeLength) sentence else sentence.take(MaxChangeLength - 1).trimEnd() + "…"
+    }
+
+    /** El texto del primer campo [key] con valor de texto (o «true»/«false» como texto). */
+    private fun stringAt(json: String, key: String): String? {
+        val match = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*(\"|true|false)").find(json) ?: return null
+        if (match.groupValues[1] != "\"") return if (match.groupValues[1] == "true") "true" else ""
+        val out = StringBuilder()
+        var i = match.range.last + 1
+        while (i < json.length) {
+            val c = json[i]
+            when {
+                c == '"' -> return out.toString()
+                c == '\\' && i + 1 < json.length -> {
+                    i++
+                    when (val e = json[i]) {
+                        'n' -> out.append('\n')
+                        't' -> out.append('\t')
+                        'r' -> Unit
+                        'u' -> {
+                            val code = json.substring(i + 1, minOf(i + 5, json.length)).toIntOrNull(16)
+                            if (code != null) {
+                                out.append(code.toChar())
+                                i += 4
+                            }
+                        }
+                        else -> out.append(e)
+                    }
+                }
+                else -> out.append(c)
+            }
+            i++
+        }
+        return null
+    }
+}

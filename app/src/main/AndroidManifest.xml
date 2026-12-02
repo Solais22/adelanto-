@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Para consultar y descargar las versiones nuevas de GitHub. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Para abrir el instalador con el APK descargado (Android pide aceptarlo una vez). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
         android:name=".AmarantoApplication"
         android:allowBackup="true"
@@ -30,7 +35,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Entrega a otras apps, solo para leer, el PDF que se comparte. -->
+        <!-- Entrega a otras apps, solo para leer, el PDF que se comparte y el APK de la actualización. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.archivos"

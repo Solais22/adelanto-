@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo la carpeta temporal donde se prepara el PDF que se comparte. -->
+<!-- Solo las carpetas temporales del PDF que se comparte y del APK de la actualización. -->
 <paths>
     <cache-path name="pdf" path="pdf/" />
+    <cache-path name="actualizaciones" path="updates/" />
 </paths>

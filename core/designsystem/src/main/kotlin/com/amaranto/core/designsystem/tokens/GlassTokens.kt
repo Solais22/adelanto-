@@ -192,6 +192,10 @@ object GlassTokens {
         val SheetDismissDrag = 96.dp
         val MaxContentWidth = 640.dp
         val ProfileCircle = 56.dp
+        val DialogMaxWidth = 400.dp
+        val DialogIcon = 72.dp
+        val DialogBullet = 8.dp
+        val DialogProgress = 8.dp
     }
 
     object Type {

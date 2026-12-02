@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.amaranto.app.update.UpdateViewModel
 import com.amaranto.app.word.WordViewModel
 import com.amaranto.core.designsystem.theme.AmarantoTheme
 import com.amaranto.core.designsystem.theme.isDarkTheme
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: AppViewModel by viewModels()
     private val word: WordViewModel by viewModels()
+    private val update: UpdateViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     lastDocument = state.lastDocument,
                     onDocumentOpened = viewModel::onDocumentOpened,
                     word = word,
+                    update = update,
                 )
             }
         }
