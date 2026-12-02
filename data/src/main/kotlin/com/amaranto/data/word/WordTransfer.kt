@@ -8,6 +8,7 @@ import com.amaranto.core.docx.DocxException
 import com.amaranto.core.docx.DocxReader
 import com.amaranto.core.docx.DocxWriter
 import com.amaranto.core.model.Document
+import com.amaranto.core.model.io.PlainText
 import com.amaranto.data.documents.DocumentRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayOutputStream
@@ -53,22 +54,28 @@ class WordTransfer @Inject constructor(
             throw WordTransferException(Unreadable, error)
         } ?: throw WordTransferException(Unreadable)
 
+        val name = displayName(uri)
+        if (WordNames.isText(name) || resolver.getType(uri)?.startsWith("text/") == true) {
+            // Texto o Markdown: se lee como UTF-8 y se convierte en un documento nuevo.
+            val converted = PlainText.import(String(bytes, Charsets.UTF_8), WordNames.isMarkdown(name))
+            val textId = try {
+                documents.add(WordNames.title(name), converted, emptyMap())
+            } catch (error: IOException) {
+                throw WordTransferException("No se pudo guardar el documento en el teléfono", error)
+            }
+            return@withContext OpenedWord(textId, emptyList())
+        }
         val imported = try {
             DocxReader.read(bytes)
         } catch (error: DocxException) {
             throw WordTransferException(error.message.orEmpty(), error)
         }
         val id = try {
-            documents.add(WordNames.title(displayName(uri)), imported.document, imported.media)
+            documents.add(WordNames.title(name), imported.document, imported.media)
         } catch (error: IOException) {
             throw WordTransferException("No se pudo guardar el documento en el teléfono", error)
         }
-        val images = if (imported.media.isEmpty()) {
-            emptyList()
-        } else {
-            listOf("Las imágenes se conservan, pero por ahora se ven como un recuadro")
-        }
-        OpenedWord(id, imported.losses + images)
+        OpenedWord(id, imported.losses)
     }
 
     /**
@@ -96,6 +103,30 @@ class WordTransfer @Inject constructor(
                 throw WordTransferException(Unwritable, error)
             }
         }
+
+    /**
+     * Escribe [content] como texto (o Markdown) en el archivo elegido; solo lleva lo que ese
+     * formato puede decir.
+     *
+     * @throws WordTransferException si no se puede escribir.
+     */
+    suspend fun saveText(uri: Uri, content: Document, markdown: Boolean) = withContext(Dispatchers.IO) {
+        try {
+            val bytes = PlainText.export(content, markdown).toByteArray(Charsets.UTF_8)
+            val stream = resolver.openOutputStream(uri, "wt") ?: throw WordTransferException(Unwritable)
+            stream.use { it.write(bytes) }
+        } catch (error: WordTransferException) {
+            throw error
+        } catch (error: IOException) {
+            throw WordTransferException(Unwritable, error)
+        } catch (error: SecurityException) {
+            throw WordTransferException(Unwritable, error)
+        } catch (error: UnsupportedOperationException) {
+            throw WordTransferException(Unwritable, error)
+        } catch (error: IllegalArgumentException) {
+            throw WordTransferException(Unwritable, error)
+        }
+    }
 
     private fun readLimited(stream: InputStream): ByteArray {
         val result = ByteArrayOutputStream()
@@ -126,7 +157,12 @@ class WordTransfer @Inject constructor(
         const val MimeType = DocxWriter.MimeType
 
         /** Lo que ofrece el selector: algunas apps entregan los `.docx` sin decir qué son. */
-        val OpenTypes = listOf(MimeType, "application/octet-stream")
+        val OpenTypes = listOf(
+            MimeType, "application/octet-stream", "text/plain", "text/markdown", "text/x-markdown",
+        )
+
+        const val TextMimeType = "text/plain"
+        const val MarkdownMimeType = "text/markdown"
 
         private const val Unreadable = "No se pudo leer el archivo"
         private const val Unwritable = "No se pudo guardar el archivo. Prueba en otra carpeta."

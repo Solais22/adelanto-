@@ -18,7 +18,13 @@ class WordNamesTest {
     @Test
     fun elNombreDelDocumentoSaleDelArchivo() {
         assertEquals("Carta", WordNames.title("Carta.DOCX"))
-        assertEquals("notas.txt", WordNames.title("notas.txt"))
+        assertEquals("notas", WordNames.title("notas.txt"))
+        assertEquals("diario", WordNames.title("diario.MD"))
+        assertEquals("notas.pdf", WordNames.title("notas.pdf"))
+        assertEquals("notas.md", WordNames.fileName("notas", ".md"))
+        assertEquals(true, WordNames.isText("a.txt"))
+        assertEquals(true, WordNames.isMarkdown("a.markdown"))
+        assertEquals(false, WordNames.isText("a.docx"))
         assertEquals("Documento importado", WordNames.title(".docx"))
         assertEquals("Documento importado", WordNames.title(null))
     }

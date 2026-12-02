@@ -46,7 +46,7 @@ data=data/src/main/kotlin/com/amaranto/data
     "$data/documents/DocumentRepository.kt" "$data/documents/InMemoryDocumentRepository.kt" \
     "$data/documents/DocumentIndex.kt" "$data/documents/ContentStore.kt" \
     "$data/documents/StoredDocumentRepository.kt" "$data/documents/AutoSaver.kt" \
-    "$data/documents/SampleDocuments.kt" "$data/documents/SampleContent.kt" \
+    "$data/documents/SampleDocuments.kt" "$data/documents/SampleContent.kt" "$data/documents/TemplateContent.kt" \
     "$data/documents/DocumentSearch.kt" "$data/word/WordNames.kt" \
     feature/home/src/main/kotlin/com/amaranto/feature/home/Greeting.kt \
     feature/library/src/main/kotlin/com/amaranto/feature/library/LibraryFilter.kt \

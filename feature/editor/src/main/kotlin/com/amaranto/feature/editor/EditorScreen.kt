@@ -217,6 +217,13 @@ fun EditorScreen(
         ActivityResultContracts.CreateDocument(PdfMimeType),
     ) { uri -> uri?.let(viewModel::exportPdf) }
 
+    val textPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(WordTransfer.TextMimeType),
+    ) { uri -> uri?.let { viewModel.exportText(it, markdown = false) } }
+    val markdownPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(WordTransfer.MarkdownMimeType),
+    ) { uri -> uri?.let { viewModel.exportText(it, markdown = true) } }
+
     LaunchedEffect(viewModel.pdfAction) {
         val action = viewModel.pdfAction ?: return@LaunchedEffect
         viewModel.onPdfActionHandled()
@@ -389,6 +396,20 @@ fun EditorScreen(
                 onSaveAsPdf = {
                     try {
                         pdfPicker.launch(PdfNames.fileName(title))
+                    } catch (_: ActivityNotFoundException) {
+                        ui.notify("Este teléfono no tiene un selector de archivos")
+                    }
+                },
+                onSaveAsText = {
+                    try {
+                        textPicker.launch(WordNames.fileName(title, ".txt"))
+                    } catch (_: ActivityNotFoundException) {
+                        ui.notify("Este teléfono no tiene un selector de archivos")
+                    }
+                },
+                onSaveAsMarkdown = {
+                    try {
+                        markdownPicker.launch(WordNames.fileName(title, ".md"))
                     } catch (_: ActivityNotFoundException) {
                         ui.notify("Este teléfono no tiene un selector de archivos")
                     }

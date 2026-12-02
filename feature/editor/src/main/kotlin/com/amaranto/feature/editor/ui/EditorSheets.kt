@@ -17,10 +17,12 @@ fun EditorSheets(
     onRename: (String) -> Unit,
     onSaveAsWord: () -> Unit,
     onSaveAsPdf: () -> Unit,
+    onSaveAsText: () -> Unit,
+    onSaveAsMarkdown: () -> Unit,
     onSharePdf: () -> Unit,
     onPrint: () -> Unit,
 ) {
-    OptionsSheet(host, onSaveAsWord, onSaveAsPdf, onSharePdf, onPrint)
+    OptionsSheet(host, onSaveAsWord, onSaveAsPdf, onSaveAsText, onSaveAsMarkdown, onSharePdf, onPrint)
     RenameSheet(host.ui, title, onRename)
     HeaderFooterSheet(host)
     MarginsSheet(host)
@@ -34,6 +36,8 @@ private fun OptionsSheet(
     host: EditorHost,
     onSaveAsWord: () -> Unit,
     onSaveAsPdf: () -> Unit,
+    onSaveAsText: () -> Unit,
+    onSaveAsMarkdown: () -> Unit,
     onSharePdf: () -> Unit,
     onPrint: () -> Unit,
 ) {
@@ -53,6 +57,8 @@ private fun OptionsSheet(
         SheetAction(AmarantoIcons.Edit, "Cambiar nombre", { ui.dialog = EditorDialog.RENAME })
         SheetAction(AmarantoIcons.Save, "Guardar como Word (.docx)", closing(onSaveAsWord))
         SheetAction(AmarantoIcons.Save, "Guardar como PDF", closing(onSaveAsPdf))
+        SheetAction(AmarantoIcons.Save, "Guardar como texto (.txt)", closing(onSaveAsText))
+        SheetAction(AmarantoIcons.Save, "Guardar como Markdown (.md)", closing(onSaveAsMarkdown))
         SheetAction(AmarantoIcons.Share, "Compartir como PDF", closing(onSharePdf))
         SheetAction(AmarantoIcons.Print, "Imprimir", closing(onPrint))
         SheetAction(AmarantoIcons.Search, "Buscar y reemplazar", closing { ui.openFind(replace = true) })

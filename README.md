@@ -99,9 +99,8 @@ La app no usa internet: no hay cuentas ni anuncios.
 | Orden | Entrega |
 |:---:|---|
 | 1 | **Imágenes 3:** alinearlas, moverlas y texto alrededor |
-| 2 | **Plantillas y otros formatos** |
-| 3 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |
-| 4 | **Rediseño visual:** color guinda y tema claro |
+| 2 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |
+| 3 | **Rediseño visual:** color guinda y tema claro |
 
 ## Instalar
 

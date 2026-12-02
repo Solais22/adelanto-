@@ -51,7 +51,7 @@ class StoredDocumentRepository(
             color = template.color.name,
         )
         // Primero el contenido: una ficha nunca queda sin su documento.
-        store.write(record.id, DocumentCodec.encode(Document()))
+        store.write(record.id, DocumentCodec.encode(templateContent(template)))
         index.put(record)
         record.id
     }

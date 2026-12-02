@@ -138,4 +138,21 @@ class InMemoryDocumentRepositoryTest {
         repository.duplicate("curriculum")
         assertEquals(edited, repository.content(all().single { it.id !in before }.id))
     }
+
+    @Test
+    fun `cada plantilla trae contenido propio que se guarda y se vuelve a leer`() = runBlocking {
+        for (template in TemplateKind.entries.filter { it != TemplateKind.Blank }) {
+            val content = templateContent(template)
+            assertTrue(content.blocks.size > 5, "${template.title} trae contenido")
+            // Todos los estilos que usa existen en la hoja de estilos del documento.
+            content.blocks.filterIsInstance<com.amaranto.core.model.block.Paragraph>().forEach {
+                assertTrue(it.styleId in content.styles.styles, "${template.title}: estilo ${it.styleId}")
+            }
+            assertEquals(content, com.amaranto.core.model.io.DocumentCodec.decode(com.amaranto.core.model.io.DocumentCodec.encode(content)))
+            val id = repository.create(template)
+            assertEquals(content, repository.content(id))
+        }
+        val blank = repository.create(TemplateKind.Blank)
+        assertEquals(1, repository.content(blank)?.blocks?.size)
+    }
 }

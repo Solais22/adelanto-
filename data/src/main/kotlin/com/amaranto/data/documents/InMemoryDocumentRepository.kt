@@ -49,7 +49,8 @@ class InMemoryDocumentRepository(
             updatedAt = clock(),
             color = template.color,
         )
-        entries.update { it + Entry(summary) }
+        val content = templateContent(template).takeIf { template != TemplateKind.Blank }
+        entries.update { it + Entry(summary, content = content) }
         return summary.id
     }
 

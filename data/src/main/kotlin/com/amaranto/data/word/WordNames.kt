@@ -4,24 +4,34 @@ package com.amaranto.data.word
 object WordNames {
     private const val Extension = ".docx"
     private const val MaxLength = 100
+    private val TextExtensions = listOf(".txt", ".md", ".markdown")
 
     /** Caracteres que algunos sistemas no admiten en un nombre de archivo. */
     private val Forbidden = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
 
     /** El nombre que se propone al guardar el documento [title]. */
-    fun fileName(title: String): String {
+    fun fileName(title: String, extension: String = Extension): String {
         val clean = Forbidden.replace(title, "-").trim().trimStart('.').take(MaxLength).trim()
-        return clean.ifEmpty { "Documento" } + Extension
+        return clean.ifEmpty { "Documento" } + extension
+    }
+
+    /** Si el archivo [fileName] es de texto o Markdown, no de Word. */
+    fun isText(fileName: String?): Boolean {
+        val name = fileName.orEmpty().lowercase()
+        return TextExtensions.any { name.endsWith(it) }
+    }
+
+    /** Si [fileName] es de Markdown (y se leen sus marcas). */
+    fun isMarkdown(fileName: String?): Boolean {
+        val name = fileName.orEmpty().lowercase()
+        return name.endsWith(".md") || name.endsWith(".markdown")
     }
 
     /** El nombre del documento que se abre desde el archivo [fileName]. */
     fun title(fileName: String?): String {
         val name = fileName.orEmpty().substringAfterLast('/').trim()
-        val withoutExtension = if (name.endsWith(Extension, ignoreCase = true)) {
-            name.dropLast(Extension.length)
-        } else {
-            name
-        }
+        val known = (listOf(Extension) + TextExtensions).firstOrNull { name.endsWith(it, ignoreCase = true) }
+        val withoutExtension = if (known != null) name.dropLast(known.length) else name
         return withoutExtension.trim().take(MaxLength).trim().ifEmpty { "Documento importado" }
     }
 }

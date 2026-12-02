@@ -177,6 +177,27 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    /** Escribe el documento como texto plano o Markdown en el archivo [uri]. */
+    fun exportText(uri: Uri, markdown: Boolean) {
+        saveScope.launch {
+            exportNotice = try {
+                val content = if (loadState == LoadState.READY) {
+                    session.state.document
+                } else {
+                    documents.content(documentId)
+                }
+                if (content == null) {
+                    "No se pudo guardar: el documento ya no existe"
+                } else {
+                    word.saveText(uri, content, markdown)
+                    if (markdown) "Guardado como Markdown" else "Guardado como texto"
+                }
+            } catch (error: IOException) {
+                error.message ?: "No se pudo guardar el archivo"
+            }
+        }
+    }
+
     /** Las imágenes del documento abierto, listas para dibujar. */
     val images = ImageStore()
 
