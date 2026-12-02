@@ -59,6 +59,12 @@ import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.designsystem.tokens.MotionTokens
 import com.amaranto.core.engine.input.SessionChange
 import com.amaranto.data.word.WordNames
+import com.amaranto.feature.editor.export.PdfNames
+import com.amaranto.feature.editor.export.PdfPrintAdapter
+import android.content.Context
+import android.content.Intent
+import android.print.PrintManager
+import androidx.core.content.FileProvider
 import com.amaranto.data.word.WordTransfer
 import com.amaranto.feature.editor.canvas.CanvasContext
 import com.amaranto.feature.editor.canvas.CanvasState
@@ -192,6 +198,37 @@ fun EditorScreen(
     val savePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(WordTransfer.MimeType),
     ) { uri -> uri?.let(viewModel::exportWord) }
+
+    val pdfPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(PdfMimeType),
+    ) { uri -> uri?.let(viewModel::exportPdf) }
+
+    LaunchedEffect(viewModel.pdfAction) {
+        val action = viewModel.pdfAction ?: return@LaunchedEffect
+        viewModel.onPdfActionHandled()
+        when (action) {
+            is PdfAction.Share -> {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.archivos", action.file)
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType(PdfMimeType)
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try {
+                    context.startActivity(Intent.createChooser(send, null))
+                } catch (_: ActivityNotFoundException) {
+                    ui.notify("Este teléfono no tiene con qué compartir archivos")
+                }
+            }
+            is PdfAction.Print -> {
+                val printing = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                if (printing == null) {
+                    ui.notify("Este teléfono no puede imprimir")
+                } else {
+                    printing.print(action.name, PdfPrintAdapter(action.file, action.name, action.pages), null)
+                }
+            }
+        }
+    }
 
     LaunchedEffect(viewModel.exportNotice) {
         viewModel.exportNotice?.let {
@@ -335,7 +372,18 @@ fun EditorScreen(
                         ui.notify("Este teléfono no tiene un selector de archivos")
                     }
                 },
+                onSaveAsPdf = {
+                    try {
+                        pdfPicker.launch(PdfNames.fileName(title))
+                    } catch (_: ActivityNotFoundException) {
+                        ui.notify("Este teléfono no tiene un selector de archivos")
+                    }
+                },
+                onSharePdf = viewModel::sharePdf,
+                onPrint = viewModel::printPdf,
             )
         }
     }
 }
+
+private const val PdfMimeType = "application/pdf"

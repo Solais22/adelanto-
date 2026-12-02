@@ -166,6 +166,13 @@ object AmarantoIcons {
             roundRect(8f, 13f, 8f, 7f, 1f)
         }
     }
+    val Print by lazy {
+        icon("Print") {
+            moveTo(7f, 9f); lineTo(7f, 3.5f); lineTo(17f, 3.5f); lineTo(17f, 9f)
+            roundRect(3f, 9f, 18f, 8f, 2.5f)
+            roundRect(7f, 14f, 10f, 6.5f, 1f)
+        }
+    }
     val FolderOpen by lazy {
         icon("FolderOpen") {
             moveTo(3f, 18f); lineTo(3f, 6f); lineTo(9f, 6f); lineTo(11f, 8.5f); lineTo(18f, 8.5f); lineTo(18f, 11f)

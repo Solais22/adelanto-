@@ -29,5 +29,16 @@
                     android:scheme="content" />
             </intent-filter>
         </activity>
+
+        <!-- Entrega a otras apps, solo para leer, el PDF que se comparte. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

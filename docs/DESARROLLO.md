@@ -123,6 +123,7 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 | Insertar > «Estilos de tabla» (Filas alternas) y «Bordes de la selección» (Exteriores, Doble) | Cambian bordes y sombreado de la tabla o la selección |
 | «Al centro» / «Abajo» con una fila alta; «Centrada» / «Derecha» | El texto sube o baja dentro de la celda; la tabla se mueve en la hoja |
 | «Ordenar A-Z» con el cursor en una columna; «Subir», «Bajar», «Dividir tabla» | Se ordenan las filas (sin el encabezado); la tabla cambia de sitio o se parte en dos |
+| Más opciones > «Guardar como PDF», «Compartir como PDF» e «Imprimir» | Se guarda el PDF, se abre la hoja de compartir y la vista previa de impresión |
 | Marcar «Fila de encabezado» en una tabla de varias páginas | El encabezado se repite arriba de cada página |
 | Disposición > márgenes, orientación y tamaño | La hoja cambia al momento |
 | Disposición > márgenes a medida, escribiendo «2,5» | Se acepta la coma decimal |
@@ -249,7 +250,7 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](../CAMBIOS-PDF-UI.md).
 
 ## Limitaciones actuales
 
-- Todavía no se pueden exportar, imprimir ni compartir archivos PDF.
+- El PDF se guarda, comparte e imprime desde el editor; desde la biblioteca todavía no.
 - De un archivo de Word no se conserva todo; ver [REVISION-ETAPA-2.4.md](../REVISION-ETAPA-2.4.md).
 - Desinstalar la app borra los documentos. Pasar de un APK de pruebas anterior a la versión 0.3.0
   obliga a desinstalar una última vez; desde la firma fija, las actualizaciones los conservan.

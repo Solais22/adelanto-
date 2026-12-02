@@ -98,11 +98,10 @@ La app no usa internet: no hay cuentas ni anuncios.
 
 | Orden | Entrega |
 |:---:|---|
-| 1 | **PDF:** exportar, compartir e imprimir |
-| 2 | **Imágenes:** verlas, insertarlas y acomodarlas |
-| 3 | **Plantillas y otros formatos** |
-| 4 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |
-| 5 | **Rediseño visual:** color guinda y tema claro |
+| 1 | **Imágenes:** verlas, insertarlas y acomodarlas |
+| 2 | **Plantillas y otros formatos** |
+| 3 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |
+| 4 | **Rediseño visual:** color guinda y tema claro |
 
 ## Instalar
 

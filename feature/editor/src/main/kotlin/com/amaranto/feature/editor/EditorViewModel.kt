@@ -25,6 +25,9 @@ import com.amaranto.data.documents.DocumentRepository
 import com.amaranto.data.documents.SaveStatus
 import com.amaranto.data.preferences.PreferencesRepository
 import com.amaranto.data.word.WordTransfer
+import com.amaranto.feature.editor.export.PdfExporter
+import com.amaranto.feature.editor.export.PdfNames
+import java.io.File
 import com.amaranto.feature.editor.text.AndroidParagraphMeasurer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,12 +56,21 @@ private const val StopTimeoutMillis = 5_000L
 private const val SaveDelayMillis = 1_500L
 
 /** Estado de la carga del documento. [UNREADABLE]: existe, pero su archivo no se puede leer. */
+/** Lo que la pantalla hace con un PDF terminado. */
+sealed interface PdfAction {
+    class Share(val file: File, val name: String) : PdfAction
+
+    class Print(val file: File, val name: String, val pages: Int) : PdfAction
+}
+
+private class MadePdf(val file: File, val name: String, val pages: Int)
+
 enum class LoadState { LOADING, READY, MISSING, UNREADABLE }
 
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val documents: DocumentRepository,
     private val preferences: PreferencesRepository,
     private val word: WordTransfer,
@@ -158,6 +170,66 @@ class EditorViewModel @Inject constructor(
             } catch (error: IOException) {
                 error.message ?: "No se pudo guardar el archivo"
             }
+        }
+    }
+
+    /** Un PDF ya hecho que la pantalla debe compartir o imprimir; se borra al atenderlo. */
+    var pdfAction by mutableStateOf<PdfAction?>(null)
+        private set
+
+    fun onPdfActionHandled() {
+        pdfAction = null
+    }
+
+    /** Guarda el documento, tal como se ve ahora, como PDF en el archivo [uri]. */
+    fun exportPdf(uri: Uri) {
+        viewModelScope.launch {
+            exportNotice = try {
+                val made = buildPdf() ?: return@launch
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri, "w")
+                        ?: throw IOException("No se pudo escribir el archivo")
+                    output.use { out -> made.file.inputStream().use { it.copyTo(out) } }
+                }
+                "Guardado como PDF"
+            } catch (error: IOException) {
+                error.message ?: "No se pudo guardar el PDF"
+            }
+        }
+    }
+
+    /** Prepara el PDF para enviarlo a otra app. */
+    fun sharePdf() = prepareAndRun { pdfAction = PdfAction.Share(it.file, it.name) }
+
+    /** Prepara el PDF para el diálogo de impresión de Android. */
+    fun printPdf() = prepareAndRun { pdfAction = PdfAction.Print(it.file, it.name, it.pages) }
+
+    private fun prepareAndRun(then: (MadePdf) -> Unit) {
+        viewModelScope.launch {
+            try {
+                buildPdf()?.let(then)
+            } catch (error: IOException) {
+                exportNotice = error.message ?: "No se pudo preparar el PDF"
+            }
+        }
+    }
+
+    /** Pagina el documento actual y lo escribe en una carpeta temporal; avisa si no puede. */
+    private suspend fun buildPdf(): MadePdf? {
+        if (loadState != LoadState.READY) {
+            exportNotice = "El documento todavía se está preparando"
+            return null
+        }
+        val document = session.state.document
+        val title = documents.documents.first().firstOrNull { it.id == documentId }?.title.orEmpty()
+        val name = PdfNames.fileName(title)
+        // La paginación y el dibujo comparten hilo: la caché de medidas no admite concurrencia.
+        return withContext(layoutDispatcher) {
+            val folder = File(context.cacheDir, "pdf").apply { mkdirs() }
+            folder.listFiles()?.forEach { it.delete() }
+            val file = File(folder, name)
+            val pages = file.outputStream().use { PdfExporter.write(engine.layout(document), it) }
+            MadePdf(file, name, pages)
         }
     }
 

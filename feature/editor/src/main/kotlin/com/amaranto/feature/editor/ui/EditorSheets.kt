@@ -11,8 +11,16 @@ import com.amaranto.core.designsystem.icons.AmarantoIcons
 
 /** Las ventanas del editor: opciones del documento y las que necesitan escribir o elegir. */
 @Composable
-fun EditorSheets(host: EditorHost, title: String, onRename: (String) -> Unit, onSaveAsWord: () -> Unit) {
-    OptionsSheet(host, onSaveAsWord)
+fun EditorSheets(
+    host: EditorHost,
+    title: String,
+    onRename: (String) -> Unit,
+    onSaveAsWord: () -> Unit,
+    onSaveAsPdf: () -> Unit,
+    onSharePdf: () -> Unit,
+    onPrint: () -> Unit,
+) {
+    OptionsSheet(host, onSaveAsWord, onSaveAsPdf, onSharePdf, onPrint)
     RenameSheet(host.ui, title, onRename)
     HeaderFooterSheet(host)
     MarginsSheet(host)
@@ -22,7 +30,13 @@ fun EditorSheets(host: EditorHost, title: String, onRename: (String) -> Unit, on
 
 /** Lo que no cambia el formato: lo que se hace pocas veces. */
 @Composable
-private fun OptionsSheet(host: EditorHost, onSaveAsWord: () -> Unit) {
+private fun OptionsSheet(
+    host: EditorHost,
+    onSaveAsWord: () -> Unit,
+    onSaveAsPdf: () -> Unit,
+    onSharePdf: () -> Unit,
+    onPrint: () -> Unit,
+) {
     val ui = host.ui
     val session = host.session
     val dismiss = { ui.dialog = null }
@@ -38,6 +52,9 @@ private fun OptionsSheet(host: EditorHost, onSaveAsWord: () -> Unit) {
         }
         SheetAction(AmarantoIcons.Edit, "Cambiar nombre", { ui.dialog = EditorDialog.RENAME })
         SheetAction(AmarantoIcons.Save, "Guardar como Word (.docx)", closing(onSaveAsWord))
+        SheetAction(AmarantoIcons.Save, "Guardar como PDF", closing(onSaveAsPdf))
+        SheetAction(AmarantoIcons.Share, "Compartir como PDF", closing(onSharePdf))
+        SheetAction(AmarantoIcons.Print, "Imprimir", closing(onPrint))
         SheetAction(AmarantoIcons.Search, "Buscar y reemplazar", closing { ui.openFind(replace = true) })
         SheetAction(
             AmarantoIcons.SelectAll,

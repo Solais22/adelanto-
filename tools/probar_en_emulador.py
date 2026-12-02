@@ -250,7 +250,7 @@ def pick_file(name):
     time.sleep(4)
 
 
-def save_in_picker():
+def save_in_picker(pdf=False):
     """Pulsa Guardar en el selector y devuelve el contenido del archivo que aparece."""
     time.sleep(3)
     show("Selector para guardar")
@@ -269,8 +269,16 @@ def save_in_picker():
     assert len(created) == 1, f"Se esperaba un archivo nuevo en Descargas: {created}"
     name = created.pop()
     with tempfile.TemporaryDirectory() as folder:
-        local = os.path.join(folder, "salida.docx")
+        local = os.path.join(folder, "salida.pdf" if pdf else "salida.docx")
         adb("pull", f"{DOWNLOADS}/{name}", local)
+        if pdf:
+            with open(local, "rb") as file:
+                data = file.read()
+            assert data.startswith(b"%PDF-"), "El archivo guardado no es un PDF"
+            assert b"%%EOF" in data[-64:], "El PDF está incompleto"
+            assert len(data) > 1000, "El PDF está vacío"
+            print("Guardado como PDF:", name)
+            return
         with zipfile.ZipFile(local) as archive:
             assert archive.testzip() is None, "El archivo guardado está dañado"
             body = archive.read("word/document.xml").decode()
@@ -308,6 +316,12 @@ def word_tour():
     tap("Guardar como Word (.docx)")
     save_in_picker()
     alive("al guardar desde el editor")
+
+    # El mismo documento como PDF.
+    tap("Más opciones")
+    tap("Guardar como PDF")
+    save_in_picker(pdf=True)
+    alive("al guardar como PDF")
 
     # Desde otra app, con el editor ya abierto.
     row = adb("shell", "content query --uri content://media/external/file --projection _id "
