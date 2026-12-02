@@ -76,6 +76,10 @@ class StoredDocumentRepository(
         record.id
     }
 
+    override suspend fun addMedia(id: String, mediaId: String, bytes: ByteArray) = locked {
+        store.writeMedia(id, mapOf(mediaId to bytes))
+    }
+
     override suspend fun media(id: String): Map<String, ByteArray> = locked { store.readMedia(id) }
 
     override suspend fun rename(id: String, title: String) {

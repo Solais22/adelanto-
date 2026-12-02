@@ -14,6 +14,8 @@ import com.amaranto.core.layout.PageLayout
 import com.amaranto.core.layout.TextFragment
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.feature.editor.media.ImageStore
+import com.amaranto.feature.editor.media.drawImageFragment
 import com.amaranto.feature.editor.text.AndroidMeasuredParagraph
 import androidx.compose.ui.graphics.toArgb
 import java.io.OutputStream
@@ -28,7 +30,7 @@ object PdfExporter {
     private const val White = 0xFFFFFFFF.toInt()
 
     /** Escribe [layout] en [out]; devuelve el número de páginas. No cierra [out]. */
-    fun write(layout: DocumentLayout, out: OutputStream): Int {
+    fun write(layout: DocumentLayout, images: ImageStore, out: OutputStream): Int {
         val pdf = PdfDocument()
         try {
             layout.pages.forEachIndexed { index, page ->
@@ -37,7 +39,7 @@ object PdfExporter {
                 val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, index + 1).create())
                 // Las medidas de la maquetación se llevan a puntos.
                 sheet.canvas.scale(width / page.width, height / page.height)
-                drawPage(sheet.canvas, page)
+                drawPage(sheet.canvas, page, images)
                 pdf.finishPage(sheet)
             }
             pdf.writeTo(out)
@@ -47,7 +49,7 @@ object PdfExporter {
         }
     }
 
-    private fun drawPage(canvas: Canvas, page: PageLayout) {
+    private fun drawPage(canvas: Canvas, page: PageLayout, images: ImageStore) {
         val fill = Paint().apply { style = Paint.Style.FILL }
         fill.color = page.setup.color ?: White
         canvas.drawRect(0f, 0f, page.width, page.height, fill)
@@ -55,7 +57,10 @@ object PdfExporter {
             when (fragment) {
                 is CellFragment -> drawCell(canvas, fragment)
                 is TextFragment -> drawText(canvas, fragment)
-                is ImageFragment -> drawImagePlaceholder(canvas, fragment)
+                is ImageFragment -> {
+                    val bitmap = images.bitmap(fragment.image.mediaId)
+                    if (bitmap != null) canvas.drawImageFragment(fragment, bitmap) else drawImagePlaceholder(canvas, fragment)
+                }
                 // La marca de salto de página solo sirve para editar.
                 is BreakFragment -> Unit
             }
@@ -94,7 +99,7 @@ object PdfExporter {
         canvas.drawLine(x1, y1, x2, y2, line)
     }
 
-    /** Las imágenes aún no se dibujan: se deja su recuadro para que el acomodo se vea. */
+    /** Si la imagen no se puede leer, se deja su recuadro para que el acomodo se vea. */
     private fun drawImagePlaceholder(canvas: Canvas, image: ImageFragment) {
         val bounds = image.bounds
         val outline = Paint().apply {

@@ -18,7 +18,9 @@ import com.amaranto.core.layout.tableGeometry
 import com.amaranto.core.model.edit.regionOf
 import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.Selection
+import com.amaranto.core.layout.ImageFragment
 import com.amaranto.feature.editor.input.InputController
+import com.amaranto.feature.editor.media.ImageStore
 import kotlin.math.abs
 
 enum class Handle { START, END, CARET }
@@ -77,6 +79,8 @@ class CanvasContext(
     val ui: CanvasState,
     /** Mide desde la pantalla lo que hace falta para ajustar tablas. */
     private val measurer: ParagraphMeasurer,
+    /** Las imágenes del documento, para dibujarlas. */
+    val images: ImageStore,
     /** La paginación más reciente. */
     val layout: () -> DocumentLayout?,
 ) {
@@ -150,6 +154,16 @@ class CanvasContext(
         val region = geometry.table.regionOf(from, to)
         val rows = if (region.top == region.bottom) geometry.table.rows.indices else region.top..region.bottom
         return geometry.distributedHeights(rows)?.let { CommandArgs.TableShape(geometry.table.columnWidths, it) }
+    }
+
+    /** La posición de la imagen que hay bajo un punto de la pantalla, si la hay. */
+    fun imageAt(screen: Offset): DocPosition? {
+        val current = layout() ?: return null
+        if (!viewport.ready) return null
+        val point = viewport.toPage(screen)
+        val page = current.pages.getOrNull(point.page) ?: return null
+        val hit = page.fragments.lastOrNull { it is ImageFragment && it.bounds.contains(point.x, point.y) }
+        return (hit as? ImageFragment)?.position
     }
 
     /** Posición del texto más cercana a un punto de la pantalla. */

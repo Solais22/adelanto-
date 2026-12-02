@@ -22,6 +22,9 @@ interface DocumentRepository {
      */
     suspend fun add(title: String, content: Document, media: Map<String, ByteArray>): String
 
+    /** Guarda una imagen nueva de un documento, por su `mediaId`, al momento. */
+    suspend fun addMedia(id: String, mediaId: String, bytes: ByteArray)
+
     /** Las imágenes de un documento, por su `mediaId`. */
     suspend fun media(id: String): Map<String, ByteArray>
 

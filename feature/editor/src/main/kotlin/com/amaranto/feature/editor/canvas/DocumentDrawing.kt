@@ -24,6 +24,8 @@ import com.amaranto.core.layout.TextFragment
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
 import com.amaranto.core.model.position.DocRange
+import com.amaranto.feature.editor.media.ImageStore
+import com.amaranto.feature.editor.media.drawImageFragment
 import com.amaranto.feature.editor.text.AndroidMeasuredParagraph
 
 /** Los grosores de borde de Word van en octavos de punto. */
@@ -56,7 +58,7 @@ fun DrawScope.drawDocument(context: CanvasContext, layout: DocumentLayout, accen
             translate(origin.x, origin.y)
             scale(scale, scale, pivot = Offset.Zero)
         }) {
-            drawPage(layout.pages[index], scale, accent)
+            drawPage(layout.pages[index], scale, accent, context.images)
             // Encima del texto y translúcida: así se ve también sobre un texto resaltado.
             for (rect in selected) {
                 drawRect(accent.copy(alpha = GlassTokens.Editor.SelectionAlpha), rect.topLeft, rect.size)
@@ -174,7 +176,7 @@ private fun DrawScope.drawTableDot(center: Offset, radius: Float, accent: Color,
 }
 
 /** Una hoja en sus propias unidades; [scale] convierte medidas de pantalla a esas unidades. */
-private fun DrawScope.drawPage(page: PageLayout, scale: Float, accent: Color) {
+private fun DrawScope.drawPage(page: PageLayout, scale: Float, accent: Color, images: ImageStore) {
     val corner = GlassTokens.Editor.PageCorner.toPx() / scale
     // La hoja siempre es opaca para que el texto se lea bien.
     drawRoundRect(
@@ -187,14 +189,19 @@ private fun DrawScope.drawPage(page: PageLayout, scale: Float, accent: Color) {
             is CellFragment -> drawCell(fragment)
             is TextFragment -> drawText(fragment)
             is ImageFragment -> {
-                // Los archivos con imágenes llegan en la etapa 2.4; mientras, un hueco.
-                val bounds = fragment.bounds
-                drawRect(
-                    accent.copy(alpha = GlassTokens.Editor.PlaceholderAlpha),
-                    bounds.topLeft,
-                    bounds.size,
-                )
-                drawRect(accent, bounds.topLeft, bounds.size, style = Stroke(LayoutUnits.PerPoint.toFloat()))
+                val bitmap = images.bitmap(fragment.image.mediaId)
+                if (bitmap != null) {
+                    drawIntoCanvas { it.nativeCanvas.drawImageFragment(fragment, bitmap) }
+                } else {
+                    // Una imagen que no se pudo leer se muestra como un hueco.
+                    val bounds = fragment.bounds
+                    drawRect(
+                        accent.copy(alpha = GlassTokens.Editor.PlaceholderAlpha),
+                        bounds.topLeft,
+                        bounds.size,
+                    )
+                    drawRect(accent, bounds.topLeft, bounds.size, style = Stroke(LayoutUnits.PerPoint.toFloat()))
+                }
             }
             is BreakFragment -> {
                 val bounds = fragment.bounds

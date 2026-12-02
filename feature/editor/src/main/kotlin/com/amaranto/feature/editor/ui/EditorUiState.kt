@@ -22,6 +22,9 @@ class EditorUiState {
 
     val ribbon = RibbonState()
 
+    /** Abre la galería para elegir una imagen; la pantalla lo conecta con el selector. */
+    var pickImage: () -> Unit = {}
+
     var findVisible by mutableStateOf(false)
         private set
 

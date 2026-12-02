@@ -98,7 +98,7 @@ La app no usa internet: no hay cuentas ni anuncios.
 
 | Orden | Entrega |
 |:---:|---|
-| 1 | **Imágenes:** verlas, insertarlas y acomodarlas |
+| 1 | **Imágenes 2:** arrastrar esquinas, recortar y texto alrededor |
 | 2 | **Plantillas y otros formatos** |
 | 3 | **Revisión y referencias:** ortografía, comentarios, control de cambios e índices |
 | 4 | **Rediseño visual:** color guinda y tema claro |

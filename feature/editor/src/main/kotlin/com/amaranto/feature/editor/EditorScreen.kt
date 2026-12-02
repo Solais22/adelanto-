@@ -62,6 +62,7 @@ import com.amaranto.data.word.WordNames
 import com.amaranto.feature.editor.export.PdfNames
 import com.amaranto.feature.editor.export.PdfPrintAdapter
 import android.content.Context
+import androidx.activity.result.PickVisualMediaRequest
 import android.content.Intent
 import android.print.PrintManager
 import androidx.core.content.FileProvider
@@ -119,7 +120,7 @@ fun EditorScreen(
     val decay = rememberSplineBasedDecay<Float>()
     val viewport = remember { ViewportState(scope, decay) }
     val canvas = remember(input) {
-        CanvasContext(viewModel.session, input, viewport, CanvasState(), viewModel.screenMeasurer) {
+        CanvasContext(viewModel.session, input, viewport, CanvasState(), viewModel.screenMeasurer, viewModel.images) {
             viewModel.layout.value
         }
     }
@@ -198,6 +199,19 @@ fun EditorScreen(
     val savePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(WordTransfer.MimeType),
     ) { uri -> uri?.let(viewModel::exportWord) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let(viewModel::insertImage) }
+    SideEffect {
+        ui.pickImage = {
+            try {
+                imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            } catch (_: ActivityNotFoundException) {
+                ui.notify("Este teléfono no tiene una galería para elegir imágenes")
+            }
+        }
+    }
 
     val pdfPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(PdfMimeType),

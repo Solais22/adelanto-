@@ -43,6 +43,18 @@ internal fun InsertTab(host: EditorHost) {
     // Las herramientas de tabla solo aparecen con el cursor dentro de una, y entonces van
     // primero: es lo que se viene a buscar.
     if (host.state("table.delete").enabled) TableToolsSection(host)
+    // Con una imagen seleccionada, sus herramientas van primero.
+    if (host.state("image.rotate").enabled) ImageToolsSection(host)
+    RibbonSection("Imagen") {
+        RibbonRow {
+            RibbonPill(
+                "Desde la galería",
+                onClick = host.ui.pickImage,
+                icon = AmarantoIcons.Image,
+                description = "Insertar una imagen de la galería",
+            )
+        }
+    }
     TableSection(host)
     RibbonSection("Páginas") {
         RibbonRow {
@@ -275,6 +287,47 @@ private fun TableToolsSection(host: EditorHost) {
         }
     }
 }
+
+@Composable
+private fun ImageToolsSection(host: EditorHost) {
+    RibbonSection("Imagen seleccionada") {
+        RibbonRow {
+            for (percent in ImageScales) {
+                RibbonPill(
+                    "$percent %",
+                    onClick = { host.run("image.scale", CommandArgs.Number(percent)) },
+                    description = "Cambiar el tamaño al $percent % del actual",
+                )
+            }
+            RibbonPill(
+                "Ancho de la hoja",
+                onClick = { host.run("image.fitWidth") },
+                description = "Ajustar la imagen al ancho disponible",
+            )
+        }
+        RibbonRow {
+            RibbonPill(
+                "Girar a la izquierda",
+                onClick = { host.run("image.rotate", CommandArgs.Number(270)) },
+                description = "Girar la imagen un cuarto de vuelta a la izquierda",
+            )
+            RibbonPill(
+                "Girar a la derecha",
+                onClick = { host.run("image.rotate", CommandArgs.Number(90)) },
+                description = "Girar la imagen un cuarto de vuelta a la derecha",
+            )
+            RibbonPill(
+                "Eliminar",
+                onClick = { host.run("edit.deleteBackward") },
+                icon = AmarantoIcons.Trash,
+                description = "Eliminar la imagen",
+            )
+        }
+    }
+}
+
+/** Porcentajes del tamaño actual que se ofrecen. */
+private val ImageScales = listOf(25, 50, 75, 125)
 
 @Composable
 private fun AlignPill(host: EditorHost, label: String, align: VerticalAlign) {

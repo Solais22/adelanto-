@@ -65,6 +65,12 @@ class InMemoryDocumentRepository(
         return summary.id
     }
 
+    override suspend fun addMedia(id: String, mediaId: String, bytes: ByteArray) {
+        entries.update { list ->
+            list.map { if (it.summary.id == id) it.copy(media = it.media + (mediaId to bytes)) else it }
+        }
+    }
+
     override suspend fun media(id: String): Map<String, ByteArray> = entry(id)?.media.orEmpty()
 
     override suspend fun rename(id: String, title: String) {

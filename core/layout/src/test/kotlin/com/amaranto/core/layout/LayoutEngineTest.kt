@@ -119,6 +119,16 @@ class LayoutEngineTest {
     }
 
     @Test
+    fun `una imagen girada un cuarto de vuelta cambia su ancho por su alto`() {
+        val upright = layoutOf(documentOf(Image("m", width = 400, height = 200)))
+        val turned = layoutOf(documentOf(Image("m", width = 400, height = 200, rotationDegrees = 90)))
+        val a = upright.pages[0].fragments.single() as ImageFragment
+        val b = turned.pages[0].fragments.single() as ImageFragment
+        assertEquals(a.bounds.width, b.bounds.height, 0.01f)
+        assertEquals(a.bounds.height, b.bounds.width, 0.01f)
+    }
+
+    @Test
     fun `las tablas colocan cada celda en su columna`() {
         val table = Table(
             columnWidths = listOf(1000, 1000),

@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.model.position.DocPosition
+import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.model.position.Selection
 
 private enum class Decision { TAP, MOVE, TABLE, CANCEL }
@@ -176,6 +177,16 @@ private fun tap(context: CanvasContext, at: Offset, target: TapTarget, count: In
         ui.menuVisible = false
         context.viewport.toggleZoom(at)
         return true
+    }
+    if (count == 1) {
+        // Tocar una imagen la selecciona entera: así se le pueden cambiar tamaño y giro.
+        context.imageAt(at)?.let { image ->
+            val chosen = Selection(image.copy(offset = 0), image.copy(offset = 1))
+            context.session.execute("select.set", CommandArgs.Select(chosen))
+            ui.menuVisible = false
+            ui.caretHandle = false
+            return false
+        }
     }
     val position = target.position ?: return true
     val selection = context.session.state.selection

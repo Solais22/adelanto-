@@ -176,8 +176,10 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
     }
 
     private fun fit(image: Image, maxWidth: Float, maxHeight: Float): Pair<Float, Float> {
-        val width = LayoutUnits.fromTwips(image.width)
-        val height = LayoutUnits.fromTwips(image.height)
+        // Girada un cuarto de vuelta, la imagen ocupa el hueco con el ancho y el alto cambiados.
+        val turned = image.rotationDegrees == 90 || image.rotationDegrees == 270
+        val width = LayoutUnits.fromTwips(if (turned) image.height else image.width)
+        val height = LayoutUnits.fromTwips(if (turned) image.width else image.height)
         val scale = minOf(1f, maxWidth / width, maxHeight / height)
         return width * scale to height * scale
     }

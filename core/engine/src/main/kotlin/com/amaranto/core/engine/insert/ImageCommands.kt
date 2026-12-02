@@ -72,6 +72,16 @@ private fun insertBlankPage(state: EditorState): CommandResult? {
     return CommandResult(base.copy(document = document, selection = cursor, typingFormat = null))
 }
 
+/** Cambia la imagen seleccionada por [image]. */
+private fun EditorState.withImage(image: Image): CommandResult {
+    val at = selection.start
+    return CommandResult(copy(document = document.replaceInContainer(at, at.localIndex, at.localIndex + 1, listOf(image))))
+}
+
+/** Mismo aspecto, con [width] de ancho (en twips). */
+private fun Image.scaledToWidth(width: Int): Image =
+    copy(width = width, height = maxOf(1, (height.toLong() * width / this.width).toInt()))
+
 private fun imageCommand(id: String, title: String, change: (Image, CommandArgs) -> Image): Command =
     command(id, title, enabled = { it.selectedImage() != null }) { state, args ->
         state.selectedImage()?.let { image ->
@@ -104,6 +114,13 @@ internal fun imageCommands(): List<Command> = listOf(
         val size = args.expect<CommandArgs.Size>()
         image.copy(width = size.width, height = size.height)
     },
+    imageCommand("image.scale", "Escalar imagen") { image, args ->
+        val percent = args.expect<CommandArgs.Number>().value.coerceIn(MinPercent, MaxPercent)
+        image.scaledToWidth(maxOf(MinWidth, (image.width.toLong() * percent / 100).toInt()))
+    },
+    command("image.fitWidth", "Ajustar al ancho", enabled = { it.selectedImage() != null }) { state, _ ->
+        state.selectedImage()?.let { state.withImage(it.scaledToWidth(state.availableWidth(state.selection.start))) }
+    },
     imageCommand("image.rotate", "Girar imagen") { image, args ->
         val degrees = (args as? CommandArgs.Number)?.value ?: 90
         image.copy(rotationDegrees = Math.floorMod(image.rotationDegrees + degrees, 360))
@@ -118,3 +135,9 @@ internal fun imageCommands(): List<Command> = listOf(
         image.copy(altText = args.expect<CommandArgs.Text>().value)
     },
 )
+
+private const val MinPercent = 10
+private const val MaxPercent = 400
+
+/** Una imagen no se encoge por debajo de esto (unos 0,2 cm), para no perderla de vista. */
+private const val MinWidth = 100

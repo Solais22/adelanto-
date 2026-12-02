@@ -236,6 +236,23 @@ class ObjectCommandsTest {
     }
 
     @Test
+    fun `escalar una imagen, ajustarla al ancho y borrarla`() {
+        val editor = editorOf(Image("m", 2000, 1000))
+        editor.select(0, 0)
+        editor.execute("image.scale", CommandArgs.Number(50))
+        assertEquals(1000 to 500, (editor.document.block(0) as Image).let { it.width to it.height })
+        editor.execute("image.scale", CommandArgs.Number(1))
+        // Nunca por debajo del mínimo.
+        assertEquals(100, (editor.document.block(0) as Image).width)
+        editor.execute("image.fitWidth")
+        assertEquals(9360 to 4680, (editor.document.block(0) as Image).let { it.width to it.height })
+        // Tocar la imagen la selecciona entera; así se borra.
+        editor.select(at(0, 0), at(0, 1))
+        editor.execute("edit.deleteBackward")
+        assertFalse(editor.document.blocks.any { it is Image })
+    }
+
+    @Test
     fun `salto de pagina`() {
         val editor = editor("ab")
         editor.select(0, 1)

@@ -124,6 +124,7 @@ El wrapper se generó con Gradle 8.14.3 y apunta a la distribución 9.9.2. Para 
 | «Al centro» / «Abajo» con una fila alta; «Centrada» / «Derecha» | El texto sube o baja dentro de la celda; la tabla se mueve en la hoja |
 | «Ordenar A-Z» con el cursor en una columna; «Subir», «Bajar», «Dividir tabla» | Se ordenan las filas (sin el encabezado); la tabla cambia de sitio o se parte en dos |
 | Más opciones > «Guardar como PDF», «Compartir como PDF» e «Imprimir» | Se guarda el PDF, se abre la hoja de compartir y la vista previa de impresión |
+| Insertar > «Desde la galería», tocar la imagen, «50 %», «Girar a la derecha» | La imagen aparece, se selecciona, cambia de tamaño y gira |
 | Marcar «Fila de encabezado» en una tabla de varias páginas | El encabezado se repite arriba de cada página |
 | Disposición > márgenes, orientación y tamaño | La hoja cambia al momento |
 | Disposición > márgenes a medida, escribiendo «2,5» | Se acepta la coma decimal |
@@ -259,7 +260,7 @@ las funciones pendientes están en [CAMBIOS-PDF-UI.md](../CAMBIOS-PDF-UI.md).
   Georgia, Courier New y Consolas usan letras del teléfono, así que sus cortes de línea no
   coinciden con Word.
 - La paginación no controla líneas viudas ni huérfanas y no parte filas de tabla.
-- Las imágenes se muestran como un hueco; los bordes dobles se dibujan sencillos.
+- Las imágenes van en su propia línea (sin texto alrededor) y no tienen asas para arrastrar; los bordes dobles se dibujan sencillos.
 - El teclado no recibe la posición del cursor en pantalla (`CursorAnchorInfo`).
 - Al extender una selección con pulsación larga la hoja no se desplaza sola (con las asas sí).
 - TalkBack todavía no lee el texto de la hoja.

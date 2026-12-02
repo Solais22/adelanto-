@@ -25,7 +25,11 @@ import com.amaranto.data.documents.DocumentRepository
 import com.amaranto.data.documents.SaveStatus
 import com.amaranto.data.preferences.PreferencesRepository
 import com.amaranto.data.word.WordTransfer
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.model.block.Image
 import com.amaranto.feature.editor.export.PdfExporter
+import com.amaranto.feature.editor.media.ImageStore
+import com.amaranto.feature.editor.media.PixelSize
 import com.amaranto.feature.editor.export.PdfNames
 import java.io.File
 import com.amaranto.feature.editor.text.AndroidParagraphMeasurer
@@ -173,6 +177,53 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    /** Las imágenes del documento abierto, listas para dibujar. */
+    val images = ImageStore()
+
+    /**
+     * Inserta la imagen del archivo [uri] en el cursor. La imagen se guarda con el documento
+     * al momento; el motor la ajusta al ancho disponible.
+     */
+    fun insertImage(uri: Uri) {
+        viewModelScope.launch {
+            val notice = try {
+                val picked = withContext(Dispatchers.IO) { readPicked(uri) }
+                if (loadState != LoadState.READY) {
+                    "El documento todavía se está preparando"
+                } else {
+                    documents.addMedia(documentId, picked.id, picked.bytes)
+                    images.put(picked.id, picked.bytes)
+                    // Se supone una pantalla de 96 puntos por pulgada: 15 twips por píxel.
+                    val image = Image(picked.id, picked.size.width * TwipsPerPixel, picked.size.height * TwipsPerPixel)
+                    session.execute("insert.image", CommandArgs.Picture(image))
+                    null
+                }
+            } catch (error: IOException) {
+                error.message ?: "No se pudo insertar la imagen"
+            }
+            if (notice != null) exportNotice = notice
+        }
+    }
+
+    private class PickedImage(val id: String, val bytes: ByteArray, val size: PixelSize)
+
+    private fun readPicked(uri: Uri): PickedImage {
+        if (uri.scheme != "content") throw IOException("Esa imagen no se puede abrir desde aquí")
+        val bytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                if (out.size() + read > MaxImageBytes) throw IOException("La imagen es demasiado grande")
+                out.write(buffer, 0, read)
+            }
+            out.toByteArray()
+        } ?: throw IOException("No se pudo leer la imagen")
+        val size = ImageStore.measure(bytes) ?: throw IOException("Ese archivo no es una imagen que se pueda usar")
+        return PickedImage("imagen-" + java.util.UUID.randomUUID().toString().take(12), bytes, size)
+    }
+
     /** Un PDF ya hecho que la pantalla debe compartir o imprimir; se borra al atenderlo. */
     var pdfAction by mutableStateOf<PdfAction?>(null)
         private set
@@ -228,7 +279,7 @@ class EditorViewModel @Inject constructor(
             val folder = File(context.cacheDir, "pdf").apply { mkdirs() }
             folder.listFiles()?.forEach { it.delete() }
             val file = File(folder, name)
-            val pages = file.outputStream().use { PdfExporter.write(engine.layout(document), it) }
+            val pages = file.outputStream().use { PdfExporter.write(engine.layout(document), images, it) }
             MadePdf(file, name, pages)
         }
     }
@@ -283,6 +334,8 @@ class EditorViewModel @Inject constructor(
                 } else {
                     savedPages = documents.documents.first()
                         .firstOrNull { it.id == documentId }?.pageCount ?: 0
+                    // Las imágenes se decodifican antes de enseñar la hoja, fuera del hilo principal.
+                    withContext(Dispatchers.Default) { images.putAll(documents.media(documentId)) }
                     session.open(content)
                     pending.value = session.state.document
                     loadState = LoadState.READY
@@ -300,3 +353,8 @@ class EditorViewModel @Inject constructor(
         saver.flush()
     }
 }
+
+/** Las fotos de un teléfono pesan varios MB; más de esto no se acepta. */
+private const val MaxImageBytes = 25 * 1024 * 1024
+
+private const val TwipsPerPixel = 15
