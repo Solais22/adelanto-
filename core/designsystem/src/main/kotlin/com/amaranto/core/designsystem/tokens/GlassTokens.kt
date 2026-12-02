@@ -247,6 +247,10 @@ object GlassTokens {
         val AutoScrollStep = 12.dp
         /** Puntos para arrastrar columnas, filas y la tabla entera: tamaño y separación. */
         val TableDotRadius = 5.dp
+
+        /** Puntos para cambiar el tamaño y recortar una imagen. */
+        val ImageGripRadius = 6.dp
+        val ImageGripTouch = 22.dp
         val TableDotOffset = 12.dp
         val TableDotTouch = 18.dp
         /** Cuánto fuera de una línea de la tabla se puede tocar para arrastrarla. */

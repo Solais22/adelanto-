@@ -19,6 +19,11 @@ import com.amaranto.core.model.edit.regionOf
 import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.position.Selection
 import com.amaranto.core.layout.ImageFragment
+import com.amaranto.core.layout.ImageGeometry
+import com.amaranto.core.layout.ImageGrip
+import com.amaranto.core.layout.ImageReshape
+import com.amaranto.core.layout.LayoutRect
+import com.amaranto.core.layout.LayoutUnits
 import com.amaranto.feature.editor.input.InputController
 import com.amaranto.feature.editor.media.ImageStore
 import kotlin.math.abs
@@ -69,7 +74,21 @@ class CanvasState {
     var drag by mutableStateOf<HandleDrag?>(null)
 
     var tableDrag by mutableStateOf<TableDrag?>(null)
+
+    /** El arrastre de un punto de imagen en curso, con el hueco que tendría. */
+    var imageDrag by mutableStateOf<ImageDrag?>(null)
 }
+
+/** Un punto de una imagen que el dedo arrastra; [preview] es el hueco que tendría al soltar. */
+data class ImageDrag(
+    val position: DocPosition,
+    val page: Int,
+    val fragment: ImageFragment,
+    val grip: ImageGrip,
+    val maxWidth: Float,
+    val preview: LayoutRect? = null,
+    val result: ImageReshape? = null,
+)
 
 /** Reúne lo que necesitan los gestos y el dibujo de la hoja. */
 class CanvasContext(
@@ -154,6 +173,45 @@ class CanvasContext(
         val region = geometry.table.regionOf(from, to)
         val rows = if (region.top == region.bottom) geometry.table.rows.indices else region.top..region.bottom
         return geometry.distributedHeights(rows)?.let { CommandArgs.TableShape(geometry.table.columnWidths, it) }
+    }
+
+    /** La imagen seleccionada entera, con su página, o null si lo seleccionado es otra cosa. */
+    fun selectedImage(): Pair<Int, ImageFragment>? {
+        val current = layout() ?: return null
+        val selection = session.state.selection
+        if (selection.isCollapsed || selection.start.copy(offset = 0) != selection.end.copy(offset = 0)) return null
+        return current.imagePlacement(selection.start)
+    }
+
+    /** El punto de la imagen seleccionada que hay bajo [touch], si lo hay. */
+    fun imageGripAt(touch: Offset, reach: Float): ImageDrag? {
+        if (!viewport.ready) return null
+        val (page, fragment) = selectedImage() ?: return null
+        val point = viewport.toPage(touch)
+        if (point.page != page) return null
+        val grip = ImageGeometry.gripAt(
+            fragment.bounds, point.x, point.y, viewport.toUnits(reach),
+            cropAllowed = fragment.image.rotationDegrees == 0,
+        ) ?: return null
+        val setup = layout()?.pages?.getOrNull(page)?.setup ?: return null
+        return ImageDrag(fragment.position, page, fragment, grip, LayoutUnits.fromTwips(setup.contentWidth))
+    }
+
+    /** [delta] es lo que se ha movido el dedo desde que tocó, en píxeles. */
+    fun moveImageDrag(drag: ImageDrag, delta: Offset) {
+        val result = ImageGeometry.reshape(
+            drag.fragment.image, drag.fragment.bounds, drag.grip,
+            viewport.toUnits(delta.x), viewport.toUnits(delta.y), drag.maxWidth,
+        )
+        val preview = ImageGeometry.resultingBounds(drag.fragment.image, drag.fragment.bounds, drag.grip, result)
+        ui.imageDrag = drag.copy(preview = preview, result = result)
+    }
+
+    fun finishImageDrag(drag: ImageDrag) {
+        val result = drag.result ?: return
+        val image = drag.fragment.image
+        if (result.width == image.width && result.height == image.height && result.crop == image.crop) return
+        session.execute("image.reshape", CommandArgs.ImageShape(result.width, result.height, result.crop))
     }
 
     /** La posición de la imagen que hay bajo un punto de la pantalla, si la hay. */

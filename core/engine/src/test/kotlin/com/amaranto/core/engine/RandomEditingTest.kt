@@ -4,6 +4,7 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.paragraph.SpecialIndent
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.block.VerticalAlign
@@ -76,6 +77,8 @@ class RandomEditingTest {
         "table.borderPreset" -> CommandArgs.BorderChoice(BorderPreset.entries.random(random))
         "insert.image" -> CommandArgs.Picture(Image("m", 500, 500))
         "image.resize" -> CommandArgs.Size(200, 200)
+        "image.reshape" -> CommandArgs.ImageShape(300, 150, Crop(left = 0.1f))
+        "image.scale" -> CommandArgs.Number(random.nextInt(1, 500))
         "layout.pageSize" -> CommandArgs.Size(random.nextInt(0, 20000), random.nextInt(0, 20000))
         "layout.margins" -> CommandArgs.PageMargins(
             Margins(random.nextInt(0, 6000), random.nextInt(0, 6000), random.nextInt(0, 6000), random.nextInt(0, 6000)),

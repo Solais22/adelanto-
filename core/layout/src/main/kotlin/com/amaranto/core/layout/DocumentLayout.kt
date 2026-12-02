@@ -143,6 +143,12 @@ class DocumentLayout(val document: Document, val pages: List<PageLayout>) {
         is CellFragment -> null
     }
 
+    /** La imagen que empieza en [position] y la página donde quedó, o null si no hay. */
+    fun imagePlacement(position: DocPosition): Pair<Int, ImageFragment>? =
+        placedFor(position)?.firstNotNullOfOrNull { placed ->
+            (placed.fragment as? ImageFragment)?.let { placed.page to it }
+        }
+
     private fun placedFor(position: DocPosition): List<Placed>? = byBlock[position.copy(offset = 0)]
 
     fun caret(position: DocPosition): CaretBox? {

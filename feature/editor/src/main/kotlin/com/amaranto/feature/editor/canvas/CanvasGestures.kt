@@ -76,6 +76,18 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
         val wasMoving = viewport.stop()
         // Un segundo toque completa el doble toque: el asa que apareció con el primero no
         // se lo queda.
+        // Los puntos de la imagen seleccionada se arrastran de inmediato.
+        val imageGrip = if (follows) {
+            null
+        } else {
+            context.imageGripAt(down.position, GlassTokens.Editor.ImageGripTouch.toPx())
+        }
+        if (imageGrip != null) {
+            taps.reset()
+            dragImage(context, down, imageGrip)
+            if (wasMoving) settle(viewport)
+            return@awaitEachGesture
+        }
         val handle = if (follows) {
             null
         } else {
@@ -313,6 +325,35 @@ private suspend fun AwaitPointerEventScope.dragHandle(
     }
     // Tocar el asa del cursor sin moverla abre o cierra el menú.
     ui.menuVisible = if (!drag.moved && place.handle == Handle.CARET) !menuWasVisible else true
+}
+
+private suspend fun AwaitPointerEventScope.dragImage(
+    context: CanvasContext,
+    down: PointerInputChange,
+    drag: ImageDrag,
+) {
+    val ui = context.ui
+    ui.menuVisible = false
+    var released = false
+    var last = drag
+    try {
+        while (!released) {
+            val event = awaitPointerEvent()
+            // Un segundo dedo cancela: sirve para arrepentirse.
+            if (event.changes.count { it.pressed } > 1) break
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            change.consume()
+            released = !change.pressed
+            val delta = change.position - down.position
+            if (delta.getDistance() > viewConfiguration.touchSlop) {
+                context.moveImageDrag(drag, delta)
+                last = ui.imageDrag ?: last
+            }
+        }
+    } finally {
+        ui.imageDrag = null
+    }
+    if (released) context.finishImageDrag(last)
 }
 
 private suspend fun AwaitPointerEventScope.dragTable(

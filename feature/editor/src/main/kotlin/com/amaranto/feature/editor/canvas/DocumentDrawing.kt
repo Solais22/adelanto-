@@ -24,6 +24,7 @@ import com.amaranto.core.layout.TextFragment
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
 import com.amaranto.core.model.position.DocRange
+import com.amaranto.core.layout.ImageGeometry
 import com.amaranto.feature.editor.media.ImageStore
 import com.amaranto.feature.editor.media.drawImageFragment
 import com.amaranto.feature.editor.text.AndroidMeasuredParagraph
@@ -76,6 +77,7 @@ fun DrawScope.drawDocument(context: CanvasContext, layout: DocumentLayout, accen
     }
 
     drawTableControls(context, accent)
+    drawImageControls(context, accent)
 
     if (selection.isCollapsed && caretOn) {
         context.caretOnScreen(selection.focus)?.let { (top, bottom) ->
@@ -102,6 +104,29 @@ fun DrawScope.drawDocument(context: CanvasContext, layout: DocumentLayout, accen
  * Los puntos de la tabla donde está el cursor: sobre cada línea vertical, junto a cada fila y
  * en la esquina. Mientras se arrastra uno, se ve a trazos cómo va a quedar la tabla.
  */
+/** Los puntos de la imagen seleccionada, o el contorno de cómo quedaría mientras se arrastra. */
+private fun DrawScope.drawImageControls(context: CanvasContext, accent: Color) {
+    val viewport = context.viewport
+    if (!viewport.ready) return
+    val drag = context.ui.imageDrag
+    val (page, fragment) = if (drag != null) drag.page to drag.fragment else context.selectedImage() ?: return
+    if (page !in viewport.visiblePages() || page >= viewport.stack.count) return
+    val radius = GlassTokens.Editor.ImageGripRadius.toPx()
+    val stroke = GlassTokens.Editor.CaretWidth.toPx()
+    val box = drag?.preview ?: fragment.bounds
+    if (drag != null) {
+        val corner = viewport.toScreen(page, box.left, box.top)
+        val far = viewport.toScreen(page, box.right, box.bottom)
+        drawRect(accent, corner, androidx.compose.ui.geometry.Size(far.x - corner.x, far.y - corner.y), style = Stroke(stroke))
+        return
+    }
+    for ((_, point) in ImageGeometry.points(box, cropAllowed = fragment.image.rotationDegrees == 0)) {
+        val center = viewport.toScreen(page, point.x, point.y)
+        drawCircle(accent, radius, center)
+        drawCircle(GlassTokens.Colors.Paper, radius, center, style = Stroke(stroke))
+    }
+}
+
 private fun DrawScope.drawTableControls(context: CanvasContext, accent: Color) {
     val viewport = context.viewport
     val drag = context.ui.tableDrag

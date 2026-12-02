@@ -125,6 +125,10 @@ internal fun imageCommands(): List<Command> = listOf(
         val degrees = (args as? CommandArgs.Number)?.value ?: 90
         image.copy(rotationDegrees = Math.floorMod(image.rotationDegrees + degrees, 360))
     },
+    imageCommand("image.reshape", "Cambiar imagen") { image, args ->
+        val shape = args.expect<CommandArgs.ImageShape>()
+        image.copy(width = maxOf(MinWidth, shape.width), height = maxOf(1, shape.height), crop = shape.crop)
+    },
     imageCommand("image.crop", "Recortar imagen") { image, args ->
         image.copy(crop = args.expect<CommandArgs.Cropping>().crop)
     },

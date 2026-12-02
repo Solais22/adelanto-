@@ -37,6 +37,9 @@ sealed interface CommandArgs {
     data class Picture(val image: Image) : CommandArgs
     data class Size(val width: Int, val height: Int) : CommandArgs
     data class Cropping(val crop: Crop) : CommandArgs
+
+    /** Tamaño y recorte de una imagen a la vez, para que un arrastre sea un solo paso del historial. */
+    data class ImageShape(val width: Int, val height: Int, val crop: Crop) : CommandArgs
     data class Wrapping(val wrap: TextWrap) : CommandArgs
     data class Borders(val borders: CellBorders) : CommandArgs
     data class BorderChoice(val preset: BorderPreset, val border: Border = Border()) : CommandArgs
