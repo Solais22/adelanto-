@@ -7,6 +7,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
@@ -364,6 +365,11 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
                     rotationDegrees = ((degrees % 360) + 360) % 360,
                     crop = crop(frame.find("a:srcRect")),
                     wrap = wrap(frame),
+                    align = when (pieces.properties.alignment) {
+                        Alignment.CENTER -> Alignment.CENTER
+                        Alignment.END -> Alignment.END
+                        else -> Alignment.START
+                    },
                     altText = frame.child("wp:docPr")?.get("descr").orEmpty(),
                 ),
             )

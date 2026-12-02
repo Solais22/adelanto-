@@ -1,5 +1,7 @@
 package com.amaranto.core.model.block
 
+import com.amaranto.core.model.style.Alignment
+
 /** Elemento de nivel de bloque. */
 sealed interface Block {
     /** Offsets válidos: 0..positionLength. En bloques sin texto, 0 es antes y 1 después. */
@@ -28,6 +30,8 @@ data class Image(
     val crop: Crop = Crop(),
     val wrap: TextWrap = TextWrap.INLINE,
     val altText: String = "",
+    /** Dónde queda en el ancho de la página: START (izquierda), CENTER o END (derecha). */
+    val align: Alignment = Alignment.START,
 ) : Block {
     init {
         require(width > 0 && height > 0) { "La imagen necesita un tamaño positivo" }

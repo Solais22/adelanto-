@@ -22,6 +22,7 @@ import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
 import com.amaranto.core.model.block.TableAlignment
+import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.edit.BorderPreset
 import com.amaranto.core.model.edit.TableStyle
@@ -303,6 +304,26 @@ private fun ImageToolsSection(host: EditorHost) {
                 "Ancho de la hoja",
                 onClick = { host.run("image.fitWidth") },
                 description = "Ajustar la imagen al ancho disponible",
+            )
+        }
+        RibbonRow {
+            RibbonPill(
+                "Izquierda",
+                onClick = { host.run("image.align", CommandArgs.ImageAlign(Alignment.START)) },
+                icon = AmarantoIcons.AlignStart,
+                description = "Alinear la imagen a la izquierda",
+            )
+            RibbonPill(
+                "Al centro",
+                onClick = { host.run("image.align", CommandArgs.ImageAlign(Alignment.CENTER)) },
+                icon = AmarantoIcons.AlignCenter,
+                description = "Centrar la imagen",
+            )
+            RibbonPill(
+                "Derecha",
+                onClick = { host.run("image.align", CommandArgs.ImageAlign(Alignment.END)) },
+                icon = AmarantoIcons.AlignEnd,
+                description = "Alinear la imagen a la derecha",
             )
         }
         RibbonRow {

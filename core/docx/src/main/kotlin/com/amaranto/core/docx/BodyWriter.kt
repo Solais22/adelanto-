@@ -4,6 +4,7 @@ import com.amaranto.core.model.block.Block
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
@@ -172,6 +173,11 @@ internal class BodyWriter(
         val width = image.width.toLong() * Ooxml.EmuPerTwip
         val height = image.height.toLong() * Ooxml.EmuPerTwip
         xml.element("w:p") {
+            when (image.align) {
+                Alignment.CENTER -> element("w:pPr") { element("w:jc", "w:val" to "center") }
+                Alignment.END -> element("w:pPr") { element("w:jc", "w:val" to "right") }
+                else -> Unit
+            }
             element("w:r") {
                 element("w:drawing") {
                     if (image.wrap == TextWrap.INLINE) {

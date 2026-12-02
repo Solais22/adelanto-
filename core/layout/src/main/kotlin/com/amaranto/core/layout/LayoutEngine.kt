@@ -11,6 +11,7 @@ import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.list.ListLabels
 import com.amaranto.core.model.page.HeaderFooter
 import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.position.CellAddress
 import com.amaranto.core.model.position.DocPosition
 import java.util.IdentityHashMap
@@ -106,6 +107,28 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
             }
             var last = first
             while (last < lines.lastIndex && bottomOf(last + 1) <= page.limit + Tolerance) last++
+            if (first == 0 && last == lines.lastIndex && page.hasContent && paragraph.styleId in KeepWithNext) {
+                // Un título no se queda solo al pie de la página: pasa con las líneas que le siguen.
+                val lineHeight = lines[last].bottom - lines[last].top
+                if (bottomOf(last) + plan.spaceAfter + MinSplitLines * lineHeight > page.limit + Tolerance) {
+                    page = newPage(pages)
+                    continue
+                }
+            }
+            if (last < lines.lastIndex) {
+                // Control de viudas y huérfanas, como en Word: ni una sola línea al final de
+                // una página (huérfana) ni al principio de la siguiente (viuda).
+                val remaining = lines.lastIndex - last
+                val adjusted = if (remaining < MinSplitLines) last - (MinSplitLines - remaining) else last
+                val needed = if (first == 0) MinSplitLines else 1
+                if (adjusted - first + 1 >= needed) {
+                    last = adjusted
+                } else if (page.hasContent) {
+                    // No hay forma de partirlo bien aquí: pasa entero a la página siguiente.
+                    page = newPage(pages)
+                    continue
+                }
+            }
             val bottom = bottomOf(last)
             val x = page.contentLeft + plan.left
             if (first == 0) plan.label?.let { page.fragments.add(labelFragment(it, result, position, page)) }
@@ -127,6 +150,13 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
             if (first < lines.size) page = newPage(pages)
         }
         page.y += plan.spaceAfter
+    }
+
+    /** Cuánto se corre una imagen de [width] hacia la derecha dentro de [available] según su alineación. */
+    private fun alignedOffset(image: Image, available: Float, width: Float): Float = when (image.align) {
+        Alignment.CENTER -> maxOf(0f, (available - width) / 2)
+        Alignment.END -> maxOf(0f, available - width)
+        else -> 0f
     }
 
     /** Viñeta o número, alineado con la línea base de la primera línea. */
@@ -192,9 +222,8 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
             size = fit(image, page.contentWidth, page.contentHeight)
         }
         val (width, height) = size
-        page.fragments.add(
-            ImageFragment(position, image, LayoutRect(page.contentLeft, page.y, page.contentLeft + width, page.y + height)),
-        )
+        val left = page.contentLeft + alignedOffset(image, page.contentWidth, width)
+        page.fragments.add(ImageFragment(position, image, LayoutRect(left, page.y, left + width, page.y + height)))
         page.hasContent = true
         page.y += height
     }
@@ -250,7 +279,8 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
                     val offset = height
                     items.add { top, into ->
                         val y = top + offset
-                        into.add(ImageFragment(position, block, LayoutRect(innerLeft, y, innerLeft + w, y + h)))
+                        val x = innerLeft + alignedOffset(block, inner, w)
+                        into.add(ImageFragment(position, block, LayoutRect(x, y, x + w, y + h)))
                     }
                     height += h
                 }
@@ -382,6 +412,12 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
 
     internal companion object {
         const val Tolerance = 0.5f
+
+        /** Líneas mínimas de un párrafo en cada página al partirlo (viudas y huérfanas). */
+        const val MinSplitLines = 2
+
+        /** Estilos de título: se mantienen junto al párrafo siguiente. */
+        val KeepWithNext = setOf("Title", "Subtitle", "Heading1", "Heading2", "Heading3")
         val BreakHeight = LayoutUnits.fromTwips(240)
         val CellPadding = LayoutUnits.fromTwips(108)
         val MinRowHeight = LayoutUnits.fromTwips(200)

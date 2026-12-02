@@ -135,6 +135,9 @@ internal fun imageCommands(): List<Command> = listOf(
     imageCommand("image.wrap", "Ajuste de texto") { image, args ->
         image.copy(wrap = args.expect<CommandArgs.Wrapping>().wrap)
     },
+    imageCommand("image.align", "Alinear imagen") { image, args ->
+        image.copy(align = args.expect<CommandArgs.ImageAlign>().alignment)
+    },
     imageCommand("image.altText", "Texto alternativo") { image, args ->
         image.copy(altText = args.expect<CommandArgs.Text>().value)
     },

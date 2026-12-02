@@ -224,6 +224,8 @@ class RoundTripTest {
             add(Image("foto.png", 2880, 2160, altText = "Una foto <bonita>"))
             add(Image("otra.jpg", 1440, 720, rotationDegrees = 90, crop = Crop(0.1f, 0.2f, 0.3f, 0.25f)))
             TextWrap.entries.forEach { add(Image("foto.png", 1000, 1000, wrap = it)) }
+            add(Image("foto.png", 1000, 600, align = Alignment.CENTER))
+            add(Image("otra.jpg", 1000, 600, align = Alignment.END))
             add(Table(listOf(4000), listOf(TableRow(listOf(TableCell(listOf(Image("otra.jpg", 600, 600))))))))
             add(text("fin"))
             add(Image("foto.png", 500, 500))

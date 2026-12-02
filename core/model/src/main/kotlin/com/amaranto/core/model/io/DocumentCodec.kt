@@ -61,7 +61,7 @@ object DocumentCodec {
 
     /** "AMRD". */
     private const val Magic = 0x414D5244
-    private const val Version = 2
+    private const val Version = 3
 
     /** Versión del archivo que se está leyendo; cada lectura corre en un solo hilo. */
     private val reading = ThreadLocal.withInitial { Version }
@@ -341,6 +341,7 @@ object DocumentCodec {
         writeFloat(value.crop.bottom)
         enum(value.wrap)
         text(value.altText)
+        enum(value.align)
     }
 
     private fun DataInputStream.image(): Image = Image(
@@ -351,6 +352,7 @@ object DocumentCodec {
         crop = Crop(readFloat(), readFloat(), readFloat(), readFloat()),
         wrap = enum<TextWrap>(),
         altText = text(),
+        align = if (reading.get() >= 3) enum<Alignment>() else Alignment.START,
     )
 
     // --- Formato y estilos ---

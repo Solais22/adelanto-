@@ -4,6 +4,7 @@ import com.amaranto.core.model.block.Block
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.TableAlignment
+import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.edit.BorderPreset
 import com.amaranto.core.model.edit.TableStyle
@@ -45,6 +46,8 @@ sealed interface CommandArgs {
     data class BorderChoice(val preset: BorderPreset, val border: Border = Border()) : CommandArgs
     data class StyleChoice(val style: TableStyle) : CommandArgs
     data class CellAlign(val align: VerticalAlign) : CommandArgs
+    data class ImageAlign(val alignment: Alignment) : CommandArgs
+
     data class TableAlign(val alignment: TableAlignment) : CommandArgs
     data class Page(val setup: PageSetup) : CommandArgs
     data class PageMargins(val margins: Margins) : CommandArgs

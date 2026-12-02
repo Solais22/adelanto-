@@ -289,4 +289,47 @@ class LayoutEngineTest {
         val plain = layoutOf(documentOf(Table(listOf(2000, 2000), listOf(header.copy(isHeader = false), row, row, row, row, row))))
         assertEquals("x", plain.bodyText(1).first())
     }
+
+    @Test
+    fun `no queda una linea sola al final de la pagina`() {
+        // Cuatro líneas; en la primera página caben tres: la última página no puede quedar con una sola.
+        val text = listOf("a", "b", "c", "d").joinToString(" ") { it.repeat(19) }
+        val layout = layoutOf(documentOf(p("x"), p(text)))
+        val fragments = layout.pages.flatMap { it.fragments }.filterIsInstance<TextFragment>()
+        val parts = fragments.filter { it.measured.lines.size == 4 }
+        assertTrue(parts.all { it.lastLine - it.firstLine + 1 >= 2 }, "cada parte tiene al menos dos líneas")
+    }
+
+    @Test
+    fun `un parrafo de dos lineas no se parte`() {
+        val text = "a".repeat(19) + " " + "b".repeat(19)
+        val layout = layoutOf(documentOf(p("x"), p("y"), p(text)))
+        val fragments = layout.pages.flatMap { it.fragments }.filterIsInstance<TextFragment>()
+        val two = fragments.filter { it.measured.lines.size == 2 }
+        assertEquals(1, two.size)
+        assertEquals(0 to 1, two.single().firstLine to two.single().lastLine)
+    }
+
+    @Test
+    fun `una imagen se alinea al centro o a la derecha de la pagina`() {
+        fun left(align: Alignment): Float {
+            val image = Image("m", width = 400, height = 200, align = align)
+            val layout = layoutOf(documentOf(image))
+            return (layout.pages[0].fragments.single() as ImageFragment).bounds.left
+        }
+        val start = left(Alignment.START)
+        val center = left(Alignment.CENTER)
+        val end = left(Alignment.END)
+        assertTrue(start < center && center < end)
+        assertEquals(40f, start)
+    }
+
+    @Test
+    fun `un titulo no se queda solo al final de la pagina`() {
+        val heading = Paragraph(listOf(Run("titulo")), styleId = "Heading1")
+        val layout = layoutOf(documentOf(p("antes"), heading, p("despues")))
+        val onFirst = layout.pages[0].fragments.filterIsInstance<TextFragment>().map { it.text }
+        assertTrue("titulo" !in onFirst, "el título pasa a la página siguiente junto a su texto")
+        assertTrue("titulo" in layout.pages[1].fragments.filterIsInstance<TextFragment>().map { it.text })
+    }
 }
