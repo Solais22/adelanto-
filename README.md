@@ -18,14 +18,28 @@ Está en desarrollo: ya sirve para escribir y dar formato, y todavía le faltan 
 
 <table>
 <tr>
-<td width="33%" align="center"><img src="docs/capturas/inicio.png" alt="Pantalla de inicio con el documento sugerido y las plantillas"></td>
-<td width="33%" align="center"><img src="docs/capturas/biblioteca.png" alt="Biblioteca «Mis documentos»"></td>
-<td width="33%" align="center"><img src="docs/capturas/editor.png" alt="Editor con la hoja y la pestaña Diseño"></td>
+<td width="25%" align="center"><img src="docs/capturas/inicio.png" alt="Pantalla de inicio con las plantillas"></td>
+<td width="25%" align="center"><img src="docs/capturas/plantillas.png" alt="Catálogo de plantillas"></td>
+<td width="25%" align="center"><img src="docs/capturas/biblioteca.png" alt="Biblioteca «Mis documentos»"></td>
+<td width="25%" align="center"><img src="docs/capturas/editor.png" alt="Editor con un informe de plantilla"></td>
 </tr>
 <tr>
 <td align="center"><b>Inicio</b></td>
+<td align="center"><b>Plantillas</b></td>
 <td align="center"><b>Biblioteca</b></td>
 <td align="center"><b>Editor</b></td>
+</tr>
+<tr>
+<td width="25%" align="center"><img src="docs/capturas/pestana-inicio.png" alt="Pestaña Inicio con formato de letra y párrafo"></td>
+<td width="25%" align="center"><img src="docs/capturas/pestana-insertar.png" alt="Pestaña Insertar con la cuadrícula de tabla"></td>
+<td width="25%" align="center"><img src="docs/capturas/pestana-diseno.png" alt="Pestaña Diseño con juegos de estilos y color de página"></td>
+<td width="25%" align="center"><img src="docs/capturas/tabla.png" alt="Tabla con puntos para cambiar su forma con el dedo"></td>
+</tr>
+<tr>
+<td align="center"><b>Formato</b></td>
+<td align="center"><b>Insertar</b></td>
+<td align="center"><b>Diseño</b></td>
+<td align="center"><b>Tablas</b></td>
 </tr>
 </table>
 
