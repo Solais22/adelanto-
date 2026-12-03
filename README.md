@@ -33,13 +33,13 @@ Está en desarrollo: ya sirve para escribir y dar formato, y todavía le faltan 
 <td width="25%" align="center"><img src="docs/capturas/pestana-inicio.png" alt="Pestaña Inicio con formato de letra y párrafo"></td>
 <td width="25%" align="center"><img src="docs/capturas/pestana-insertar.png" alt="Pestaña Insertar con la cuadrícula de tabla"></td>
 <td width="25%" align="center"><img src="docs/capturas/pestana-diseno.png" alt="Pestaña Diseño con juegos de estilos y color de página"></td>
-<td width="25%" align="center"><img src="docs/capturas/tabla.png" alt="Tabla con puntos para cambiar su forma con el dedo"></td>
+<td width="25%" align="center"><img src="docs/capturas/pestana-revision.png" alt="Pestaña Revisar con ortografía, control de cambios y comentarios"></td>
 </tr>
 <tr>
 <td align="center"><b>Formato</b></td>
 <td align="center"><b>Insertar</b></td>
 <td align="center"><b>Diseño</b></td>
-<td align="center"><b>Tablas</b></td>
+<td align="center"><b>Revisar</b></td>
 </tr>
 </table>
 

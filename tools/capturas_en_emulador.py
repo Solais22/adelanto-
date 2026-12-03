@@ -95,17 +95,13 @@ def main(apk, folder):
         step(f"pestaña {tab}", pestaña)
 
     def tabla():
-        # El cursor va al final del informe para que la tabla quede debajo del texto.
+        # Se toca una celda de la tabla de «Resultados» para que se vean sus puntos de arrastre.
         left, top, right, bottom = find("Hoja del documento")
         x = left + (right - left) * 3 // 10
-        y = top + (bottom - top) * 8 // 10
+        y = top + (bottom - top) * 59 // 100
         tap_xy(x, y)
         # Al tocar la hoja sale el teclado y tapa la cinta; se oculta con su botón.
         tap_containing("Ocultar teclado")
-        tap("Insertar")
-        tap("Insertar tabla")
-        tap("Insertar")  # cierra el panel para ver la hoja con la tabla
-        time.sleep(2)
         shot("tabla")
 
     step("tabla", tabla)
