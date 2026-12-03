@@ -57,6 +57,38 @@ internal fun InsertTab(host: EditorHost) {
             )
         }
     }
+    RibbonSection("Referencias") {
+        RibbonRow {
+            val toc = host.state("references.insertToc")
+            RibbonPill(
+                "Índice",
+                onClick = { host.run("references.insertToc") },
+                enabled = toc.enabled,
+                description = "Insertar un índice con los títulos del documento, o regenerar el que ya existe",
+            )
+            val update = host.state("references.updateToc")
+            RibbonPill(
+                "Actualizar índice",
+                onClick = { host.run("references.updateToc") },
+                enabled = update.enabled,
+            )
+        }
+        RibbonRow {
+            val caption = host.state("references.caption")
+            RibbonPill(
+                "Leyenda de figura",
+                onClick = { host.run("references.caption", CommandArgs.Text("Figura")) },
+                enabled = caption.enabled,
+                description = "Añadir «Figura N» bajo la imagen o el párrafo actual",
+            )
+            RibbonPill(
+                "Leyenda de tabla",
+                onClick = { host.run("references.caption", CommandArgs.Text("Tabla")) },
+                enabled = caption.enabled,
+                description = "Añadir «Tabla N» sobre la tabla actual",
+            )
+        }
+    }
     RibbonSection("Páginas") {
         RibbonRow {
             val pageBreak = host.state("insert.pageBreak")

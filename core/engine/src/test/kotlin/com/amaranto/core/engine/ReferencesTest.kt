@@ -1,0 +1,106 @@
+package com.amaranto.core.engine
+
+import com.amaranto.core.model.block.Paragraph
+import com.amaranto.core.model.references.References
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class ReferencesTest {
+
+    private fun conTitulos(): Editor {
+        val editor = editor("Intro", "texto", "Detalle", "más texto")
+        editor.select(0, 0)
+        editor.run("style.apply", "Heading1")
+        editor.select(2, 0)
+        editor.run("style.apply", "Heading2")
+        return editor
+    }
+
+    @Test
+    fun `el indice se inserta tras el bloque actual con una entrada por titulo`() {
+        val editor = conTitulos()
+        editor.select(1, 0)
+        editor.execute("references.insertToc")
+        assertEquals(listOf("Intro", "texto", "Índice", "Intro", "Detalle", "Detalle", "más texto"), editor.texts)
+        assertEquals("TOC1", editor.paragraph(3).styleId)
+        assertEquals("TOC2", editor.paragraph(4).styleId)
+        assertEquals(2, editor.cursor.blockIndex)
+    }
+
+    @Test
+    fun `insertar otra vez regenera el indice sin duplicarlo`() {
+        val editor = conTitulos()
+        editor.execute("references.insertToc")
+        val primero = editor.texts
+        editor.execute("references.insertToc")
+        assertEquals(primero, editor.texts)
+    }
+
+    @Test
+    fun `actualizar refleja titulos nuevos y solo esta disponible con indice`() {
+        val editor = conTitulos()
+        assertFalse(editor.commandState("references.updateToc").enabled)
+        editor.execute("references.insertToc")
+        assertTrue(editor.commandState("references.updateToc").enabled)
+        val ultimo = editor.document.blockCount - 1
+        editor.select(ultimo, 0)
+        editor.run("style.apply", "Heading1")
+        editor.execute("references.updateToc")
+        assertTrue(editor.texts.count { it == "más texto" } == 2, "el título nuevo entra al índice")
+    }
+
+    @Test
+    fun `las entradas del indice no cuentan como titulos`() {
+        val editor = conTitulos()
+        editor.execute("references.insertToc")
+        editor.execute("references.updateToc")
+        val titulos = com.amaranto.core.model.Outline.of(editor.document).map { it.text }
+        assertEquals(listOf("Intro", "Detalle"), titulos)
+    }
+
+    @Test
+    fun `las leyendas se numeran por etiqueta y orden`() {
+        val editor = editor("uno", "dos", "tres")
+        editor.select(2, 0)
+        editor.run("references.caption", "Figura")
+        editor.select(0, 0)
+        editor.run("references.caption", "Figura")
+        editor.select(0, 0)
+        editor.run("references.caption", "Tabla")
+        val leyendas = editor.texts.filter { it.startsWith("Figura") || it.startsWith("Tabla") }
+        assertEquals(listOf("Tabla 1: ", "Figura 1: ", "Figura 2: "), leyendas)
+    }
+
+    @Test
+    fun `tras insertar la leyenda el cursor queda al final para escribir`() {
+        val editor = editor("uno")
+        editor.select(0, 0)
+        editor.run("references.caption", "Figura")
+        val caption = editor.paragraph(1)
+        assertEquals("Caption", caption.styleId)
+        assertEquals(1, editor.cursor.blockIndex)
+        assertEquals(caption.length, editor.cursor.offset)
+        editor.typeText("Mi foto")
+        assertEquals("Figura 1: Mi foto", editor.paragraph(1).text)
+    }
+
+    @Test
+    fun `una etiqueta desconocida no hace nada`() {
+        val editor = editor("uno")
+        val antes = editor.texts
+        editor.run("references.caption", "Gráfica")
+        assertEquals(antes, editor.texts)
+    }
+
+    @Test
+    fun `los estilos se anaden al documento una sola vez`() {
+        val editor = editor("uno")
+        editor.execute("references.insertToc")
+        assertNotNull(editor.document.styles["TOC1"])
+        assertNotNull(editor.document.styles[References.TOC_TITLE])
+        assertEquals(editor.document.styles, References.withStyles(editor.document).styles)
+    }
+}

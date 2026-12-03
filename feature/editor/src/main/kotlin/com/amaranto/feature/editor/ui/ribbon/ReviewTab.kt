@@ -7,7 +7,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.amaranto.core.model.position.DocPosition
+import com.amaranto.core.model.position.Selection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
@@ -33,6 +41,7 @@ internal fun ReviewTab(host: EditorHost) {
     }
     val pages = host.context.viewport.stack.count
 
+    SpellingSection(host)
     TrackingSection(host)
     ChangesSection(host, document)
     CommentsSection(host, document)
@@ -163,3 +172,67 @@ private fun NoteLine(text: String) {
         modifier = Modifier.padding(horizontal = GlassTokens.Space.S, vertical = GlassTokens.Space.Xxs),
     )
 }
+
+@Composable
+private fun SpellingSection(host: EditorHost) {
+    val context = LocalContext.current
+    val checker = remember { SpellChecker(context.applicationContext) }
+    DisposableEffect(checker) { onDispose { checker.close() } }
+    var issues by remember { mutableStateOf<List<SpellIssue>?>(null) }
+    var unavailable by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val ignored = remember { mutableStateListOf<String>() }
+
+    fun review() {
+        busy = true
+        checker.check(host.session.state.document, ignored.toSet()) { result ->
+            busy = false
+            unavailable = result == null
+            issues = result
+        }
+    }
+
+    fun replace(issue: SpellIssue, text: String) {
+        val range = Selection(DocPosition(issue.block, issue.start), DocPosition(issue.block, issue.end))
+        host.run("select.set", CommandArgs.Select(range))
+        host.run("edit.insertText", CommandArgs.Text(text))
+        review()
+    }
+
+    RibbonSection("Ortografía") {
+        RibbonRow {
+            RibbonPill(
+                label = if (busy) "Revisando…" else "Revisar ortografía",
+                onClick = { review() },
+                enabled = !busy,
+                description = "Busca palabras mal escritas con el corrector de tu teléfono",
+            )
+        }
+        if (unavailable) {
+            NoteLine("No hay un corrector ortográfico activo. Actívalo en Ajustes de Android > Idioma y entrada.")
+        }
+        val found = issues
+        if (found != null && !unavailable) {
+            if (found.isEmpty()) NoteLine("No se encontraron errores.")
+            if (found.size > MaxShown) NoteLine("Se muestran ${MaxShown} de ${found.size}. Corrige y vuelve a revisar.")
+            found.take(MaxShown).forEach { issue ->
+                NoteLine("«${issue.word}» · párrafo ${issue.block + 1}")
+                RibbonRow {
+                    issue.suggestions.take(3).forEach { suggestion ->
+                        RibbonPill(suggestion, onClick = { replace(issue, suggestion) })
+                    }
+                    RibbonPill("Omitir", onClick = {
+                        ignored.add(issue.word)
+                        issues = found - issue
+                    })
+                    RibbonPill("Añadir al diccionario", onClick = {
+                        checker.addWord(issue.word)
+                        issues = found - issue
+                    })
+                }
+            }
+        }
+    }
+}
+
+private const val MaxShown = 15
