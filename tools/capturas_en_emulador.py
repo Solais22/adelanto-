@@ -31,6 +31,11 @@ def adb_bytes(*args):
     return subprocess.run(["adb", *args], capture_output=True, timeout=180, check=True).stdout
 
 
+def tap_xy(x, y):
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(2)
+
+
 def step(title, action):
     """Ejecuta [action]; si falla lo anota y sigue."""
     try:
@@ -84,13 +89,31 @@ def main(apk, folder):
     step("abrir un informe", informe)
     step("editor", lambda: shot("editor"))
 
-    for tab in ("Insertar", "Diseño", "Revisión", "Inicio"):
+    def revision():
+        # La pestaña Revisión queda fuera de la fila: se desliza hacia la izquierda.
+        _, top, _, bottom = find("Insertar")
+        row = str((top + bottom) // 2)
+        adb("shell", "input", "swipe", "900", row, "150", row, "300")
+        time.sleep(2)
+        tap("Revisión")
+        shot("pestana-revision")
+        adb("shell", "input", "swipe", "150", row, "900", row, "300")
+        time.sleep(2)
+
+    step("pestaña Revisión", revision)
+
+    for tab in ("Insertar", "Diseño", "Inicio"):
         def pestaña(tab=tab):
             tap(tab)
             shot("pestana-" + tab.lower().replace("ñ", "n").replace("ó", "o"))
         step(f"pestaña {tab}", pestaña)
 
     def tabla():
+        # El cursor va al final del informe para que la tabla quede debajo del texto.
+        left, top, right, bottom = find("Hoja del documento")
+        x = left + (right - left) * 3 // 10
+        y = top + (bottom - top) * 8 // 10
+        tap_xy(x, y)
         tap("Insertar")
         tap("Insertar tabla")
         tap("Insertar")  # cierra el panel para ver la hoja con la tabla
