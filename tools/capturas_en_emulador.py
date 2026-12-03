@@ -88,20 +88,6 @@ def main(apk, folder):
 
     step("abrir un informe", informe)
     step("editor", lambda: shot("editor"))
-
-    def revision():
-        # La pestaña Revisión queda fuera de la fila: se desliza hacia la izquierda.
-        _, top, _, bottom = find("Insertar")
-        row = str((top + bottom) // 2)
-        adb("shell", "input", "swipe", "900", row, "150", row, "300")
-        time.sleep(2)
-        tap("Revisión")
-        shot("pestana-revision")
-        adb("shell", "input", "swipe", "150", row, "900", row, "300")
-        time.sleep(2)
-
-    step("pestaña Revisión", revision)
-
     for tab in ("Inicio", "Insertar", "Diseño"):
         def pestaña(tab=tab):
             tap(tab)
