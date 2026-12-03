@@ -26,6 +26,7 @@ fun EditorSheets(
     RenameSheet(host.ui, title, onRename)
     HeaderFooterSheet(host)
     CommentSheet(host)
+    LinkSheet(host)
     MarginsSheet(host)
     PaperSheet(host)
     OutlineSheet(host)

@@ -5,6 +5,7 @@ import com.amaranto.core.engine.command.Command
 import com.amaranto.core.engine.design.designCommands
 import com.amaranto.core.engine.format.formatCommands
 import com.amaranto.core.engine.insert.imageCommands
+import com.amaranto.core.engine.insert.linkCommands
 import com.amaranto.core.engine.layout.layoutCommands
 import com.amaranto.core.engine.paragraph.listCommands
 import com.amaranto.core.engine.paragraph.paragraphCommands
@@ -22,5 +23,5 @@ object DefaultCommands {
         selectionCommands() + textCommands() + clipboardCommands() + searchCommands() +
             formatCommands() + paragraphCommands() + listCommands() + styleCommands() +
             tableCommands() + imageCommands() + layoutCommands() + designCommands() + reviewCommands() +
-            referenceCommands()
+            referenceCommands() + linkCommands()
 }

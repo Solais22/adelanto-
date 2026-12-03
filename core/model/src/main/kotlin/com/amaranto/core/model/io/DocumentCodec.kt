@@ -61,7 +61,7 @@ object DocumentCodec {
 
     /** "AMRD". */
     private const val Magic = 0x414D5244
-    private const val Version = 3
+    private const val Version = 4
 
     /** Versión del archivo que se está leyendo; cada lectura corre en un solo hilo. */
     private val reading = ThreadLocal.withInitial { Version }
@@ -504,6 +504,7 @@ object DocumentCodec {
             charFormat(it.previousFormat)
         }
         list(value.commentIds) { writeInt(it) }
+        optional(value.link) { text(it) }
     }
 
     private fun DataInputStream.annotations(): RunAnnotations {
@@ -512,6 +513,7 @@ object DocumentCodec {
             deletion = optional { revision() },
             formatChange = optional { FormatChange(revision(), charFormat()) },
             commentIds = list { readInt() }.toSet(),
+            link = if (reading.get() >= 4) optional { text() } else null,
         )
         return if (value == RunAnnotations.NONE) RunAnnotations.NONE else value
     }

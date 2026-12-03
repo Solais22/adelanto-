@@ -111,6 +111,38 @@ fun CommentSheet(host: EditorHost) {
     }
 }
 
+/** Escribir la dirección de un enlace para el texto seleccionado o, sin selección, para sí misma. */
+@Composable
+fun LinkSheet(host: EditorHost) {
+    val ui = host.ui
+    val dismiss = { ui.dialog = null }
+    GlassSheet(
+        visible = ui.dialog == EditorDialog.LINK,
+        title = "Enlace",
+        onDismiss = dismiss,
+    ) {
+        val address = remember { TextFieldState() }
+        var message by remember { mutableStateOf<String?>(null) }
+        fun submit() {
+            if (host.run("insert.link", CommandArgs.Text(address.text.toString()))) {
+                dismiss()
+            } else {
+                message = "La dirección no es válida. Usa una página web (ejemplo.com), un correo o un teléfono (tel:)."
+            }
+        }
+        SheetNote(
+            if (host.session.state.selection.isCollapsed) {
+                "Sin texto seleccionado, la dirección se escribe en el documento como enlace."
+            } else {
+                "El texto seleccionado se convertirá en enlace."
+            },
+        )
+        GlassTextField(address, "ejemplo.com", onImeAction = ::submit, keyboardType = KeyboardType.Uri)
+        message?.let { SheetNote(it) }
+        SheetAction(AmarantoIcons.Check, "Poner enlace", ::submit)
+    }
+}
+
 /** Dos campos de medida, uno al lado del otro. */
 @Composable
 private fun MeasureRow(

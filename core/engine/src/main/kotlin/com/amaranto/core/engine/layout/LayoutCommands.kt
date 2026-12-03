@@ -11,11 +11,17 @@ import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
 import com.amaranto.core.model.page.HeaderFooter
+import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.model.page.Margins
 import com.amaranto.core.model.page.Orientation
 import com.amaranto.core.model.page.PageSetup
 import com.amaranto.core.model.page.PageSize
 import com.amaranto.core.model.page.Section
+import com.amaranto.core.model.page.mergeSectionWithPrevious
+import com.amaranto.core.model.page.splitSectionAt
+import com.amaranto.core.model.edit.splitParagraph
+import com.amaranto.core.model.block.Paragraph as BodyParagraph
+import com.amaranto.core.model.position.Selection
 import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.style.ParagraphProperties
 
@@ -100,7 +106,40 @@ private fun togglePageNumbers(footer: HeaderFooter?): HeaderFooter? {
     return if (updated.isEmpty()) null else HeaderFooter(updated)
 }
 
+/** Abre una sección nueva en el cursor. Fuera de las tablas; el cursor queda al inicio de ella. */
+private fun sectionBreak(state: EditorState): CommandResult? {
+    val base = state.deleteSelection()
+    val position = base.selection.start
+    if (position.cell != null) return null
+    val document = base.document
+    val at: Int
+    val prepared = if (document.block(position.blockIndex) is BodyParagraph) {
+        val split = document.splitParagraph(position)
+        at = split.position.blockIndex
+        split.document
+    } else {
+        // Una imagen o una tabla no se parten: la sección empieza en un párrafo vacío tras ella.
+        at = position.blockIndex + 1
+        document.replaceBlocks(at, at, listOf(BodyParagraph()))
+    }
+    val updated = prepared.splitSectionAt(at) ?: return null
+    return CommandResult(base.copy(document = updated, selection = Selection(DocPosition(at, 0)), typingFormat = null))
+}
+
 internal fun layoutCommands(): List<Command> = listOf(
+    command(
+        "layout.sectionBreak",
+        "Salto de sección",
+        enabled = { it.selection.start.cell == null && it.selection.end.cell == null },
+    ) { state, _ -> sectionBreak(state) },
+    command(
+        "layout.removeSectionBreak",
+        "Quitar salto de sección",
+        enabled = { it.document.sectionIndexOf(it.selection.focus.blockIndex) > 0 },
+    ) { state, _ ->
+        val index = state.document.sectionIndexOf(state.selection.focus.blockIndex)
+        state.document.mergeSectionWithPrevious(index)?.let { CommandResult(state.copy(document = it)) }
+    },
     command("layout.pageSetup", "Configurar página") { state, args ->
         val setup = args.expect<CommandArgs.Page>().setup
         state.updateSection { it.copy(pageSetup = setup) }

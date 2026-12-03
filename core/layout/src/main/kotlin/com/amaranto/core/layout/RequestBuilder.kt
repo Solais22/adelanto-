@@ -29,6 +29,7 @@ private const val MinTextWidthRatio = 2f
 
 /** Colores de los cambios controlados pendientes. */
 private const val InsertionColor = 0xFF2F6FD0.toInt()
+private const val LinkColor = 0xFF1A5FB4.toInt()
 private const val DeletionColor = 0xFFC0392B.toInt()
 
 /** Resuelve la cascada de estilos y las sangrías de un párrafo. */
@@ -52,6 +53,7 @@ internal object RequestBuilder {
     private fun styled(document: Document, paragraph: Paragraph, run: Run, pageNumber: Int?): StyledRun {
         var style = style(document, run.format, run.styleId, paragraph.styleId)
         if (run.annotations.insertion != null) style = style.copy(underline = true, color = InsertionColor)
+        if (run.annotations.link != null) style = style.copy(underline = true, color = LinkColor)
         if (run.annotations.deletion != null) style = style.copy(strikethrough = true, color = DeletionColor)
         val text = if (run.field == FieldType.PAGE_NUMBER && pageNumber != null) pageNumber.toString() else run.text
         return StyledRun(text, style)

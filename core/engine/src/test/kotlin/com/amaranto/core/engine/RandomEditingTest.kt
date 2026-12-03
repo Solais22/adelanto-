@@ -81,6 +81,7 @@ class RandomEditingTest {
         "image.scale" -> CommandArgs.Number(random.nextInt(1, 500))
         "image.align" -> CommandArgs.ImageAlign(com.amaranto.core.model.style.Alignment.entries[random.nextInt(3)])
         "review.addComment" -> CommandArgs.Text("comentario")
+        "insert.link" -> CommandArgs.Text(listOf("ejemplo.com", "ana@ejemplo.com", "no válido").random(random))
         "references.caption" -> CommandArgs.Text(listOf("Figura", "Tabla", "Ilustración").random(random))
         "layout.pageSize" -> CommandArgs.Size(random.nextInt(0, 20000), random.nextInt(0, 20000))
         "layout.margins" -> CommandArgs.PageMargins(

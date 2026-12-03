@@ -21,6 +21,7 @@ import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.block.normalizeRuns
 import com.amaranto.core.model.review.FormatChange
 import com.amaranto.core.model.review.Revision
+import com.amaranto.core.model.link.Hyperlinks
 import com.amaranto.core.model.review.RunAnnotations
 import com.amaranto.core.model.style.CharFormat
 import com.amaranto.core.model.style.NumberingRef
@@ -63,7 +64,7 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
         val isPage: Boolean get() = keyword == "PAGE"
     }
 
-    private data class Marks(val insertion: Revision? = null, val deletion: Revision? = null)
+    private data class Marks(val insertion: Revision? = null, val deletion: Revision? = null, val link: String? = null)
 
     /** Lo que sale de un párrafo de Word: una imagen o un salto de página lo parten en varios. */
     private inner class Pieces(
@@ -152,8 +153,12 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
             when (child.name) {
                 "w:r" -> run(child, pieces, marks)
                 "w:hyperlink" -> {
-                    context.losses.add(Loss.LINKS)
-                    inline(child, pieces, marks)
+                    // Solo se conservan los enlaces a direcciones externas y seguras; los vínculos
+                    // a marcadores internos se leen como texto y se avisa.
+                    val target = child["r:id"]?.let { relationships[it] }?.takeIf { it.external }
+                        ?.let { Hyperlinks.normalize(it.target) }
+                    if (target == null) context.losses.add(Loss.LINKS)
+                    inline(child, pieces, if (target != null) marks.copy(link = target) else marks)
                 }
                 "w:ins", "w:moveTo" -> inline(child, pieces, marks.copy(insertion = revision(child)))
                 "w:del", "w:moveFrom" -> inline(child, pieces, marks.copy(deletion = revision(child)))
@@ -175,7 +180,7 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
         val change = properties?.child("w:rPrChange")?.let {
             FormatChange(revision(it), context.properties.charFormat(it.child("w:rPr")))
         }
-        val annotations = RunAnnotations(marks.insertion, marks.deletion, change, openComments.toSet())
+        val annotations = RunAnnotations(marks.insertion, marks.deletion, change, openComments.toSet(), marks.link)
         val look = Run("", format, styleId, annotations)
         val text = StringBuilder()
 
@@ -274,7 +279,7 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
             text = "",
             format = context.properties.charFormat(properties),
             styleId = properties?.value("w:rStyle")?.let { context.styles.characterIds[it] },
-            annotations = RunAnnotations(marks.insertion, marks.deletion, null, openComments.toSet()),
+            annotations = RunAnnotations(marks.insertion, marks.deletion, null, openComments.toSet(), marks.link),
         )
         pieces.runs.add(pageNumber(look))
     }
@@ -298,7 +303,7 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
         }
         collect(node)
         if (text.isNotEmpty()) {
-            val annotations = RunAnnotations(marks.insertion, marks.deletion, null, openComments.toSet())
+            val annotations = RunAnnotations(marks.insertion, marks.deletion, null, openComments.toSet(), marks.link)
             pieces.runs.add(Run(text.toString(), annotations = annotations))
         }
     }

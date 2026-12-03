@@ -285,4 +285,39 @@ class RoundTripTest {
         val result = roundTrip(Document(listOf(Section(listOf(Image("falta.png", 100, 100, altText = "Mapa"))))))
         assertEquals("[Imagen: Mapa]", result.document.plainText())
     }
+
+    @Test
+    fun losEnlacesConservanSuDestino() {
+        val web = RunAnnotations(link = "https://ejemplo.com/a?b=1&c=2")
+        val correo = RunAnnotations(link = "mailto:ana@ejemplo.com")
+        val document = Document(
+            listOf(
+                Section(
+                    listOf(
+                        Paragraph(
+                            listOf(
+                                Run("Visita "), Run("la web", annotations = web), Run(" o escribe a "),
+                                Run("Ana", CharFormat(bold = true), annotations = correo), Run(" y "),
+                                Run("otra vez", annotations = web),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val result = roundTrip(document)
+        val runs = (result.document.blocks[0] as Paragraph).runs
+        assertEquals(
+            listOf(null, web.link, null, correo.link, null, web.link),
+            runs.map { it.annotations.link },
+        )
+        assertEquals("Visita la web o escribe a Ana y otra vez", (result.document.blocks[0] as Paragraph).text)
+        assertTrue(result.losses.none { "enlaces" in it.lowercase() }, "ya no se pierde el destino")
+        // Se escribe una sola relación por dirección.
+        val rels = String(java.util.zip.ZipInputStream(DocxWriter.write(document, emptyMap(), "Prueba").inputStream()).let { zip ->
+            generateSequence { zip.nextEntry }.first { it.name == "word/_rels/document.xml.rels" }.let { zip.readBytes() }
+        })
+        assertEquals(1, Regex("ejemplo.com/a").findAll(rels).count())
+        assertTrue("TargetMode=\"External\"" in rels)
+    }
 }

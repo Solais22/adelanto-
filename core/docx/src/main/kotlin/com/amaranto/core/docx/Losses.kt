@@ -5,7 +5,7 @@ internal enum class Loss(val text: String, val counted: Boolean = true) {
     FOOTNOTES("Notas al pie y notas al final: no se importan"),
     SHAPES("Formas, gráficos y objetos incrustados: no se importan"),
     TEXT_BOXES("Cuadros de texto: su texto queda como párrafos normales"),
-    LINKS("Enlaces: se conserva el texto, no el destino"),
+    LINKS("Algunos enlaces: se conserva el texto, no el destino (solo se guardan los de páginas web y correos)"),
     EQUATIONS("Ecuaciones: quedan como texto simple"),
     NESTED_TABLES("Tablas dentro de tablas: quedan como texto"),
     FIELDS("Campos automáticos, como el índice: queda su texto actual"),

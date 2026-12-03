@@ -102,7 +102,7 @@ def main(apk, folder):
 
     step("pestaña Revisión", revision)
 
-    for tab in ("Insertar", "Diseño", "Inicio"):
+    for tab in ("Inicio", "Insertar", "Diseño"):
         def pestaña(tab=tab):
             tap(tab)
             shot("pestana-" + tab.lower().replace("ñ", "n").replace("ó", "o"))
@@ -122,9 +122,22 @@ def main(apk, folder):
 
     step("tabla", tabla)
 
+    def revision():
+        # La pestaña Revisar queda fuera de la fila: se desliza hacia la izquierda.
+        _, top, _, bottom = find("Disposición")
+        row = str((top + bottom) // 2)
+        adb("shell", "input", "swipe", "900", row, "150", row, "300")
+        time.sleep(2)
+        tap("Revisar")
+        shot("pestana-revision")
+
+    step("pestaña Revisar", revision)
+
     def biblioteca():
-        adb("shell", "input", "keyevent", "BACK")
-        time.sleep(3)
+        # Un BACK cierra el panel de la cinta y otro vuelve a la pantalla anterior.
+        for _ in range(2):
+            adb("shell", "input", "keyevent", "BACK")
+            time.sleep(3)
         shot("inicio-con-documentos")
         tap_containing("Biblioteca", last=True)
         shot("biblioteca")

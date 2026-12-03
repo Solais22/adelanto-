@@ -116,7 +116,7 @@ fun Document.extract(range: DocRange): List<Block> {
     val r = range.normalized()
     if (r.isEmpty) return emptyList()
     fun clean(runs: List<Run>) = normalizeRuns(
-        runs.filter { it.annotations.deletion == null }.map { it.copy(annotations = RunAnnotations.NONE) },
+        runs.filter { it.annotations.deletion == null }.map { it.copy(annotations = RunAnnotations(link = it.annotations.link)) },
     )
     fun cleanParagraph(p: Paragraph, runs: List<Run>) =
         p.copy(runs = clean(runs), markInsertion = null, markDeletion = null)

@@ -18,6 +18,11 @@ import com.amaranto.core.designsystem.motion.pressClickable
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.engine.command.CommandArgs
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import com.amaranto.core.engine.insert.linkUnderCaret
 import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
@@ -57,6 +62,7 @@ internal fun InsertTab(host: EditorHost) {
             )
         }
     }
+    LinkSection(host)
     RibbonSection("Referencias") {
         RibbonRow {
             val toc = host.state("references.insertToc")
@@ -104,6 +110,20 @@ internal fun InsertTab(host: EditorHost) {
                 onClick = { host.run("insert.blankPage") },
                 icon = AmarantoIcons.BlankPage,
                 enabled = blank.enabled,
+            )
+            val section = host.state("layout.sectionBreak")
+            RibbonPill(
+                "Salto de sección",
+                onClick = { host.run("layout.sectionBreak") },
+                icon = AmarantoIcons.PageBreak,
+                enabled = section.enabled,
+                description = "Empieza una sección en página nueva, con su propia orientación y márgenes",
+            )
+            val remove = host.state("layout.removeSectionBreak")
+            RibbonPill(
+                "Quitar salto de sección",
+                onClick = { host.run("layout.removeSectionBreak") },
+                enabled = remove.enabled,
             )
         }
     }
@@ -491,4 +511,36 @@ private fun SelectPill(host: EditorHost, command: String, label: String, descrip
         enabled = host.state(command).enabled,
         description = description,
     )
+}
+
+@Composable
+private fun LinkSection(host: EditorHost) {
+    val context = LocalContext.current
+    val destination = host.observe("enlace") { state.linkUnderCaret }
+    val remove = host.state("insert.removeLink")
+    RibbonSection("Enlace") {
+        RibbonRow {
+            RibbonPill(
+                "Insertar enlace",
+                onClick = { host.ui.dialog = EditorDialog.LINK },
+                description = "Convierte el texto seleccionado en un enlace a una página web, correo o teléfono",
+            )
+            RibbonPill(
+                "Abrir enlace",
+                onClick = {
+                    destination?.let { url ->
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try {
+                            context.startActivity(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            // No hay ninguna app que abra esta dirección.
+                        }
+                    }
+                },
+                enabled = destination != null,
+                description = destination ?: "Pon el cursor sobre un enlace",
+            )
+            RibbonPill("Quitar enlace", onClick = { host.run("insert.removeLink") }, enabled = remove.enabled)
+        }
+    }
 }

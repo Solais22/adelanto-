@@ -43,7 +43,7 @@ object DocxWriter {
         "emf" to "image/x-emf", "wmf" to "image/x-wmf", "svg" to "image/svg+xml",
     )
 
-    private class Link(val id: String, val type: String, val target: String)
+    private class Link(val id: String, val type: String, val target: String, val external: Boolean = false)
 
     private class Export(
         private val document: Document,
@@ -103,6 +103,14 @@ object DocxWriter {
         private fun part(name: String, kind: String, bytes: ByteArray) {
             put("word/$name", bytes)
             parts.add("/word/$name" to ContentPrefix + kind + "+xml")
+        }
+
+        /** Relación de un enlace externo; una misma dirección usa siempre la misma. */
+        private fun externalLink(url: String): String {
+            links.firstOrNull { it.external && it.target == url }?.let { return it.id }
+            val id = "rId${links.size + 1}"
+            links.add(Link(id, "$Office/hyperlink", url, external = true))
+            return id
         }
 
         private fun link(type: String, target: String): String {
@@ -176,7 +184,7 @@ object DocxWriter {
         }
 
         private fun mainPart(ids: CommentIds, references: List<Pair<String?, String?>>) {
-            val body = BodyWriter(CommentRanges(document.blocks, ids), ::image, { ++drawings })
+            val body = BodyWriter(CommentRanges(document.blocks, ids), ::image, { ++drawings }, ::externalLink)
             val color = document.sections.firstNotNullOfOrNull { it.pageSetup.color }
             val bytes = XmlWriter.document("w:document", *Namespaces) {
                 if (color != null) element("w:background", "w:color" to Ooxml.hex(color))
@@ -374,7 +382,13 @@ object DocxWriter {
         private fun relationships() {
             fun write(path: String, list: List<Link>) {
                 val bytes = XmlWriter.document("Relationships", "xmlns" to "$Package/relationships") {
-                    list.forEach { element("Relationship", "Id" to it.id, "Type" to it.type, "Target" to it.target) }
+                    list.forEach {
+                        element(
+                            "Relationship",
+                            "Id" to it.id, "Type" to it.type, "Target" to it.target,
+                            "TargetMode" to if (it.external) "External" else null,
+                        )
+                    }
                 }
                 put(path, bytes)
             }

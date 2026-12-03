@@ -59,6 +59,8 @@ internal class BodyWriter(
     private val comments: CommentRanges?,
     private val images: (String) -> String?,
     private val nextDrawingId: () -> Int,
+    /** Devuelve la relación de un enlace externo, o null si esta parte no admite enlaces. */
+    private val hyperlinks: (String) -> String? = { null },
 ) {
     /** Número del siguiente tramo de texto, en el mismo orden que [CommentRanges]. */
     private var position = 0
@@ -107,6 +109,7 @@ internal class BodyWriter(
             while (end < runs.size &&
                 runs[end].annotations.insertion == first.insertion &&
                 runs[end].annotations.deletion == first.deletion &&
+                runs[end].annotations.link == first.link &&
                 comments?.endingAt(at).orEmpty().isEmpty() &&
                 comments?.startingAt(at + 1).orEmpty().isEmpty()
             ) {
@@ -120,7 +123,10 @@ internal class BodyWriter(
                 ?.let { revision -> { revisionElement("w:del", revision, content) } }
                 ?: content
             val insertion = first.insertion
-            if (insertion != null) xml.revisionElement("w:ins", insertion, inner) else xml.inner()
+            val wrapped: XmlWriter.() -> Unit =
+                if (insertion != null) ({ revisionElement("w:ins", insertion, inner) }) else inner
+            val relation = first.link?.let(hyperlinks)
+            if (relation != null) xml.element("w:hyperlink", "r:id" to relation, "w:history" to 1, content = wrapped) else xml.wrapped()
             val ending = comments?.endingAt(at).orEmpty()
             ending.forEach { xml.element("w:commentRangeEnd", "w:id" to it) }
             ending.forEach {

@@ -192,7 +192,7 @@ class DocumentCodecTest {
             Paragraph::class.java to 6, Run::class.java to 5, Table::class.java to 3,
             TableRow::class.java to 3, TableCell::class.java to 6, Image::class.java to 8,
             CharFormat::class.java to 9, ParagraphProperties::class.java to 9, Style::class.java to 7,
-            StyleSheet::class.java to 3, Comment::class.java to 6, RunAnnotations::class.java to 4,
+            StyleSheet::class.java to 3, Comment::class.java to 6, RunAnnotations::class.java to 5,
         )
         expected.forEach { (type, count) ->
             val fields = type.declaredFields.filter {
