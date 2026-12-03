@@ -43,15 +43,18 @@ def step(title, action):
             pass
 
 
-def tap_containing(fragment):
-    """Toca el primer nodo cuyo texto contiene [fragment]."""
-    for text, description, (x1, y1, x2, y2) in screen():
-        if fragment.lower() in (text or description).lower():
-            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
-            time.sleep(3)
-            return
-    show(f"no hay nada con {fragment!r}")
-    raise AssertionError(f"No hay nada con {fragment!r}")
+def tap_containing(fragment, last=False):
+    """Toca el primer (o el último, con [last]) nodo cuyo texto contiene [fragment]."""
+    found = [
+        bounds for text, description, bounds in screen()
+        if fragment.lower() in (text or description).lower()
+    ]
+    if not found:
+        show(f"no hay nada con {fragment!r}")
+        raise AssertionError(f"No hay nada con {fragment!r}")
+    x1, y1, x2, y2 = found[-1] if last else found[0]
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(3)
 
 
 def main(apk, folder):
@@ -66,10 +69,10 @@ def main(apk, folder):
     step("inicio", lambda: shot("inicio"))
 
     def plantillas():
-        tap_containing("Plantillas")
+        # La barra de abajo es lo último de la pantalla; el título de la sección va más arriba.
+        tap_containing("Plantillas", last=True)
         shot("plantillas")
-        adb("shell", "input", "keyevent", "BACK")
-        time.sleep(2)
+        tap_containing("Inicio", last=True)
 
     step("plantillas", plantillas)
 
@@ -99,7 +102,8 @@ def main(apk, folder):
     def biblioteca():
         adb("shell", "input", "keyevent", "BACK")
         time.sleep(3)
-        tap("Biblioteca")
+        shot("inicio-con-documentos")
+        tap_containing("Biblioteca", last=True)
         shot("biblioteca")
 
     step("biblioteca", biblioteca)
