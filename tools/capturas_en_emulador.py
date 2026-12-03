@@ -100,6 +100,8 @@ def main(apk, folder):
         x = left + (right - left) * 3 // 10
         y = top + (bottom - top) * 8 // 10
         tap_xy(x, y)
+        # Al tocar la hoja sale el teclado y tapa la cinta; se oculta con su botón.
+        tap_containing("Ocultar teclado")
         tap("Insertar")
         tap("Insertar tabla")
         tap("Insertar")  # cierra el panel para ver la hoja con la tabla
