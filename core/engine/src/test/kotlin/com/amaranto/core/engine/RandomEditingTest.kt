@@ -80,6 +80,7 @@ class RandomEditingTest {
         "image.reshape" -> CommandArgs.ImageShape(300, 150, Crop(left = 0.1f))
         "image.scale" -> CommandArgs.Number(random.nextInt(1, 500))
         "image.align" -> CommandArgs.ImageAlign(com.amaranto.core.model.style.Alignment.entries[random.nextInt(3)])
+        "review.addComment" -> CommandArgs.Text("comentario")
         "layout.pageSize" -> CommandArgs.Size(random.nextInt(0, 20000), random.nextInt(0, 20000))
         "layout.margins" -> CommandArgs.PageMargins(
             Margins(random.nextInt(0, 6000), random.nextInt(0, 6000), random.nextInt(0, 6000), random.nextInt(0, 6000)),
@@ -94,7 +95,8 @@ class RandomEditingTest {
     /** Comandos que necesitan argumentos preparados y se prueban aparte. */
     private val excluded = setOf(
         "select.set", "edit.undo", "edit.redo", "style.create", "style.update", "image.crop", "image.wrap",
-        "table.borders", "layout.pageSetup", "review.accept", "review.reject",
+        "table.borders", "layout.pageSetup", "review.accept", "review.reject", "review.replyComment",
+        "review.resolveComment", "review.deleteComment",
     )
 
     @Test

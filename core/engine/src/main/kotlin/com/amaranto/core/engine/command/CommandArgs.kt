@@ -53,6 +53,9 @@ sealed interface CommandArgs {
     data class PageMargins(val margins: Margins) : CommandArgs
     data class StyleDefinition(val style: Style) : CommandArgs
     data class Revisions(val ids: Set<Int>) : CommandArgs
+
+    /** Comentario [id] y, si hace falta, el texto de la respuesta. */
+    data class CommentTarget(val id: Int, val text: String = "") : CommandArgs
 }
 
 /** Obtiene los argumentos con el tipo esperado o falla con un mensaje claro. */

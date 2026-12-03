@@ -8,6 +8,7 @@ import com.amaranto.core.engine.command.CommandState
 import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.history.History
 import com.amaranto.core.engine.history.Snapshot
+import com.amaranto.core.engine.review.TrackedEditing
 import com.amaranto.core.model.Document
 import com.amaranto.core.model.position.Selection
 
@@ -25,6 +26,11 @@ class Editor(
 
     val registry = CommandRegistry(commands + historyCommands())
 
+    /** Nombre con el que se firman los cambios y comentarios nuevos. */
+    fun setReviewer(name: String) {
+        if (name.isNotBlank()) state = state.copy(reviewer = name.trim())
+    }
+
     val canUndo: Boolean get() = history.canUndo
     val canRedo: Boolean get() = history.canRedo
     val undoDepth: Int get() = history.undoDepth
@@ -34,7 +40,8 @@ class Editor(
         val command = registry.require(id)
         val before = state
         if (!command.isEnabled(before)) return false
-        val result = command.execute(before, args) ?: return false
+        val tracked = if (before.trackChanges && id in TrackedEditing.Ids) TrackedEditing.run(id, args, before) else null
+        val result = tracked ?: command.execute(before, args) ?: return false
         if (result.followUp == null && result.state == before) return false
         if (!result.recordsHistory) {
             state = result.state
@@ -54,7 +61,7 @@ class Editor(
     /** Abre otro documento y vacía el historial. Conserva el portapapeles. */
     fun open(document: Document) {
         history.clear()
-        state = EditorState(document, clipboard = state.clipboard)
+        state = EditorState(document, clipboard = state.clipboard, reviewer = state.reviewer)
     }
 
     private fun commit(next: EditorState, result: CommandResult) {

@@ -12,7 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.core.model.TextStatistics
+import com.amaranto.core.model.review.RevisionEntry
+import com.amaranto.core.model.review.RevisionType
+import com.amaranto.core.model.review.revisions
+import com.amaranto.feature.editor.ui.EditorDialog
 import com.amaranto.feature.editor.ui.EditorHost
 
 @Composable
@@ -26,6 +32,10 @@ internal fun ReviewTab(host: EditorHost) {
         if (selection.isCollapsed) null else TextStatistics.of(state.document, selection.range)
     }
     val pages = host.context.viewport.stack.count
+
+    TrackingSection(host)
+    ChangesSection(host, document)
+    CommentsSection(host, document)
 
     if (selected != null) {
         RibbonSection("En la selección") {
@@ -55,4 +65,101 @@ private fun Count(label: String, value: Int) {
         Text(label, style = MaterialTheme.typography.bodyLarge, color = palette.content)
         Text("$value", style = MaterialTheme.typography.titleMedium, color = palette.content)
     }
+}
+
+@Composable
+private fun TrackingSection(host: EditorHost) {
+    val track = host.state("review.trackChanges")
+    RibbonSection("Control de cambios") {
+        RibbonRow {
+            RibbonPill(
+                label = if (track.toggle == ToggleState.ON) "Registrando cambios" else "Registrar cambios",
+                onClick = { host.run("review.trackChanges") },
+                selected = track.toggle == ToggleState.ON,
+                description = "Lo que escribas o borres queda marcado para revisarlo",
+            )
+        }
+    }
+}
+
+private fun String.preview(limit: Int = 40): String {
+    val line = replace('\n', ' ').trim()
+    return if (line.length <= limit) line else line.take(limit - 1).trimEnd() + "…"
+}
+
+@Composable
+private fun ChangesSection(host: EditorHost, document: com.amaranto.core.model.Document) {
+    val changes = remember(document) { document.revisions().groupBy { it.revision.id }.values.toList() }
+    if (changes.isEmpty()) return
+    RibbonSection("Cambios (${changes.size})") {
+        RibbonRow {
+            RibbonPill("Aceptar todos", onClick = { host.run("review.acceptAll") })
+            RibbonPill("Rechazar todos", onClick = { host.run("review.rejectAll") })
+        }
+        changes.forEach { group -> ChangeItem(host, group) }
+    }
+}
+
+@Composable
+private fun ChangeItem(host: EditorHost, group: List<RevisionEntry>) {
+    val first = group.first()
+    val kind = when (first.type) {
+        RevisionType.INSERTION -> "Insertado"
+        RevisionType.DELETION -> "Eliminado"
+        RevisionType.FORMAT -> "Formato"
+    }
+    val text = group.joinToString("") { it.text }.preview()
+    val ids = setOf(first.revision.id)
+    NoteLine("$kind por ${first.revision.author.ifBlank { "alguien" }}: «$text»")
+    RibbonRow {
+        RibbonPill("Aceptar", onClick = { host.run("review.accept", CommandArgs.Revisions(ids)) })
+        RibbonPill("Rechazar", onClick = { host.run("review.reject", CommandArgs.Revisions(ids)) })
+    }
+}
+
+@Composable
+private fun CommentsSection(host: EditorHost, document: com.amaranto.core.model.Document) {
+    val add = host.state("review.addComment")
+    RibbonSection("Comentarios") {
+        RibbonRow {
+            RibbonPill(
+                label = "Nuevo comentario",
+                onClick = {
+                    host.ui.commentTarget = null
+                    host.ui.dialog = EditorDialog.COMMENT
+                },
+                enabled = add.enabled,
+                description = "Selecciona un texto para comentarlo",
+            )
+        }
+        document.comments.values.sortedBy { it.id }.forEach { comment ->
+            val state = if (comment.resolved) " (resuelto)" else ""
+            NoteLine("${comment.author.ifBlank { "Alguien" }}$state: ${comment.text.preview(80)}")
+            comment.replies.forEach { reply -> NoteLine("   ↳ ${reply.author.ifBlank { "Alguien" }}: ${reply.text.preview(80)}") }
+            RibbonRow {
+                RibbonPill(
+                    "Responder",
+                    onClick = {
+                        host.ui.commentTarget = comment.id
+                        host.ui.dialog = EditorDialog.COMMENT
+                    },
+                )
+                RibbonPill(
+                    if (comment.resolved) "Reabrir" else "Resolver",
+                    onClick = { host.run("review.resolveComment", CommandArgs.CommentTarget(comment.id)) },
+                )
+                RibbonPill("Eliminar", onClick = { host.run("review.deleteComment", CommandArgs.CommentTarget(comment.id)) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalGlassPalette.current.contentSecondary,
+        modifier = Modifier.padding(horizontal = GlassTokens.Space.S, vertical = GlassTokens.Space.Xxs),
+    )
 }

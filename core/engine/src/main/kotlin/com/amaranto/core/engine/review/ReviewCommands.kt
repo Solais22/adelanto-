@@ -6,8 +6,15 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.CommandResult
 import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.command.expect
+import com.amaranto.core.engine.command.ToggleState
+import com.amaranto.core.model.review.Comment
+import com.amaranto.core.model.review.CommentReply
+import com.amaranto.core.model.review.addComment
 import com.amaranto.core.model.review.hasRevisions
+import com.amaranto.core.model.review.nextCommentId
+import com.amaranto.core.model.review.removeComment
 import com.amaranto.core.model.review.resolveRevisions
+import com.amaranto.core.model.review.updateComment
 
 private fun EditorState.resolve(accept: Boolean, ids: Set<Int>?): CommandResult =
     CommandResult(copy(document = document.resolveRevisions(accept, ids), typingFormat = null))
@@ -16,6 +23,48 @@ private fun reviewCommand(id: String, title: String, run: (EditorState, CommandA
     command(id, title, enabled = { it.document.hasRevisions() }, execute = run)
 
 internal fun reviewCommands(): List<Command> = listOf(
+    command(
+        "review.trackChanges",
+        "Control de cambios",
+        toggle = { if (it.trackChanges) ToggleState.ON else ToggleState.OFF },
+    ) { state, _ -> CommandResult(state.copy(trackChanges = !state.trackChanges), recordsHistory = false) },
+    command(
+        "review.addComment",
+        "Nuevo comentario",
+        enabled = { !it.selection.isCollapsed },
+    ) { state, args ->
+        val text = args.expect<CommandArgs.Text>().value.trim()
+        if (text.isEmpty()) {
+            null
+        } else {
+            val comment = Comment(state.document.nextCommentId(), state.reviewer, System.currentTimeMillis(), text)
+            CommandResult(state.copy(document = state.document.addComment(state.selection.range, comment)))
+        }
+    },
+    command("review.replyComment", "Responder al comentario") { state, args ->
+        val target = args.expect<CommandArgs.CommentTarget>()
+        val text = target.text.trim()
+        if (text.isEmpty() || target.id !in state.document.comments) {
+            null
+        } else {
+            val reply = CommentReply(state.reviewer, System.currentTimeMillis(), text)
+            CommandResult(
+                state.copy(document = state.document.updateComment(target.id) { it.copy(replies = it.replies + reply) }),
+            )
+        }
+    },
+    command("review.resolveComment", "Resolver comentario") { state, args ->
+        val id = args.expect<CommandArgs.CommentTarget>().id
+        if (id !in state.document.comments) {
+            null
+        } else {
+            CommandResult(state.copy(document = state.document.updateComment(id) { it.copy(resolved = !it.resolved) }))
+        }
+    },
+    command("review.deleteComment", "Eliminar comentario") { state, args ->
+        val id = args.expect<CommandArgs.CommentTarget>().id
+        if (id !in state.document.comments) null else CommandResult(state.copy(document = state.document.removeComment(id)))
+    },
     reviewCommand("review.acceptAll", "Aceptar todos los cambios") { state, _ -> state.resolve(true, null) },
     reviewCommand("review.rejectAll", "Rechazar todos los cambios") { state, _ -> state.resolve(false, null) },
     reviewCommand("review.accept", "Aceptar cambio") { state, args ->

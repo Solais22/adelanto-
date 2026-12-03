@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import com.amaranto.feature.editor.ui.ribbon.RibbonState
 
 /** Ventanas que se abren sobre el editor. */
-enum class EditorDialog { OPTIONS, RENAME, HEADER_FOOTER, MARGINS, PAPER, OUTLINE }
+enum class EditorDialog { OPTIONS, RENAME, HEADER_FOOTER, MARGINS, PAPER, OUTLINE, COMMENT }
 
 /** Resultado de una búsqueda o de un reemplazo, junto a lo que se buscó. */
 data class FindResult(val query: String, val message: String)
@@ -21,6 +21,9 @@ class EditorUiState {
     var dialog by mutableStateOf<EditorDialog?>(null)
 
     val ribbon = RibbonState()
+
+    /** Comentario al que se responde en la ventana de comentarios; null si es uno nuevo. */
+    var commentTarget by mutableStateOf<Int?>(null)
 
     /** Abre la galería para elegir una imagen; la pantalla lo conecta con el selector. */
     var pickImage: () -> Unit = {}

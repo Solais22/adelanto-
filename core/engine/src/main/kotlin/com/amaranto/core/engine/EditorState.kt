@@ -29,6 +29,10 @@ data class EditorState(
     val typingFormat: TypingFormat? = null,
     val clipboard: List<Block> = emptyList(),
     val formatClipboard: FormatClipboard? = null,
+    /** Si está activo, escribir y borrar quedan como cambios controlados. */
+    val trackChanges: Boolean = false,
+    /** Nombre con el que se firman los cambios y comentarios nuevos. */
+    val reviewer: String = "Autor",
 ) {
     /** Estado tras una edición, con el cursor donde indique el resultado. */
     fun after(result: EditResult): EditorState =

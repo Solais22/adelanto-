@@ -25,6 +25,7 @@ fun EditorSheets(
     OptionsSheet(host, onSaveAsWord, onSaveAsPdf, onSaveAsText, onSaveAsMarkdown, onSharePdf, onPrint)
     RenameSheet(host.ui, title, onRename)
     HeaderFooterSheet(host)
+    CommentSheet(host)
     MarginsSheet(host)
     PaperSheet(host)
     OutlineSheet(host)

@@ -328,6 +328,10 @@ class EditorViewModel @Inject constructor(
     }
 
     init {
+        // Los cambios y comentarios nuevos se firman con el nombre del perfil.
+        viewModelScope.launch {
+            preferences.profile.collect { profile -> session.editor.setReviewer(profile.name) }
+        }
         session.addListener { change ->
             revision++
             if (change.textChanged && loadState == LoadState.READY) {

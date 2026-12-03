@@ -84,6 +84,33 @@ fun HeaderFooterSheet(host: EditorHost) {
     }
 }
 
+/** Escribir un comentario nuevo o la respuesta a uno. */
+@Composable
+fun CommentSheet(host: EditorHost) {
+    val ui = host.ui
+    val dismiss = { ui.dialog = null }
+    val target = ui.commentTarget
+    GlassSheet(
+        visible = ui.dialog == EditorDialog.COMMENT,
+        title = if (target == null) "Nuevo comentario" else "Responder",
+        onDismiss = dismiss,
+    ) {
+        val text = remember { TextFieldState() }
+        fun submit() {
+            val written = text.text.toString()
+            if (written.isBlank()) return
+            if (target == null) {
+                host.run("review.addComment", CommandArgs.Text(written))
+            } else {
+                host.run("review.replyComment", CommandArgs.CommentTarget(target, written))
+            }
+            dismiss()
+        }
+        GlassTextField(text, "Escribe tu comentario", onImeAction = ::submit)
+        SheetAction(AmarantoIcons.Check, if (target == null) "Añadir comentario" else "Responder", ::submit)
+    }
+}
+
 /** Dos campos de medida, uno al lado del otro. */
 @Composable
 private fun MeasureRow(
