@@ -43,6 +43,13 @@ data class ParagraphRequest(
     val tabInterval: Float = DefaultTabInterval,
     /** Tabuladores personalizados, ordenados, medidos desde el borde izquierdo del párrafo. */
     val tabStops: List<LayoutTab> = emptyList(),
+    /**
+     * Las primeras [wrapLines] líneas dejan [wrapStart] libre al inicio y [wrapEnd] al final: es el
+     * hueco de una imagen con el texto alrededor. Las demás líneas usan todo el ancho.
+     */
+    val wrapLines: Int = 0,
+    val wrapStart: Float = 0f,
+    val wrapEnd: Float = 0f,
 ) {
     val text: String get() = runs.joinToString("") { it.text }
 

@@ -230,6 +230,20 @@ class EditorViewModel @Inject constructor(
         }
     }
 
+    /** Inserta la imagen que haya en el portapapeles del sistema, si la hay. */
+    fun pasteClipboardImage() {
+        val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        val clip = manager?.primaryClip
+        val item = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+        val uri = item?.uri
+        val isImage = clip?.description?.hasMimeType("image/*") == true
+        if (uri == null || !isImage) {
+            exportNotice = "No hay ninguna imagen copiada"
+            return
+        }
+        insertImage(uri)
+    }
+
     /** Inserta una forma dibujada con [spec] en el cursor, como una imagen del documento. */
     fun insertShape(spec: ShapeSpec) {
         viewModelScope.launch {

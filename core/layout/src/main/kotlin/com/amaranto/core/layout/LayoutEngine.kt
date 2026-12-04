@@ -6,6 +6,7 @@ import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
+import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.VerticalAlign
 import com.amaranto.core.model.block.VerticalMerge
 import com.amaranto.core.model.list.ListLabels
@@ -43,11 +44,15 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
                     is Paragraph -> placeParagraph(pages, document, block, position, labels[position])
                     is PageBreak -> placeBreak(pages, position)
                     is Image -> placeImage(pages, block, position)
-                    is Table -> placeTable(pages, document, block, blockIndex, labels)
+                    is Table -> {
+                        clearSide(pages.last())
+                        placeTable(pages, document, block, blockIndex, labels)
+                    }
                 }
                 blockIndex++
             }
         }
+        pages.forEach { it.fragments.addAll(it.front) }
         pages.forEachIndexed { index, page -> placeHeaderAndFooter(document, page, index) }
         measured = used
         return DocumentLayout(document, pages.map { PageLayout(it.section.pageSetup, it.fragments) })
@@ -57,6 +62,9 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         used[request] ?: (
             measured[request] ?: measurer.measure(request).also { measureCount++ }
             ).also { used[request] = it }
+
+    /** El hueco de una imagen con texto alrededor: de qué lado está, cuánto ocupa y hasta dónde baja. */
+    private class SideZone(val atStart: Boolean, val width: Float, val bottom: Float)
 
     /** Página en construcción. [y] es donde empieza el siguiente elemento. */
     private class PageBuilder(val sectionIndex: Int, val section: Section) {
@@ -89,12 +97,19 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         var pageHasContent = false
             private set
 
+        /** Imagen con el texto alrededor que aún ocupa un lado de la página. */
+        var side: SideZone? = null
+
+        /** Imágenes delante del texto: se añaden al final para dibujarse encima. */
+        val front = ArrayList<ImageFragment>()
+
         /** Pasa a la columna siguiente. Devuelve false si esta era la última de la página. */
         fun nextColumn(): Boolean {
             if (column >= columns - 1) return false
             column++
             y = contentTop
             hasContent = false
+            side = null
             return true
         }
 
@@ -119,6 +134,32 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
     private fun newRealPage(pages: MutableList<PageBuilder>): PageBuilder =
         pages.last().next().also { pages.add(it) }
 
+    /** Si una imagen ocupa un lado de la página, la mide con las primeras líneas apartadas de ella. */
+    private fun measureBesideImage(page: PageBuilder, plan: ParagraphPlan): MeasuredParagraph {
+        val zone = page.side
+        if (zone != null && page.y >= zone.bottom - Tolerance) page.side = null
+        val active = page.side ?: return measure(plan.request)
+        if (plan.label != null) return measure(plan.request)
+        val beside = plan.request.copy(
+            wrapLines = Int.MAX_VALUE / 2,
+            wrapStart = if (active.atStart) active.width else 0f,
+            wrapEnd = if (active.atStart) 0f else active.width,
+        )
+        val narrow = measure(beside)
+        val firstTop = narrow.lines.first().top
+        val remaining = active.bottom - page.y
+        val count = narrow.lines.count { it.top - firstTop < remaining - Tolerance }
+        if (count >= narrow.lines.size) return narrow
+        if (count == 0) return measure(plan.request)
+        return measure(beside.copy(wrapLines = count))
+    }
+
+    private fun clearSide(page: PageBuilder) {
+        val zone = page.side ?: return
+        if (page.y < zone.bottom) page.y = zone.bottom
+        page.side = null
+    }
+
     private fun placeParagraph(
         pages: MutableList<PageBuilder>,
         document: Document,
@@ -128,8 +169,8 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
     ) {
         var page = pages.last()
         val plan = RequestBuilder.plan(document, paragraph, page.contentWidth, label)
-        val result = measure(plan.request)
         if (page.hasContent) page.y += plan.spaceBefore
+        val result = measureBesideImage(page, plan)
         val lines = result.lines
         var first = 0
         while (first < lines.size) {
@@ -260,10 +301,39 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         }
         val (width, height) = size
         val left = page.contentLeft + alignedOffset(image, page.contentWidth, width)
-        page.fragments.add(ImageFragment(position, image, LayoutRect(left, page.y, left + width, page.y + height)))
-        page.hasContent = true
-        page.y += height
+        val rect = LayoutRect(left, page.y, left + width, page.y + height)
+        val fragment = ImageFragment(position, image, rect)
+        when {
+            image.wrap == TextWrap.BEHIND -> {
+                // Detrás del texto: no ocupa sitio y se dibuja antes que lo que venga después.
+                page.fragments.add(fragment)
+                page.hasContent = true
+            }
+            image.wrap == TextWrap.IN_FRONT -> {
+                // Delante del texto: no ocupa sitio y se dibuja al final, sobre todo lo demás.
+                page.front.add(fragment)
+                page.hasContent = true
+            }
+            floats(image, page, width) -> {
+                clearSide(page)
+                page.fragments.add(fragment)
+                page.hasContent = true
+                page.side = SideZone(image.align == Alignment.START, width + WrapGap, page.y + height + WrapGap)
+            }
+            else -> {
+                clearSide(page)
+                page.fragments.add(fragment)
+                page.hasContent = true
+                page.y += height
+            }
+        }
     }
+
+    /** Una imagen con texto alrededor flota a un lado si no ocupa casi toda la columna. */
+    private fun floats(image: Image, page: PageBuilder, width: Float): Boolean =
+        (image.wrap == TextWrap.SQUARE || image.wrap == TextWrap.TIGHT) &&
+            (image.align == Alignment.START || image.align == Alignment.END) &&
+            width <= page.contentWidth * MaxFloatShare
 
     /** Contenido de una celda, con posiciones relativas a la parte superior de la fila. */
     private class CellContent(val height: Float, val place: (top: Float, into: MutableList<Fragment>) -> Unit)
@@ -449,6 +519,12 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
 
     internal companion object {
         const val Tolerance = 0.5f
+
+        /** Hueco entre una imagen flotante y el texto que la rodea, en unidades de diseño. */
+        const val WrapGap = 8f
+
+        /** Parte máxima de la columna que puede ocupar una imagen para que el texto quepa a su lado. */
+        const val MaxFloatShare = 0.7f
 
         /** Líneas mínimas de un párrafo en cada página al partirlo (viudas y huérfanas). */
         const val MinSplitLines = 2

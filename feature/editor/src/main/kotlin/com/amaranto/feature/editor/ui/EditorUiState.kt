@@ -28,6 +28,9 @@ class EditorUiState {
     /** Abre la galería para elegir una imagen; la pantalla lo conecta con el selector. */
     var pickImage: () -> Unit = {}
 
+    /** Inserta la imagen copiada en el portapapeles del sistema. */
+    var pasteImage: () -> Unit = {}
+
     /** Colores propios guardados y el editor de color. */
     val customColors = CustomColors()
 

@@ -104,7 +104,14 @@ class AndroidParagraphMeasurer(
 
     private fun layoutOf(text: SpannableString, paint: TextPaint, request: ParagraphRequest): StaticLayout {
         val width = maxOf(1, request.width.roundToInt())
-        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+        val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+        if (request.wrapLines > 0) {
+            // El hueco de la imagen: sangría extra en las primeras líneas; la última cifra se repite.
+            val left = IntArray(request.wrapLines + 1) { if (it < request.wrapLines) request.wrapStart.roundToInt() else 0 }
+            val right = IntArray(request.wrapLines + 1) { if (it < request.wrapLines) request.wrapEnd.roundToInt() else 0 }
+            builder.setIndents(left, right)
+        }
+        return builder
             .setAlignment(alignmentOf(request.alignment))
             .setIncludePad(false)
             .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)

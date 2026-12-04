@@ -28,6 +28,7 @@ import com.amaranto.core.engine.insert.linkUnderCaret
 import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.VerticalAlign
@@ -61,6 +62,12 @@ internal fun InsertTab(host: EditorHost) {
                 onClick = host.ui.pickImage,
                 icon = AmarantoIcons.Image,
                 description = "Insertar una imagen de la galería",
+            )
+            RibbonPill(
+                "Pegar imagen",
+                onClick = host.ui.pasteImage,
+                icon = AmarantoIcons.ClipboardImage,
+                description = "Insertar la imagen copiada en el portapapeles",
             )
         }
     }
@@ -392,6 +399,16 @@ private fun ImageToolsSection(host: EditorHost) {
             )
         }
         RibbonRow {
+            wrapChoices.forEach { (wrap, label, icon, text) ->
+                RibbonPill(
+                    label,
+                    onClick = { host.run("image.wrap", CommandArgs.Wrapping(wrap)) },
+                    icon = icon,
+                    description = text,
+                )
+            }
+        }
+        RibbonRow {
             RibbonPill(
                 "Izquierda",
                 onClick = { host.run("image.align", CommandArgs.ImageAlign(Alignment.START)) },
@@ -705,3 +722,14 @@ private fun ShapesSection(host: EditorHost) {
         }
     }
 }
+
+/** Maneras de colocar una imagen respecto al texto: valor, rótulo, icono y explicación. */
+private val wrapChoices = listOf(
+    WrapChoice(TextWrap.INLINE, "En línea", AmarantoIcons.WrapInline, "La imagen va dentro de la línea, como una letra grande"),
+    WrapChoice(TextWrap.SQUARE, "Alrededor", AmarantoIcons.WrapSquare, "El texto rodea la imagen (izquierda o derecha)"),
+    WrapChoice(TextWrap.TOP_AND_BOTTOM, "Arriba y abajo", AmarantoIcons.WrapTopBottom, "El texto queda solo arriba y abajo de la imagen"),
+    WrapChoice(TextWrap.BEHIND, "Detrás", AmarantoIcons.WrapBehind, "La imagen queda detrás del texto"),
+    WrapChoice(TextWrap.IN_FRONT, "Delante", AmarantoIcons.WrapFront, "La imagen queda delante del texto"),
+)
+
+private data class WrapChoice(val wrap: TextWrap, val label: String, val icon: ImageVector, val text: String)

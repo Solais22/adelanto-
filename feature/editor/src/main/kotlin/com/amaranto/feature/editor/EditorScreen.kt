@@ -213,6 +213,7 @@ fun EditorScreen(
     SideEffect {
         ui.insertShape = viewModel::insertShape
         ui.restyleShape = viewModel::restyleShape
+        ui.pasteImage = viewModel::pasteClipboardImage
         ui.pickImage = {
             try {
                 imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

@@ -14,18 +14,18 @@ Las fases van ordenadas por dependencia técnica. Cada versión cierra un bloque
 - [x] Revisión: ortografía, comentarios, control de cambios
 - [x] Word, PDF, texto y Markdown; biblioteca, plantillas, actualizaciones
 
-## Fase B · Objetos (0.17 a 0.19)
+## Fase B · Objetos (0.17 a 0.20)
 - [x] Formato del cuadro de texto: contorno, relleno, ancho, posición, estilos listos (0.17)
 - [x] Formas básicas (rectángulo, óvalo, triángulo, línea, flecha) con color (0.17); formato avanzado de formas, en 0.18
 - [x] Editor de colores propios con vista previa y «Mis colores» (0.18)
 - [x] Formato de formas editable: contorno, relleno, transparencia, grosor (0.18)
 - [x] Iconos propios en los botones de texto (0.18)
-- [ ] Ajuste de texto alrededor de imágenes y objetos (0.19)
-- [ ] Posición libre de imágenes y objetos
-- [ ] Pegar imágenes del portapapeles
-- [ ] Brillo, contraste y estilos de imagen
+- [x] Ajuste de texto alrededor de imágenes: alrededor, arriba y abajo, detrás, delante (0.19)
+- [ ] Posición libre de imágenes y objetos (0.20)
+- [x] Pegar imágenes del portapapeles (0.19)
+- [ ] Brillo, contraste y estilos de imagen (0.20)
 
-## Fase C · Texto y párrafo completos (0.19)
+## Fase C · Texto y párrafo completos (0.21)
 - [ ] Bordes y sombreado de párrafo
 - [ ] Espaciado de caracteres y versalitas
 - [ ] Listas multinivel, fijar valor y formatos propios

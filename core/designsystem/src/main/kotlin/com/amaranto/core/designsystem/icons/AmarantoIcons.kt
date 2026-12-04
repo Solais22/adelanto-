@@ -743,6 +743,48 @@ object AmarantoIcons {
         }
     }
 
+    // --- Ajuste del texto alrededor de una imagen ---
+    val WrapInline by lazy {
+        icon("WrapInline") {
+            moveTo(4f, 6f); lineTo(20f, 6f)
+            roundRect(8f, 9f, 8f, 6f, 1f)
+            moveTo(4f, 18f); lineTo(20f, 18f)
+        }
+    }
+    val WrapSquare by lazy {
+        icon("WrapSquare") {
+            roundRect(4f, 5f, 7f, 7f, 1f)
+            moveTo(14f, 6f); lineTo(20f, 6f); moveTo(14f, 10f); lineTo(20f, 10f)
+            moveTo(4f, 15f); lineTo(20f, 15f); moveTo(4f, 19f); lineTo(20f, 19f)
+        }
+    }
+    val WrapTopBottom by lazy {
+        icon("WrapTopBottom") {
+            moveTo(4f, 5f); lineTo(20f, 5f)
+            roundRect(8f, 8f, 8f, 8f, 1f)
+            moveTo(4f, 19f); lineTo(20f, 19f)
+        }
+    }
+    val WrapBehind by lazy {
+        icon("WrapBehind") {
+            roundRect(7f, 6f, 10f, 12f, 1f)
+            moveTo(4f, 9f); lineTo(20f, 9f); moveTo(4f, 15f); lineTo(20f, 15f)
+        }
+    }
+    val WrapFront by lazy {
+        icon("WrapFront") {
+            moveTo(4f, 8f); lineTo(20f, 8f); moveTo(4f, 12f); lineTo(20f, 12f); moveTo(4f, 16f); lineTo(20f, 16f)
+            roundRect(8f, 6f, 8f, 12f, 1f)
+        }
+    }
+    val ClipboardImage by lazy {
+        icon("ClipboardImage") {
+            roundRect(5f, 5f, 14f, 16f, 2f)
+            roundRect(9f, 3f, 6f, 4f, 1f)
+            moveTo(8f, 17f); lineTo(11f, 13f); lineTo(13f, 15f); lineTo(15f, 12f); lineTo(16f, 17f)
+        }
+    }
+
     // --- Formato del cuadro de texto ---
     val BoxFrame by lazy { icon("BoxFrame") { roundRect(4f, 6f, 16f, 12f, 2f); roundRect(7f, 9f, 10f, 6f, 1f) } }
     val BoxPlain by lazy {
