@@ -18,6 +18,7 @@ import com.amaranto.core.designsystem.motion.pressClickable
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.layout.pageSetup
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -568,8 +569,8 @@ private fun LinkSection(host: EditorHost) {
 @Composable
 private fun TextBoxFormatSection(host: EditorHost) {
     if (!host.state("box.preset").enabled) return
-    val width = host.observe<Int?> { state.pageSetup.contentWidth }
-    val current = host.observe {
+    val width = host.observe { state.pageSetup.contentWidth }
+    val current = host.observe<Int?> {
         (state.document.block(state.selection.anchor.blockIndex) as? com.amaranto.core.model.block.Table)?.columnWidths?.firstOrNull()
     } ?: width
     RibbonSection("Formato del cuadro de texto") {
