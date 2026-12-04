@@ -7,6 +7,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ShapeSpec
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
@@ -77,7 +78,7 @@ private fun richDocument(): Document {
         markInsertion = revision,
         markDeletion = revision,
     )
-    val image = Image("m1", 1000, 800, 90, Crop(0.1f, 0.2f, 0.3f, 0.4f), TextWrap.TIGHT, "Foto", Alignment.END)
+    val image = Image("m1", 1000, 800, 90, Crop(0.1f, 0.2f, 0.3f, 0.4f), TextWrap.TIGHT, "Foto", Alignment.END, ShapeSpec("OVAL", -65536, null, 20))
     val dashed = Border(BorderStyle.DASHED, 12, -16776961)
     val table = Table(
         columnWidths = listOf(1000, 2000),
@@ -189,7 +190,7 @@ class DocumentCodecTest {
         val expected = mapOf(
             Document::class.java to 4, Section::class.java to 4, PageSetup::class.java to 6,
             Paragraph::class.java to 6, Run::class.java to 5, Table::class.java to 3,
-            TableRow::class.java to 3, TableCell::class.java to 6, Image::class.java to 8,
+            TableRow::class.java to 3, TableCell::class.java to 6, Image::class.java to 9,
             CharFormat::class.java to 9, ParagraphProperties::class.java to 10, Style::class.java to 7,
             StyleSheet::class.java to 3, Comment::class.java to 6, RunAnnotations::class.java to 5,
         )

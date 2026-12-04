@@ -152,6 +152,8 @@ internal fun RibbonPill(
     trailing: ImageVector? = null,
     description: String? = null,
     shrinks: Boolean = false,
+    /** Color propio del icono (por ejemplo, una muestra de color); null usa el del texto. */
+    iconTint: androidx.compose.ui.graphics.Color? = null,
 ) {
     val palette = LocalGlassPalette.current
     val on = selected == true
@@ -195,7 +197,7 @@ internal fun RibbonPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, Modifier.size(GlassTokens.Size.IconSmall), tint = color)
+                Icon(icon, contentDescription = null, Modifier.size(GlassTokens.Size.IconSmall), tint = iconTint ?: color)
             }
             Text(
                 text = label,
@@ -264,7 +266,13 @@ internal fun ColorButton(
 
 /** Una muestra de color; null es "sin color". */
 @Composable
-internal fun Swatch(color: Int?, name: String, selected: Boolean, onClick: () -> Unit) {
+internal fun Swatch(
+    color: Int?,
+    name: String,
+    selected: Boolean,
+    icon: ImageVector = AmarantoIcons.Close,
+    onClick: () -> Unit,
+) {
     val palette = LocalGlassPalette.current
     val hint = rememberHintState()
     Box(
@@ -292,7 +300,7 @@ internal fun Swatch(color: Int?, name: String, selected: Boolean, onClick: () ->
         ) {
             if (color == null) {
                 Icon(
-                    AmarantoIcons.Close,
+                    icon,
                     contentDescription = null,
                     modifier = Modifier.size(GlassTokens.Size.IconSmall),
                     tint = palette.contentSecondary,

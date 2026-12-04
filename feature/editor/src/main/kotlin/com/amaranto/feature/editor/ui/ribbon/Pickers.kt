@@ -13,8 +13,10 @@ import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.insert.selectedPicture
 import com.amaranto.core.model.style.Fonts
 import com.amaranto.core.model.text.DateTexts
+import com.amaranto.feature.editor.ui.CustomColors
 import com.amaranto.feature.editor.ui.EditorHost
 import java.time.LocalDateTime
 
@@ -44,7 +46,8 @@ internal fun FontPage(host: EditorHost, onDone: () -> Unit) {
 /**
  * Paleta para un comando de color. [automatic] nombra la opción sin color y [current] es el
  * color que tiene ahora lo seleccionado. Con [singleRow] las muestras van en una sola fila
- * que se desplaza, para que sobre el teclado quede sitio para la hoja.
+ * que se desplaza, para que sobre el teclado quede sitio para la hoja. Después de la paleta
+ * van «+» (editar un color propio) y los colores propios ya usados, para volver a ponerlos.
  */
 @Composable
 internal fun ColorGrid(
@@ -52,13 +55,26 @@ internal fun ColorGrid(
     current: String?,
     noneValue: String,
     automatic: String,
+    custom: CustomColors,
+    customTitle: String,
     singleRow: Boolean = false,
+    allowAlpha: Boolean = false,
     onPick: (Int?) -> Unit,
 ) {
     val swatches: @Composable () -> Unit = {
         Swatch(null, automatic, selected = current == noneValue) { onPick(null) }
         colors.forEach { color ->
             Swatch(color.argb, color.name, selected = current == color.argb.toString()) { onPick(color.argb) }
+        }
+        Swatch(null, "Crear un color propio", selected = false, icon = AmarantoIcons.Plus) {
+            val start = current?.toIntOrNull() ?: colors.firstOrNull()?.argb ?: 0xFF8E2A4A.toInt()
+            custom.edit(customTitle, start, allowAlpha) { onPick(it) }
+        }
+        custom.saved.forEach { argb ->
+            Swatch(argb, "Mi color #%06X".format(argb and 0x00FFFFFF), selected = current == argb.toString()) {
+                custom.remember(argb)
+                onPick(argb)
+            }
         }
     }
     if (singleRow) {
@@ -77,7 +93,7 @@ internal fun ColorGrid(
 @Composable
 internal fun TextColorPage(host: EditorHost, onDone: () -> Unit, singleRow: Boolean = false) {
     val current = host.state("format.color").value
-    ColorGrid(Palettes.text, current, noneValue = "auto", automatic = "Color automático", singleRow = singleRow) {
+    ColorGrid(Palettes.text, current, noneValue = "auto", automatic = "Color automático", host.ui.customColors, "Color de letra", singleRow = singleRow) {
         host.run("format.color", CommandArgs.Color(it))
         onDone()
     }
@@ -86,7 +102,7 @@ internal fun TextColorPage(host: EditorHost, onDone: () -> Unit, singleRow: Bool
 @Composable
 internal fun HighlightPage(host: EditorHost, onDone: () -> Unit, singleRow: Boolean = false) {
     val current = host.state("format.highlight").value
-    ColorGrid(Palettes.highlight, current, noneValue = "none", automatic = "Sin resaltado", singleRow = singleRow) {
+    ColorGrid(Palettes.highlight, current, noneValue = "none", automatic = "Sin resaltado", host.ui.customColors, "Color de resaltado", singleRow = singleRow) {
         host.run("format.highlight", CommandArgs.Color(it))
         onDone()
     }
@@ -94,7 +110,7 @@ internal fun HighlightPage(host: EditorHost, onDone: () -> Unit, singleRow: Bool
 
 @Composable
 internal fun CellShadingPage(host: EditorHost, onDone: () -> Unit) {
-    ColorGrid(Palettes.highlight + Palettes.page, current = null, noneValue = "none", automatic = "Sin color") {
+    ColorGrid(Palettes.highlight + Palettes.page, current = null, noneValue = "none", automatic = "Sin color", host.ui.customColors, "Color de celda") {
         host.run("table.shading", CommandArgs.Color(it))
         onDone()
     }
@@ -102,7 +118,7 @@ internal fun CellShadingPage(host: EditorHost, onDone: () -> Unit) {
 
 @Composable
 internal fun BorderColorPage(host: EditorHost, onDone: () -> Unit) {
-    ColorGrid(Palettes.highlight + Palettes.page, current = null, noneValue = "none", automatic = "Automático") {
+    ColorGrid(Palettes.highlight + Palettes.page, current = null, noneValue = "none", automatic = "Automático", host.ui.customColors, "Color de borde") {
         host.ui.ribbon.borderColor = it
         onDone()
     }
@@ -139,4 +155,39 @@ internal fun DatePage(host: EditorHost, onDone: () -> Unit) {
             },
         )
     }
+}
+
+/** Color del contorno de la forma seleccionada (o de la próxima forma). */
+@Composable
+internal fun ShapeStrokePage(host: EditorHost, onDone: () -> Unit) {
+    val spec = host.shapeTarget()
+    ColorGrid(
+        Palettes.text, current = spec.stroke.toString(), noneValue = "none", automatic = "Sin contorno",
+        custom = host.ui.customColors, customTitle = "Color del contorno",
+    ) { picked ->
+        host.restyle(if (picked == null) spec.copy(strokeWidth = 0) else spec.copy(stroke = picked, strokeWidth = maxOf(spec.strokeWidth, 4)))
+        onDone()
+    }
+}
+
+/** Relleno de la forma: un color (con opacidad si se crea uno propio) o transparente. */
+@Composable
+internal fun ShapeFillPage(host: EditorHost, onDone: () -> Unit) {
+    val spec = host.shapeTarget()
+    ColorGrid(
+        Palettes.text + Palettes.highlight, current = spec.fill?.toString() ?: "none", noneValue = "none",
+        automatic = "Transparente", custom = host.ui.customColors, customTitle = "Color de relleno", allowAlpha = true,
+    ) { picked ->
+        host.restyle(spec.copy(fill = picked))
+        onDone()
+    }
+}
+
+/** La forma seleccionada o, si no hay ninguna, el estilo con que se dibujará la próxima. */
+internal fun EditorHost.shapeTarget(): com.amaranto.core.model.block.ShapeSpec =
+    session.state.selectedPicture?.shape ?: ui.shapeDefaults
+
+/** Aplica [spec] a la forma seleccionada; sin forma seleccionada, cambia el estilo por defecto. */
+internal fun EditorHost.restyle(spec: com.amaranto.core.model.block.ShapeSpec) {
+    if (session.state.selectedPicture?.shape != null) ui.restyleShape(spec) else ui.shapeDefaults = spec
 }

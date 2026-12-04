@@ -83,6 +83,7 @@ class RandomEditingTest {
         "review.addComment" -> CommandArgs.Text("comentario")
         "para.tabStop" -> CommandArgs.TabChoice(com.amaranto.core.model.style.TabStop(random.nextInt(1, 9000) * 2))
         "references.endnote" -> CommandArgs.Text(listOf("", "nota", " x ").random(random))
+        "image.shape" -> CommandArgs.ShapeChange("forma-azar", com.amaranto.core.model.block.ShapeSpec("OVAL", -1, null, random.nextInt(0, 61)))
         "box.preset" -> CommandArgs.Text(listOf("frame", "plain", "note", "quote", "highlight", "zzz").random(random))
         "box.borderStyle" -> CommandArgs.Text(listOf("NONE", "SINGLE", "DOUBLE", "DASHED", "zzz").random(random))
         "box.width" -> CommandArgs.Number(random.nextInt(0, 20000))

@@ -100,12 +100,14 @@ private fun MarginsSection(host: EditorHost) {
                         }
                     },
                     selected = option == preset,
+                    icon = AmarantoIcons.Margins,
                 )
             }
             RibbonPill(
                 "Personalizados",
                 onClick = { host.ui.dialog = EditorDialog.MARGINS },
                 selected = preset == null,
+                icon = AmarantoIcons.Edit,
             )
         }
         CurrentValue(describe(margins))
@@ -130,12 +132,14 @@ private fun PaperSection(host: EditorHost) {
                     },
                     selected = option == preset,
                     description = "${option.label}, ${option.dimensions}",
+                    icon = AmarantoIcons.PageSize,
                 )
             }
             RibbonPill(
                 "Personalizado",
                 onClick = { host.ui.dialog = EditorDialog.PAPER },
                 selected = preset == null,
+                icon = AmarantoIcons.Edit,
             )
         }
         CurrentValue(describe(size))
@@ -181,6 +185,7 @@ private fun ColumnsSection(host: EditorHost) {
                     onClick = { if (!host.run("layout.columns", CommandArgs.Number(count))) host.ui.notify("Las columnas no caben en esta hoja") },
                     selected = columns == count,
                     description = "El texto de esta sección se reparte en $count columna(s)",
+                    icon = when (count) { 1 -> AmarantoIcons.Columns1; 2 -> AmarantoIcons.Columns2; else -> AmarantoIcons.Columns3 },
                 )
             }
         }

@@ -43,6 +43,9 @@ sealed interface CommandArgs {
     /** Tamaño y recorte de una imagen a la vez, para que un arrastre sea un solo paso del historial. */
     data class ImageShape(val width: Int, val height: Int, val crop: Crop) : CommandArgs
     data class Wrapping(val wrap: TextWrap) : CommandArgs
+
+    /** Una forma ya redibujada: la imagen nueva y cómo se dibujó. */
+    data class ShapeChange(val mediaId: String, val spec: com.amaranto.core.model.block.ShapeSpec) : CommandArgs
     data class Borders(val borders: CellBorders) : CommandArgs
     data class BorderChoice(val preset: BorderPreset, val border: Border = Border()) : CommandArgs
     data class StyleChoice(val style: TableStyle) : CommandArgs

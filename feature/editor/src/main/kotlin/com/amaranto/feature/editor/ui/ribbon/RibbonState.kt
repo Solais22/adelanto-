@@ -24,6 +24,8 @@ enum class RibbonPage(val title: String) {
     HIGHLIGHT("Resaltado"),
     CELL_SHADING("Color de celda"),
     BORDER_COLOR("Color de borde"),
+    SHAPE_STROKE("Contorno de la forma"),
+    SHAPE_FILL("Relleno de la forma"),
     SYMBOLS("Símbolo"),
     DATE("Fecha y hora"),
 }

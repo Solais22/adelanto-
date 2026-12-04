@@ -213,16 +213,20 @@ fun TabStopsSheet(host: EditorHost) {
         SheetNote("Posición desde el margen izquierdo, en centímetros")
         GlassTextField(position, "5", imeAction = ImeAction.Done, keyboardType = KeyboardType.Decimal)
         SheetNote("Alineación")
-        Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S)) {
-            listOf(TabAlign.LEFT to "Izquierda", TabAlign.CENTER to "Centro", TabAlign.RIGHT to "Derecha").forEach { (value, label) ->
-                SheetAction(AmarantoIcons.Check, label, onClick = { align = value }, modifier = Modifier.weight(1f), selected = align == value)
-            }
+        listOf(
+            Triple(TabAlign.LEFT, "Izquierda", AmarantoIcons.AlignStart),
+            Triple(TabAlign.CENTER, "Centro", AmarantoIcons.AlignCenter),
+            Triple(TabAlign.RIGHT, "Derecha", AmarantoIcons.AlignEnd),
+        ).forEach { (value, label, icon) ->
+            SheetAction(icon, label, onClick = { align = value }, selected = align == value)
         }
         SheetNote("Relleno")
-        Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S)) {
-            listOf(TabLeader.NONE to "Ninguno", TabLeader.DOTS to "Puntos", TabLeader.LINE to "Línea").forEach { (value, label) ->
-                SheetAction(AmarantoIcons.Check, label, onClick = { leader = value }, modifier = Modifier.weight(1f), selected = leader == value)
-            }
+        listOf(
+            Triple(TabLeader.NONE, "Sin relleno", AmarantoIcons.LineNone),
+            Triple(TabLeader.DOTS, "Puntos", AmarantoIcons.LineDashed),
+            Triple(TabLeader.LINE, "Línea", AmarantoIcons.LineSingle),
+        ).forEach { (value, label, icon) ->
+            SheetAction(icon, label, onClick = { leader = value }, selected = leader == value)
         }
         message?.let { SheetNote(it) }
         SheetAction(AmarantoIcons.Check, "Añadir tabulador", onClick = {

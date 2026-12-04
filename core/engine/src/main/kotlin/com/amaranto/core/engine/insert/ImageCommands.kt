@@ -22,6 +22,9 @@ private fun EditorState.selectedImage(): Image? {
     return document.blockAt(start) as? Image
 }
 
+/** La imagen seleccionada, para quien necesita saber qué es (por ejemplo, si es una forma editable). */
+val EditorState.selectedPicture: Image? get() = selectedImage()
+
 /** Ancho útil en twips: el de la celda si el cursor está en una tabla, o el de la página. */
 private fun EditorState.availableWidth(position: DocPosition): Int {
     val address = position.cell
@@ -137,6 +140,20 @@ internal fun imageCommands(): List<Command> = listOf(
     },
     imageCommand("image.align", "Alinear imagen") { image, args ->
         image.copy(align = args.expect<CommandArgs.ImageAlign>().alignment)
+    },
+    command(
+        "image.shape",
+        "Estilo de la forma",
+        enabled = { it.selectedImage()?.shape != null },
+    ) { state, args ->
+        val change = args.expect<CommandArgs.ShapeChange>()
+        val image = state.selectedImage()?.takeIf { it.shape != null } ?: return@command null
+        val at = state.selection.start
+        val updated = state.document.replaceInContainer(
+            at, at.localIndex, at.localIndex + 1,
+            listOf(image.copy(mediaId = change.mediaId, shape = change.spec)),
+        )
+        CommandResult(state.copy(document = updated))
     },
     imageCommand("image.altText", "Texto alternativo") { image, args ->
         image.copy(altText = args.expect<CommandArgs.Text>().value)

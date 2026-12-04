@@ -19,6 +19,23 @@ data class Crop(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f
 enum class TextWrap { INLINE, SQUARE, TIGHT, TOP_AND_BOTTOM, BEHIND, IN_FRONT }
 
 /**
+ * Cómo se dibujó una forma: así se puede volver a dibujar con otro contorno o relleno.
+ * [kind] es el nombre de la forma, [stroke] el color del contorno (ARGB), [fill] el del
+ * relleno (null es transparente) y [strokeWidth] el grosor del contorno en píxeles de dibujo.
+ */
+data class ShapeSpec(val kind: String, val stroke: Int, val fill: Int?, val strokeWidth: Int = DefaultStroke) {
+    init {
+        require(kind.isNotBlank()) { "La forma necesita un nombre" }
+        require(strokeWidth in 0..MaxStroke) { "El grosor va de 0 a $MaxStroke" }
+    }
+
+    companion object {
+        const val DefaultStroke = 14
+        const val MaxStroke = 60
+    }
+}
+
+/**
  * Imagen en bloque. [width] y [height] van en twips, como las medidas de página.
  * Los bytes viven fuera del modelo y se referencian con [mediaId].
  */
@@ -32,6 +49,8 @@ data class Image(
     val altText: String = "",
     /** Dónde queda en el ancho de la página: START (izquierda), CENTER o END (derecha). */
     val align: Alignment = Alignment.START,
+    /** Si la imagen es una forma dibujada por la aplicación, cómo se dibujó. */
+    val shape: ShapeSpec? = null,
 ) : Block {
     init {
         require(width > 0 && height > 0) { "La imagen necesita un tamaño positivo" }

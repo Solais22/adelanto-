@@ -28,8 +28,19 @@ class EditorUiState {
     /** Abre la galería para elegir una imagen; la pantalla lo conecta con el selector. */
     var pickImage: () -> Unit = {}
 
+    /** Colores propios guardados y el editor de color. */
+    val customColors = CustomColors()
+
+    /** Contorno y relleno con que se dibuja la próxima forma. */
+    var shapeDefaults by mutableStateOf(
+        com.amaranto.core.model.block.ShapeSpec("RECTANGLE", 0xFF8E2A4A.toInt(), 0x388E2A4A),
+    )
+
+    /** Vuelve a dibujar la forma seleccionada con otro estilo; la pantalla lo conecta con el modelo. */
+    var restyleShape: (com.amaranto.core.model.block.ShapeSpec) -> Unit = {}
+
     /** Inserta una forma con el color dado; la pantalla lo conecta con el modelo. */
-    var insertShape: (com.amaranto.feature.editor.media.ShapeKind, Int) -> Unit = { _, _ -> }
+    var insertShape: (com.amaranto.core.model.block.ShapeSpec) -> Unit = {}
 
     var findVisible by mutableStateOf(false)
         private set

@@ -202,6 +202,8 @@ private fun PageContent(host: EditorHost, page: RibbonPage) {
         RibbonPage.HIGHLIGHT -> HighlightPage(host, done)
         RibbonPage.CELL_SHADING -> CellShadingPage(host, done)
         RibbonPage.BORDER_COLOR -> BorderColorPage(host, done)
+        RibbonPage.SHAPE_STROKE -> ShapeStrokePage(host, done)
+        RibbonPage.SHAPE_FILL -> ShapeFillPage(host, done)
         RibbonPage.SYMBOLS -> SymbolGrid(host)
         RibbonPage.DATE -> DatePage(host, done)
     }

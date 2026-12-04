@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.amaranto.core.designsystem.icons.AmarantoIcons
@@ -75,8 +76,8 @@ internal fun HomeTab(host: EditorHost) {
     SpecialIndentSection(host)
     TabsSection(host)
     RibbonRow {
-        ActionPill(host, "format.copy", "Copiar formato")
-        ActionPill(host, "format.paste", "Pegar formato")
+        ActionPill(host, "format.copy", "Copiar formato", AmarantoIcons.FormatCopy)
+        ActionPill(host, "format.paste", "Pegar formato", AmarantoIcons.FormatPaste)
     }
     RibbonRow {
         RibbonPill(
@@ -112,9 +113,9 @@ private fun LetterCaseSection(host: EditorHost) {
 
 /** Una píldora que ejecuta un comando sin argumentos. */
 @Composable
-internal fun ActionPill(host: EditorHost, command: String, label: String) {
+internal fun ActionPill(host: EditorHost, command: String, label: String, icon: ImageVector? = null) {
     val state = host.state(command)
-    RibbonPill(label, onClick = { host.run(command) }, enabled = state.enabled)
+    RibbonPill(label, onClick = { host.run(command) }, enabled = state.enabled, icon = icon)
 }
 
 @Composable
@@ -225,6 +226,7 @@ private fun StyleRow(host: EditorHost) {
                     label = name,
                     onClick = { host.run("style.apply", CommandArgs.Text(id)) },
                     selected = id == current,
+                    icon = AmarantoIcons.Styles,
                 )
             }
         }
@@ -242,6 +244,7 @@ private fun LineSpacingSection(host: EditorHost) {
                     onClick = { host.run("para.lineSpacing", CommandArgs.Number(value)) },
                     selected = value == current,
                     description = "Interlineado $label",
+                    icon = AmarantoIcons.LineSpacing,
                 )
             }
         }
@@ -291,6 +294,7 @@ private fun SpecialIndentSection(host: EditorHost) {
                     onClick = { host.run("para.specialIndent", CommandArgs.Text(kind.name)) },
                     selected = state.value == kind.name,
                     enabled = state.enabled,
+                    icon = AmarantoIcons.IndentSpecial,
                 )
             }
         }
@@ -306,11 +310,13 @@ private fun TabsSection(host: EditorHost) {
                 "Insertar tabulador",
                 onClick = { host.run("edit.insertText", CommandArgs.Text("\t")) },
                 description = "Escribe un tabulador en el cursor",
+                icon = AmarantoIcons.TabInsert,
             )
             RibbonPill(
                 if (count == 0) "Tabuladores…" else "Tabuladores ($count)…",
                 onClick = { host.ui.dialog = EditorDialog.TABS },
                 description = "Elige dónde se detienen los tabuladores del párrafo",
+                icon = AmarantoIcons.TabStops,
             )
         }
     }

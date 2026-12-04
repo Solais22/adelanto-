@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.core.model.TextStatistics
@@ -86,6 +87,7 @@ private fun TrackingSection(host: EditorHost) {
                 onClick = { host.run("review.trackChanges") },
                 selected = track.toggle == ToggleState.ON,
                 description = "Lo que escribas o borres queda marcado para revisarlo",
+                icon = AmarantoIcons.TrackChanges,
             )
         }
     }
@@ -102,8 +104,8 @@ private fun ChangesSection(host: EditorHost, document: com.amaranto.core.model.D
     if (changes.isEmpty()) return
     RibbonSection("Cambios (${changes.size})") {
         RibbonRow {
-            RibbonPill("Aceptar todos", onClick = { host.run("review.acceptAll") })
-            RibbonPill("Rechazar todos", onClick = { host.run("review.rejectAll") })
+            RibbonPill("Aceptar todos", onClick = { host.run("review.acceptAll") }, icon = AmarantoIcons.Accept)
+            RibbonPill("Rechazar todos", onClick = { host.run("review.rejectAll") }, icon = AmarantoIcons.Reject)
         }
         changes.forEach { group -> ChangeItem(host, group) }
     }
@@ -121,8 +123,8 @@ private fun ChangeItem(host: EditorHost, group: List<RevisionEntry>) {
     val ids = setOf(first.revision.id)
     NoteLine("$kind por ${first.revision.author.ifBlank { "alguien" }}: «$text»")
     RibbonRow {
-        RibbonPill("Aceptar", onClick = { host.run("review.accept", CommandArgs.Revisions(ids)) })
-        RibbonPill("Rechazar", onClick = { host.run("review.reject", CommandArgs.Revisions(ids)) })
+        RibbonPill("Aceptar", onClick = { host.run("review.accept", CommandArgs.Revisions(ids)) }, icon = AmarantoIcons.Accept)
+        RibbonPill("Rechazar", onClick = { host.run("review.reject", CommandArgs.Revisions(ids)) }, icon = AmarantoIcons.Reject)
     }
 }
 
@@ -139,6 +141,7 @@ private fun CommentsSection(host: EditorHost, document: com.amaranto.core.model.
                 },
                 enabled = add.enabled,
                 description = "Selecciona un texto para comentarlo",
+                icon = AmarantoIcons.Comment,
             )
         }
         document.comments.values.sortedBy { it.id }.forEach { comment ->
@@ -152,12 +155,14 @@ private fun CommentsSection(host: EditorHost, document: com.amaranto.core.model.
                         host.ui.commentTarget = comment.id
                         host.ui.dialog = EditorDialog.COMMENT
                     },
+                    icon = AmarantoIcons.Reply,
                 )
                 RibbonPill(
                     if (comment.resolved) "Reabrir" else "Resolver",
                     onClick = { host.run("review.resolveComment", CommandArgs.CommentTarget(comment.id)) },
+                    icon = AmarantoIcons.Reopen,
                 )
-                RibbonPill("Eliminar", onClick = { host.run("review.deleteComment", CommandArgs.CommentTarget(comment.id)) })
+                RibbonPill("Eliminar", onClick = { host.run("review.deleteComment", CommandArgs.CommentTarget(comment.id)) }, icon = AmarantoIcons.Trash)
             }
         }
     }
@@ -206,6 +211,7 @@ private fun SpellingSection(host: EditorHost) {
                 onClick = { review() },
                 enabled = !busy,
                 description = "Busca palabras mal escritas con el corrector de tu teléfono",
+                icon = AmarantoIcons.SpellCheck,
             )
         }
         if (unavailable) {
@@ -224,11 +230,13 @@ private fun SpellingSection(host: EditorHost) {
                     RibbonPill("Omitir", onClick = {
                         ignored.add(issue.word)
                         issues = found - issue
-                    })
+                    },
+                    icon = AmarantoIcons.Skip,)
                     RibbonPill("Añadir al diccionario", onClick = {
                         checker.addWord(issue.word)
                         issues = found - issue
-                    })
+                    },
+                    icon = AmarantoIcons.AddWord,)
                 }
             }
         }

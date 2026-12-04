@@ -187,6 +187,10 @@ object GlassTokens {
         val ToggleHeight = 32.dp
         val ToggleKnob = 24.dp
         val Swatch = 40.dp
+        /** Alto de la muestra grande del editor de color. */
+        val ColorPreview = 72.dp
+        /** Lado de cada cuadrito del fondo de ajedrez que deja ver la transparencia. */
+        val Checker = 8.dp
         val SheetHandleWidth = 40.dp
         val SheetHandleHeight = 4.dp
         val SheetDismissDrag = 96.dp

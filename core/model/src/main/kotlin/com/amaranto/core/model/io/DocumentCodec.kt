@@ -8,6 +8,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ShapeSpec
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
@@ -64,7 +65,7 @@ object DocumentCodec {
 
     /** "AMRD". */
     private const val Magic = 0x414D5244
-    private const val Version = 5
+    private const val Version = 6
 
     /** Versión del archivo que se está leyendo; cada lectura corre en un solo hilo. */
     private val reading = ThreadLocal.withInitial { Version }
@@ -349,6 +350,12 @@ object DocumentCodec {
         enum(value.wrap)
         text(value.altText)
         enum(value.align)
+        optional(value.shape) { spec ->
+            text(spec.kind)
+            writeInt(spec.stroke)
+            int(spec.fill)
+            writeInt(spec.strokeWidth)
+        }
     }
 
     private fun DataInputStream.image(): Image = Image(
@@ -360,6 +367,7 @@ object DocumentCodec {
         wrap = enum<TextWrap>(),
         altText = text(),
         align = if (reading.get() >= 3) enum<Alignment>() else Alignment.START,
+        shape = if (reading.get() >= 6) optional { ShapeSpec(text(), readInt(), intOrNull(), readInt()) } else null,
     )
 
     // --- Formato y estilos ---

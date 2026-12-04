@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.amaranto.core.model.block.ShapeSpec
 import java.io.ByteArrayOutputStream
 
 /** Las formas que se pueden insertar. */
@@ -25,42 +26,40 @@ object ShapePicture {
     private const val Width = 960
     private const val BoxHeight = 640
     private const val LineHeight = 160
-    private const val Stroke = 14f
 
     /** Medidas de la imagen en píxeles. */
     fun sizeOf(kind: ShapeKind): PixelSize = PixelSize(Width, if (kind.isLine) LineHeight else BoxHeight)
 
-    /** Los bytes PNG de la forma [kind] con el color [argb] (relleno suave y contorno firme). */
-    fun render(kind: ShapeKind, argb: Int): ByteArray {
+    /** Los bytes PNG de la forma descrita por [spec]: contorno, relleno (o transparente) y grosor. */
+    fun render(spec: ShapeSpec): ByteArray {
+        val kind = ShapeKind.valueOf(spec.kind)
         val size = sizeOf(kind)
         val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val inset = Stroke
+        val width = spec.strokeWidth.toFloat()
+        val inset = maxOf(width / 2f, 2f) + 2f
         val area = RectF(inset, inset, size.width - inset, size.height - inset)
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = argb
+            color = spec.stroke
             style = Paint.Style.STROKE
-            strokeWidth = Stroke
+            strokeWidth = width
             strokeJoin = Paint.Join.ROUND
             strokeCap = Paint.Cap.ROUND
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = (argb and 0x00FFFFFF) or 0x38000000
+            color = spec.fill ?: 0
             style = Paint.Style.FILL
         }
+        val hasFill = spec.fill != null && !kind.isLine
+        val hasStroke = spec.strokeWidth > 0
+        fun shape(drawFill: (Paint) -> Unit, drawLine: (Paint) -> Unit) {
+            if (hasFill) drawFill(fill)
+            if (hasStroke) drawLine(line)
+        }
         when (kind) {
-            ShapeKind.RECTANGLE -> {
-                canvas.drawRect(area, fill)
-                canvas.drawRect(area, line)
-            }
-            ShapeKind.ROUNDED -> {
-                canvas.drawRoundRect(area, 90f, 90f, fill)
-                canvas.drawRoundRect(area, 90f, 90f, line)
-            }
-            ShapeKind.OVAL -> {
-                canvas.drawOval(area, fill)
-                canvas.drawOval(area, line)
-            }
+            ShapeKind.RECTANGLE -> shape({ canvas.drawRect(area, it) }, { canvas.drawRect(area, it) })
+            ShapeKind.ROUNDED -> shape({ canvas.drawRoundRect(area, 90f, 90f, it) }, { canvas.drawRoundRect(area, 90f, 90f, it) })
+            ShapeKind.OVAL -> shape({ canvas.drawOval(area, it) }, { canvas.drawOval(area, it) })
             ShapeKind.TRIANGLE -> {
                 val path = Path().apply {
                     moveTo(area.centerX(), area.top)
@@ -68,16 +67,17 @@ object ShapePicture {
                     lineTo(area.left, area.bottom)
                     close()
                 }
-                canvas.drawPath(path, fill)
-                canvas.drawPath(path, line)
+                shape({ canvas.drawPath(path, it) }, { canvas.drawPath(path, it) })
             }
-            ShapeKind.LINE -> canvas.drawLine(area.left, area.centerY(), area.right, area.centerY(), line)
+            ShapeKind.LINE -> if (hasStroke) canvas.drawLine(area.left, area.centerY(), area.right, area.centerY(), line)
             ShapeKind.ARROW -> {
                 val y = area.centerY()
                 val head = 70f
-                canvas.drawLine(area.left, y, area.right, y, line)
-                canvas.drawLine(area.right - head, y - head, area.right, y, line)
-                canvas.drawLine(area.right - head, y + head, area.right, y, line)
+                if (hasStroke) {
+                    canvas.drawLine(area.left, y, area.right, y, line)
+                    canvas.drawLine(area.right - head, y - head, area.right, y, line)
+                    canvas.drawLine(area.right - head, y + head, area.right, y, line)
+                }
             }
         }
         val out = ByteArrayOutputStream()

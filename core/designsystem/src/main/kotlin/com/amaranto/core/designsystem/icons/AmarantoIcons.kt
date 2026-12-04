@@ -547,6 +547,413 @@ object AmarantoIcons {
     }
     val Portrait by lazy { icon("Portrait") { roundRect(6f, 3f, 12f, 18f, 2.5f) } }
     val Landscape by lazy { icon("Landscape") { roundRect(3f, 6f, 18f, 12f, 2.5f) } }
+    // --- Formas: contornos propios, con una marca de esquina que las distingue de los iconos de Office ---
+    val ShapeRectangle by lazy {
+        icon("ShapeRectangle") {
+            roundRect(3.5f, 6f, 17f, 12f, 1f)
+            moveTo(3.5f, 6f); lineTo(6.5f, 3f)
+        }
+    }
+    val ShapeRounded by lazy {
+        icon("ShapeRounded") {
+            roundRect(3f, 6f, 18f, 12f, 6f)
+            circle(12f, 12f, 1.2f)
+        }
+    }
+    val ShapeOval by lazy {
+        icon("ShapeOval") {
+            moveTo(3f, 12f)
+            arcToRelative(9f, 6f, 0f, true, true, 18f, 0f)
+            arcToRelative(9f, 6f, 0f, true, true, -18f, 0f)
+            close()
+            moveTo(9f, 12f); lineTo(15f, 12f)
+        }
+    }
+    val ShapeTriangle by lazy {
+        icon("ShapeTriangle") {
+            moveTo(12f, 4f); lineTo(21f, 19f); lineTo(3f, 19f); close()
+            moveTo(12f, 10f); lineTo(12f, 14f)
+        }
+    }
+    val ShapeLine by lazy {
+        icon("ShapeLine") {
+            moveTo(4f, 18f); lineTo(20f, 6f)
+            circle(4f, 18f, 1.4f); circle(20f, 6f, 1.4f)
+        }
+    }
+    val ShapeArrow by lazy {
+        icon("ShapeArrow") {
+            moveTo(4f, 12f); lineTo(19f, 12f)
+            moveTo(14f, 6f); lineTo(20f, 12f); lineTo(14f, 18f)
+            moveTo(4f, 9f); lineTo(4f, 15f)
+        }
+    }
+    val Swatch by lazy { icon("Swatch", filled = true) { circle(12f, 12f, 7f) } }
+
+    // --- Objetos ---
+    val TextBox by lazy {
+        icon("TextBox") {
+            roundRect(3f, 5f, 18f, 14f, 3f)
+            moveTo(8f, 10f); lineTo(16f, 10f)
+            moveTo(12f, 10f); lineTo(12f, 16f)
+            moveTo(3f, 5f); lineTo(1.5f, 3.5f)
+        }
+    }
+    val EndNote by lazy {
+        icon("EndNote") {
+            moveTo(5f, 4f); lineTo(13f, 4f)
+            moveTo(5f, 8f); lineTo(11f, 8f)
+            moveTo(5f, 12f); lineTo(19f, 12f)
+            moveTo(5f, 15.5f); lineTo(5f, 20f)
+            moveTo(8f, 18f); lineTo(19f, 18f)
+            moveTo(13f, 3f); lineTo(15f, 3f)
+            moveTo(14f, 3f); lineTo(14f, 8f)
+        }
+    }
+    val Toc by lazy {
+        icon("Toc") {
+            moveTo(4f, 6f); lineTo(11f, 6f)
+            moveTo(14f, 6f); lineTo(20f, 6f)
+            moveTo(7f, 12f); lineTo(12f, 12f)
+            moveTo(15f, 12f); lineTo(20f, 12f)
+            moveTo(4f, 18f); lineTo(10f, 18f)
+            moveTo(13f, 18f); lineTo(20f, 18f)
+            circle(12.5f, 6f, 0.3f); circle(13.5f, 12f, 0.3f); circle(11.5f, 18f, 0.3f)
+        }
+    }
+    val TocUpdate by lazy {
+        icon("TocUpdate") {
+            moveTo(4f, 7f); lineTo(14f, 7f)
+            moveTo(4f, 12f); lineTo(10f, 12f)
+            moveTo(4f, 17f); lineTo(9f, 17f)
+            moveTo(20f, 11f)
+            arcToRelative(4.5f, 4.5f, 0f, true, false, -1.3f, 3.2f)
+            moveTo(20f, 8f); lineTo(20f, 11f); lineTo(17f, 11f)
+        }
+    }
+    val CaptionFigure by lazy {
+        icon("CaptionFigure") {
+            roundRect(4f, 4f, 16f, 10f, 2f)
+            moveTo(4f, 11f); lineTo(9f, 8f); lineTo(13f, 11f); lineTo(16f, 9.5f); lineTo(20f, 12f)
+            moveTo(7f, 18f); lineTo(17f, 18f)
+            moveTo(9f, 21f); lineTo(15f, 21f)
+        }
+    }
+    val CaptionTable by lazy {
+        icon("CaptionTable") {
+            roundRect(4f, 3.5f, 16f, 11f, 2f)
+            moveTo(4f, 9f); lineTo(20f, 9f)
+            moveTo(10f, 3.5f); lineTo(10f, 14.5f)
+            moveTo(7f, 18f); lineTo(17f, 18f)
+            moveTo(9f, 21f); lineTo(15f, 21f)
+        }
+    }
+
+    // --- Enlaces ---
+    val Link by lazy {
+        icon("Link") {
+            moveTo(10f, 14f); lineTo(14f, 10f)
+            moveTo(8f, 11f); lineTo(6.5f, 12.5f)
+            arcToRelative(3.2f, 3.2f, 0f, false, false, 4.5f, 4.5f)
+            lineTo(12.5f, 15.5f)
+            moveTo(16f, 13f); lineTo(17.5f, 11.5f)
+            arcToRelative(3.2f, 3.2f, 0f, false, false, -4.5f, -4.5f)
+            lineTo(11.5f, 8.5f)
+        }
+    }
+    val LinkOpen by lazy {
+        icon("LinkOpen") {
+            moveTo(10f, 5f); lineTo(6f, 5f)
+            arcToRelative(2f, 2f, 0f, false, false, -2f, 2f)
+            lineTo(4f, 18f)
+            arcToRelative(2f, 2f, 0f, false, false, 2f, 2f)
+            lineTo(17f, 20f)
+            arcToRelative(2f, 2f, 0f, false, false, 2f, -2f)
+            lineTo(19f, 14f)
+            moveTo(13f, 4f); lineTo(20f, 4f); lineTo(20f, 11f)
+            moveTo(20f, 4f); lineTo(11f, 13f)
+        }
+    }
+    val LinkRemove by lazy {
+        icon("LinkRemove") {
+            moveTo(9f, 15f); lineTo(15f, 9f)
+            moveTo(8f, 11f); lineTo(6.5f, 12.5f)
+            arcToRelative(3.2f, 3.2f, 0f, false, false, 4.5f, 4.5f)
+            moveTo(16f, 13f); lineTo(17.5f, 11.5f)
+            arcToRelative(3.2f, 3.2f, 0f, false, false, -4.5f, -4.5f)
+            moveTo(3f, 3f); lineTo(21f, 21f)
+        }
+    }
+
+    // --- Párrafo y página ---
+    val TabStops by lazy {
+        icon("TabStops") {
+            moveTo(3f, 18f); lineTo(21f, 18f)
+            moveTo(7f, 18f); lineTo(7f, 14f)
+            moveTo(12f, 18f); lineTo(12f, 14f)
+            moveTo(17f, 18f); lineTo(17f, 14f)
+            moveTo(4f, 7f); lineTo(9f, 7f); lineTo(7.5f, 5.5f)
+            moveTo(9f, 7f); lineTo(7.5f, 8.5f)
+            moveTo(13f, 7f); lineTo(20f, 7f)
+        }
+    }
+    val TabInsert by lazy {
+        icon("TabInsert") {
+            moveTo(4f, 12f); lineTo(16f, 12f)
+            moveTo(12f, 8f); lineTo(16f, 12f); lineTo(12f, 16f)
+            moveTo(20f, 7f); lineTo(20f, 17f)
+        }
+    }
+    val Columns1 by lazy {
+        icon("Columns1") {
+            roundRect(5f, 3f, 14f, 18f, 2f)
+            moveTo(8f, 8f); lineTo(16f, 8f)
+            moveTo(8f, 12f); lineTo(16f, 12f)
+            moveTo(8f, 16f); lineTo(16f, 16f)
+        }
+    }
+    val Columns2 by lazy {
+        icon("Columns2") {
+            roundRect(4f, 3f, 16f, 18f, 2f)
+            moveTo(12f, 6f); lineTo(12f, 18f)
+            moveTo(6.5f, 8f); lineTo(10f, 8f)
+            moveTo(6.5f, 12f); lineTo(10f, 12f)
+            moveTo(14f, 8f); lineTo(17.5f, 8f)
+            moveTo(14f, 12f); lineTo(17.5f, 12f)
+        }
+    }
+    val Columns3 by lazy {
+        icon("Columns3") {
+            roundRect(3f, 3f, 18f, 18f, 2f)
+            moveTo(9f, 6f); lineTo(9f, 18f)
+            moveTo(15f, 6f); lineTo(15f, 18f)
+            moveTo(5f, 9f); lineTo(7.5f, 9f)
+            moveTo(10.5f, 9f); lineTo(13.5f, 9f)
+            moveTo(16.5f, 9f); lineTo(19f, 9f)
+        }
+    }
+    val SectionBreak by lazy {
+        icon("SectionBreak") {
+            moveTo(5f, 4f); lineTo(19f, 4f); lineTo(19f, 9f); lineTo(5f, 9f); close()
+            moveTo(3f, 12f); lineTo(6f, 12f)
+            moveTo(9f, 12f); lineTo(12f, 12f)
+            moveTo(15f, 12f); lineTo(18f, 12f)
+            moveTo(21f, 12f); lineTo(21f, 12f)
+            moveTo(5f, 15f); lineTo(19f, 15f); lineTo(19f, 20f); lineTo(5f, 20f); close()
+        }
+    }
+
+    // --- Formato del cuadro de texto ---
+    val BoxFrame by lazy { icon("BoxFrame") { roundRect(4f, 6f, 16f, 12f, 2f); roundRect(7f, 9f, 10f, 6f, 1f) } }
+    val BoxPlain by lazy {
+        icon("BoxPlain") {
+            moveTo(4f, 6f); lineTo(6f, 6f); moveTo(9f, 6f); lineTo(11f, 6f); moveTo(14f, 6f); lineTo(16f, 6f); moveTo(19f, 6f); lineTo(20f, 6f)
+            moveTo(4f, 18f); lineTo(6f, 18f); moveTo(9f, 18f); lineTo(11f, 18f); moveTo(14f, 18f); lineTo(16f, 18f); moveTo(19f, 18f); lineTo(20f, 18f)
+            moveTo(9f, 12f); lineTo(15f, 12f)
+        }
+    }
+    val BoxNote by lazy {
+        icon("BoxNote") {
+            moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 14f); lineTo(14f, 20f); lineTo(4f, 20f); close()
+            moveTo(14f, 20f); lineTo(14f, 14f); lineTo(20f, 14f)
+        }
+    }
+    val BoxQuote by lazy {
+        icon("BoxQuote") {
+            moveTo(5f, 4f); lineTo(5f, 20f)
+            moveTo(9f, 8f); lineTo(19f, 8f)
+            moveTo(9f, 12f); lineTo(17f, 12f)
+            moveTo(9f, 16f); lineTo(14f, 16f)
+        }
+    }
+    val BoxHighlight by lazy {
+        icon("BoxHighlight") {
+            roundRect(4f, 6f, 16f, 12f, 2f)
+            moveTo(8f, 10f); lineTo(16f, 10f)
+            moveTo(8f, 14f); lineTo(13f, 14f)
+            moveTo(18.5f, 2.5f); lineTo(18.5f, 4.5f); moveTo(17.5f, 3.5f); lineTo(19.5f, 3.5f)
+        }
+    }
+    val LineNone by lazy {
+        icon("LineNone") { moveTo(4f, 12f); lineTo(20f, 12f); moveTo(5f, 5f); lineTo(19f, 19f) }
+    }
+    val LineSingle by lazy { icon("LineSingle") { moveTo(4f, 12f); lineTo(20f, 12f) } }
+    val LineDouble by lazy { icon("LineDouble") { moveTo(4f, 9f); lineTo(20f, 9f); moveTo(4f, 15f); lineTo(20f, 15f) } }
+    val LineDashed by lazy {
+        icon("LineDashed") {
+            moveTo(3f, 12f); lineTo(7f, 12f); moveTo(10f, 12f); lineTo(14f, 12f); moveTo(17f, 12f); lineTo(21f, 12f)
+        }
+    }
+    val WidthMore by lazy {
+        icon("WidthMore") {
+            moveTo(3f, 12f); lineTo(21f, 12f)
+            moveTo(7f, 8f); lineTo(3f, 12f); lineTo(7f, 16f)
+            moveTo(17f, 8f); lineTo(21f, 12f); lineTo(17f, 16f)
+        }
+    }
+    val WidthLess by lazy {
+        icon("WidthLess") {
+            moveTo(3f, 12f); lineTo(8f, 12f); moveTo(16f, 12f); lineTo(21f, 12f)
+            moveTo(5f, 8f); lineTo(9f, 12f); lineTo(5f, 16f)
+            moveTo(19f, 8f); lineTo(15f, 12f); lineTo(19f, 16f)
+        }
+    }
+
+    // --- Revisión ---
+    val Accept by lazy { icon("Accept") { circle(12f, 12f, 9f); moveTo(8f, 12.5f); lineTo(11f, 15.5f); lineTo(16.5f, 9f) } }
+    val Reject by lazy { icon("Reject") { circle(12f, 12f, 9f); moveTo(8.5f, 8.5f); lineTo(15.5f, 15.5f); moveTo(15.5f, 8.5f); lineTo(8.5f, 15.5f) } }
+    val Comment by lazy {
+        icon("Comment") {
+            moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 16f); lineTo(11f, 16f); lineTo(6f, 20f); lineTo(6f, 16f); lineTo(4f, 16f); close()
+            moveTo(8f, 9f); lineTo(16f, 9f); moveTo(8f, 12f); lineTo(13f, 12f)
+        }
+    }
+    val Reply by lazy {
+        icon("Reply") {
+            moveTo(10f, 6f); lineTo(4f, 11f); lineTo(10f, 16f)
+            moveTo(4f, 11f); lineTo(14f, 11f)
+            arcToRelative(5f, 5f, 0f, false, true, 5f, 5f)
+            lineTo(19f, 19f)
+        }
+    }
+    val Reopen by lazy {
+        icon("Reopen") {
+            moveTo(19f, 12f)
+            arcToRelative(7f, 7f, 0f, true, true, -2.2f, -5.1f)
+            moveTo(19f, 4f); lineTo(19f, 8f); lineTo(15f, 8f)
+        }
+    }
+    val TrackChanges by lazy {
+        icon("TrackChanges") {
+            moveTo(4f, 20f); lineTo(5f, 15f); lineTo(16f, 4f); lineTo(20f, 8f); lineTo(9f, 19f); close()
+            moveTo(14f, 6f); lineTo(18f, 10f)
+            moveTo(4f, 20f); lineTo(9f, 19f)
+            moveTo(12f, 21f); lineTo(21f, 21f)
+        }
+    }
+    val SpellCheck by lazy {
+        icon("SpellCheck") {
+            moveTo(3f, 15f); lineTo(7.5f, 4f); lineTo(12f, 15f)
+            moveTo(4.8f, 11f); lineTo(10.2f, 11f)
+            moveTo(13f, 17.5f); lineTo(16.5f, 21f); lineTo(21f, 13f)
+        }
+    }
+    val Skip by lazy {
+        icon("Skip") { moveTo(5f, 12f); lineTo(16f, 12f); moveTo(12f, 7f); lineTo(17f, 12f); lineTo(12f, 17f); moveTo(20f, 6f); lineTo(20f, 18f) }
+    }
+    val AddWord by lazy {
+        icon("AddWord") {
+            moveTo(5f, 4f); lineTo(15f, 4f); lineTo(15f, 14f)
+            moveTo(5f, 4f); lineTo(5f, 20f); lineTo(12f, 20f)
+            moveTo(5f, 17f); lineTo(10f, 17f)
+            moveTo(18f, 15f); lineTo(18f, 21f); moveTo(15f, 18f); lineTo(21f, 18f)
+        }
+    }
+
+    // --- Imagen y tabla ---
+    val RotateLeft by lazy {
+        icon("RotateLeft") {
+            moveTo(5f, 12f)
+            arcToRelative(7f, 7f, 0f, true, false, 2.2f, -5.1f)
+            moveTo(5f, 4f); lineTo(5f, 8f); lineTo(9f, 8f)
+        }
+    }
+    val RotateRight by lazy {
+        icon("RotateRight") {
+            moveTo(19f, 12f)
+            arcToRelative(7f, 7f, 0f, true, true, -2.2f, -5.1f)
+            moveTo(19f, 4f); lineTo(19f, 8f); lineTo(15f, 8f)
+        }
+    }
+    val FitContent by lazy {
+        icon("FitContent") {
+            roundRect(3f, 6f, 18f, 12f, 2f)
+            moveTo(7f, 12f); lineTo(10f, 12f); moveTo(8.5f, 10.5f); lineTo(10f, 12f); lineTo(8.5f, 13.5f)
+            moveTo(17f, 12f); lineTo(14f, 12f); moveTo(15.5f, 10.5f); lineTo(14f, 12f); lineTo(15.5f, 13.5f)
+        }
+    }
+    val EqualRows by lazy {
+        icon("EqualRows") {
+            roundRect(4f, 3f, 16f, 18f, 2f)
+            moveTo(4f, 9f); lineTo(20f, 9f); moveTo(4f, 15f); lineTo(20f, 15f)
+            moveTo(12f, 5.5f); lineTo(12f, 7.5f); moveTo(12f, 16.5f); lineTo(12f, 18.5f)
+        }
+    }
+    val HeaderRow by lazy {
+        icon("HeaderRow") {
+            roundRect(4f, 4f, 16f, 16f, 2f)
+            moveTo(4f, 9f); lineTo(20f, 9f); moveTo(4f, 14.5f); lineTo(20f, 14.5f); moveTo(12f, 9f); lineTo(12f, 20f)
+            moveTo(7f, 6.5f); lineTo(17f, 6.5f)
+        }
+    }
+    val VerticalAlign by lazy {
+        icon("VerticalAlign") {
+            roundRect(4f, 3f, 16f, 18f, 2f)
+            moveTo(8f, 9f); lineTo(16f, 9f); moveTo(8f, 12f); lineTo(16f, 12f); moveTo(8f, 15f); lineTo(13f, 15f)
+        }
+    }
+    val TableLook by lazy {
+        icon("TableLook") {
+            roundRect(3f, 4f, 18f, 16f, 2f)
+            moveTo(3f, 9f); lineTo(21f, 9f); moveTo(9f, 9f); lineTo(9f, 20f)
+            moveTo(15f, 4f); lineTo(15f, 9f)
+        }
+    }
+    val BorderPreset by lazy {
+        icon("BorderPreset") {
+            moveTo(4f, 4f); lineTo(20f, 4f); lineTo(20f, 20f); lineTo(4f, 20f); close()
+            moveTo(12f, 4f); lineTo(12f, 20f); moveTo(4f, 12f); lineTo(20f, 12f)
+        }
+    }
+
+    // --- Párrafo y página ---
+    val LineSpacing by lazy {
+        icon("LineSpacing") {
+            moveTo(10f, 6f); lineTo(20f, 6f); moveTo(10f, 12f); lineTo(20f, 12f); moveTo(10f, 18f); lineTo(20f, 18f)
+            moveTo(5f, 5f); lineTo(5f, 19f); moveTo(3f, 7f); lineTo(5f, 5f); lineTo(7f, 7f); moveTo(3f, 17f); lineTo(5f, 19f); lineTo(7f, 17f)
+        }
+    }
+    val ParagraphSpacing by lazy {
+        icon("ParagraphSpacing") {
+            moveTo(5f, 4f); lineTo(19f, 4f); moveTo(5f, 8f); lineTo(14f, 8f)
+            moveTo(5f, 16f); lineTo(19f, 16f); moveTo(5f, 20f); lineTo(14f, 20f)
+            moveTo(12f, 10.5f); lineTo(12f, 13.5f); moveTo(10.5f, 12f); lineTo(13.5f, 12f)
+        }
+    }
+    val IndentSpecial by lazy {
+        icon("IndentSpecial") {
+            moveTo(9f, 6f); lineTo(20f, 6f); moveTo(5f, 11f); lineTo(20f, 11f); moveTo(5f, 16f); lineTo(20f, 16f)
+            moveTo(4f, 4f); lineTo(4f, 8f)
+        }
+    }
+    val StyleSet by lazy {
+        icon("StyleSet") {
+            roundRect(3f, 4f, 11f, 7f, 2f); roundRect(10f, 13f, 11f, 7f, 2f)
+            moveTo(6f, 7.5f); lineTo(11f, 7.5f); moveTo(13f, 16.5f); lineTo(18f, 16.5f)
+        }
+    }
+    val Margins by lazy {
+        icon("Margins") {
+            roundRect(4f, 3f, 16f, 18f, 2f)
+            moveTo(7.5f, 3f); lineTo(7.5f, 21f); moveTo(16.5f, 3f); lineTo(16.5f, 21f)
+            moveTo(4f, 7.5f); lineTo(20f, 7.5f); moveTo(4f, 16.5f); lineTo(20f, 16.5f)
+        }
+    }
+    val PageSize by lazy {
+        icon("PageSize") {
+            roundRect(6f, 3f, 12f, 18f, 2f)
+            moveTo(3f, 6f); lineTo(3f, 18f); moveTo(21f, 6f); lineTo(21f, 18f)
+            moveTo(2f, 8f); lineTo(3f, 6f); lineTo(4f, 8f); moveTo(20f, 16f); lineTo(21f, 18f); lineTo(22f, 16f)
+        }
+    }
+    val Zoom by lazy {
+        icon("Zoom") {
+            circle(10.5f, 10.5f, 6.5f); moveTo(15.5f, 15.5f); lineTo(21f, 21f)
+            moveTo(8f, 10.5f); lineTo(13f, 10.5f); moveTo(10.5f, 8f); lineTo(10.5f, 13f)
+        }
+    }
+    val Dash by lazy { icon("Dash") { moveTo(4f, 12f); lineTo(7f, 12f); moveTo(10.5f, 12f); lineTo(13.5f, 12f); moveTo(17f, 12f); lineTo(20f, 12f) } }
+
 }
 
 private fun icon(name: String, filled: Boolean = false, draw: PathBuilder.() -> Unit): ImageVector =

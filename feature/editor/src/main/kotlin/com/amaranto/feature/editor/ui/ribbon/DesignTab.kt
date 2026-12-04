@@ -1,6 +1,7 @@
 package com.amaranto.feature.editor.ui.ribbon
 
 import androidx.compose.runtime.Composable
+import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.layout.pageSetup
 import com.amaranto.core.model.style.SpacingPreset
@@ -17,6 +18,7 @@ internal fun DesignTab(host: EditorHost) {
                     label = option.label,
                     onClick = { host.run("design.styleSet", CommandArgs.Text(option.name)) },
                     selected = option.name == set,
+                    icon = AmarantoIcons.StyleSet,
                 )
             }
         }
@@ -29,6 +31,7 @@ internal fun DesignTab(host: EditorHost) {
                     label = option.label,
                     onClick = { host.run("design.paragraphSpacing", CommandArgs.Text(option.name)) },
                     selected = option.name == spacing,
+                    icon = AmarantoIcons.ParagraphSpacing,
                 )
             }
         }

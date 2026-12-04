@@ -125,6 +125,13 @@ fun EditorScreen(
         }
     }
     val ui = remember { EditorUiState() }
+    // «Mis colores» se guardan en el teléfono para usarlos en otros documentos.
+    LaunchedEffect(ui) {
+        val prefs = context.getSharedPreferences("amaranto_colores", android.content.Context.MODE_PRIVATE)
+        val saved = prefs.getString("propios", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }
+        ui.customColors.load(saved)
+        ui.customColors.onChange = { prefs.edit().putString("propios", it.joinToString(",")).apply() }
+    }
     val host = remember(canvas, ui) { EditorHost(canvas, ui, { viewModel.revision }, input.clipboard) }
     val focusRequester = remember { FocusRequester() }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -205,6 +212,7 @@ fun EditorScreen(
     ) { uri -> uri?.let(viewModel::insertImage) }
     SideEffect {
         ui.insertShape = viewModel::insertShape
+        ui.restyleShape = viewModel::restyleShape
         ui.pickImage = {
             try {
                 imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

@@ -29,6 +29,8 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.model.block.Image
 import com.amaranto.feature.editor.export.PdfExporter
 import com.amaranto.feature.editor.media.ImageStore
+import com.amaranto.core.model.block.ShapeSpec
+import com.amaranto.core.engine.insert.selectedPicture
 import com.amaranto.feature.editor.media.PixelSize
 import com.amaranto.feature.editor.media.ShapeKind
 import com.amaranto.feature.editor.media.ShapePicture
@@ -228,22 +230,41 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    /** Inserta una forma ([kind] con el color [argb]) en el cursor, como una imagen del documento. */
-    fun insertShape(kind: ShapeKind, argb: Int) {
+    /** Inserta una forma dibujada con [spec] en el cursor, como una imagen del documento. */
+    fun insertShape(spec: ShapeSpec) {
         viewModelScope.launch {
             if (loadState != LoadState.READY) {
                 exportNotice = "El documento todavía se está preparando"
                 return@launch
             }
-            val bytes = withContext(Dispatchers.Default) { ShapePicture.render(kind, argb) }
-            val id = "forma-" + java.util.UUID.randomUUID().toString().take(12)
-            documents.addMedia(documentId, id, bytes)
-            images.put(id, bytes)
+            val kind = ShapeKind.valueOf(spec.kind)
+            val id = storeShape(spec)
             val pixels = ShapePicture.sizeOf(kind)
             // Una forma nace de unos 7 cm de ancho: la mitad de los píxeles al tamaño de pantalla.
-            val image = Image(id, pixels.width * TwipsPerPixel / 2, pixels.height * TwipsPerPixel / 2, altText = kind.label)
+            val image = Image(
+                id, pixels.width * TwipsPerPixel / 2, pixels.height * TwipsPerPixel / 2,
+                altText = kind.label, shape = spec,
+            )
             session.execute("insert.image", CommandArgs.Picture(image))
         }
+    }
+
+    /** Vuelve a dibujar la forma seleccionada con otro contorno o relleno, sin cambiar su tamaño. */
+    fun restyleShape(spec: ShapeSpec) {
+        viewModelScope.launch {
+            if (session.state.selectedPicture?.shape == null) return@launch
+            val id = storeShape(spec)
+            session.execute("image.shape", CommandArgs.ShapeChange(id, spec))
+        }
+    }
+
+    /** Dibuja la forma y guarda su imagen en el documento; devuelve el nombre con que se guardó. */
+    private suspend fun storeShape(spec: ShapeSpec): String {
+        val bytes = withContext(Dispatchers.Default) { ShapePicture.render(spec) }
+        val id = "forma-" + java.util.UUID.randomUUID().toString().take(12)
+        documents.addMedia(documentId, id, bytes)
+        images.put(id, bytes)
+        return id
     }
 
     private class PickedImage(val id: String, val bytes: ByteArray, val size: PixelSize)
