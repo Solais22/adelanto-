@@ -41,6 +41,9 @@ import com.amaranto.core.model.style.ParagraphProperties
 import com.amaranto.core.model.style.Style
 import com.amaranto.core.model.style.StyleSheet
 import com.amaranto.core.model.style.StyleType
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
+import com.amaranto.core.model.style.TabStop
 import com.amaranto.core.model.style.VerticalPosition
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -61,7 +64,7 @@ object DocumentCodec {
 
     /** "AMRD". */
     private const val Magic = 0x414D5244
-    private const val Version = 4
+    private const val Version = 5
 
     /** Versión del archivo que se está leyendo; cada lectura corre en un solo hilo. */
     private val reading = ThreadLocal.withInitial { Version }
@@ -201,6 +204,8 @@ object DocumentCodec {
         writeInt(value.margins.start)
         writeInt(value.margins.end)
         int(value.color)
+        writeInt(value.columns)
+        writeInt(value.columnGap)
     }
 
     private fun DataInputStream.pageSetup(): PageSetup = PageSetup(
@@ -208,6 +213,8 @@ object DocumentCodec {
         orientation = enum<Orientation>(),
         margins = Margins(readInt(), readInt(), readInt(), readInt()),
         color = intOrNull(),
+        columns = if (reading.get() >= 5) readInt() else 1,
+        columnGap = if (reading.get() >= 5) readInt() else PageSetup.DefaultColumnGap,
     )
 
     // --- Bloques ---
@@ -394,6 +401,11 @@ object DocumentCodec {
             writeInt(it.level)
         }
         int(value.outlineLevel)
+        list(value.tabStops) {
+            writeInt(it.position)
+            enum(it.align)
+            enum(it.leader)
+        }
     }
 
     private fun DataInputStream.paragraphProperties(): ParagraphProperties = ParagraphProperties(
@@ -406,6 +418,7 @@ object DocumentCodec {
         spaceAfter = intOrNull(),
         numbering = optional { NumberingRef(readInt(), readInt()) },
         outlineLevel = intOrNull(),
+        tabStops = if (reading.get() >= 5) list { TabStop(readInt(), enum<TabAlign>(), enum<TabLeader>()) } else emptyList(),
     )
 
     private fun DataOutputStream.styleSheet(value: StyleSheet) {

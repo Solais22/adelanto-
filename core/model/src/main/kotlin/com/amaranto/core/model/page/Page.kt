@@ -31,14 +31,29 @@ data class PageSetup(
     val margins: Margins = Margins(),
     /** Color de fondo de la hoja en ARGB; null es papel blanco. */
     val color: Int? = null,
+    /** Número de columnas de texto (1 a [MaxColumns]). */
+    val columns: Int = 1,
+    /** Espacio entre columnas, en twips. */
+    val columnGap: Int = DefaultColumnGap,
 ) {
     val width: Int get() = if (orientation == Orientation.PORTRAIT) size.width else size.height
     val height: Int get() = if (orientation == Orientation.PORTRAIT) size.height else size.width
     val contentWidth: Int get() = width - margins.start - margins.end
     val contentHeight: Int get() = height - margins.top - margins.bottom
 
+    /** Ancho de cada columna, en twips. */
+    val columnWidth: Int get() = (contentWidth - columnGap * (columns - 1)) / columns
+
     init {
         require(contentWidth > 0 && contentHeight > 0) { "Los márgenes no dejan espacio para el contenido" }
+        require(columns in 1..MaxColumns) { "Las columnas van de 1 a $MaxColumns" }
+        require(columnGap >= 0 && (columns == 1 || columnWidth >= MinColumnWidth)) { "Las columnas no caben en la hoja" }
+    }
+
+    companion object {
+        const val MaxColumns = 3
+        const val DefaultColumnGap = 720
+        const val MinColumnWidth = 720
     }
 }
 

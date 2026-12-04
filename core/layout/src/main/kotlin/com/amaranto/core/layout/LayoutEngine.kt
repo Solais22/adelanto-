@@ -61,14 +61,42 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
     /** Página en construcción. [y] es donde empieza el siguiente elemento. */
     private class PageBuilder(val sectionIndex: Int, val section: Section) {
         private val setup = section.pageSetup
-        val contentLeft = LayoutUnits.fromTwips(setup.margins.start)
+
+        /** Borde izquierdo y ancho de toda la hoja útil (encabezado y pie ocupan todo el ancho). */
+        val pageLeft = LayoutUnits.fromTwips(setup.margins.start)
+        val pageWidth = LayoutUnits.fromTwips(setup.contentWidth)
         val contentTop = LayoutUnits.fromTwips(setup.margins.top)
-        val contentWidth = LayoutUnits.fromTwips(setup.contentWidth)
         val contentHeight = LayoutUnits.fromTwips(setup.contentHeight)
         val limit = contentTop + contentHeight
         val fragments = ArrayList<Fragment>()
         var y = contentTop
+
+        /** Columna en la que se escribe y cuántas hay. */
+        var column = 0
+        val columns = setup.columns
+
+        /** Borde izquierdo y ancho de la columna actual. */
+        val contentLeft: Float
+            get() = pageLeft + column * LayoutUnits.fromTwips(setup.columnWidth + setup.columnGap)
+        val contentWidth = LayoutUnits.fromTwips(setup.columnWidth)
+
+        /** Si la columna actual ya tiene algo; [pageHasContent] mira toda la página. */
         var hasContent = false
+            set(value) {
+                field = value
+                if (value) pageHasContent = true
+            }
+        var pageHasContent = false
+            private set
+
+        /** Pasa a la columna siguiente. Devuelve false si esta era la última de la página. */
+        fun nextColumn(): Boolean {
+            if (column >= columns - 1) return false
+            column++
+            y = contentTop
+            hasContent = false
+            return true
+        }
 
         fun next() = PageBuilder(sectionIndex, section)
     }
@@ -77,10 +105,19 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         val current = pages.lastOrNull()
         val page = PageBuilder(index, section)
         // Una página que aún está en blanco adopta la sección nueva.
-        if (current != null && !current.hasContent) pages[pages.lastIndex] = page else pages.add(page)
+        if (current != null && !current.pageHasContent) pages[pages.lastIndex] = page else pages.add(page)
     }
 
-    private fun newPage(pages: MutableList<PageBuilder>): PageBuilder = pages.last().next().also { pages.add(it) }
+    /** Pasa a la columna siguiente o, si no hay más, a una página nueva. */
+    private fun newPage(pages: MutableList<PageBuilder>): PageBuilder {
+        val current = pages.last()
+        if (current.nextColumn()) return current
+        return current.next().also { pages.add(it) }
+    }
+
+    /** Un salto de página siempre pasa a la página siguiente, aunque haya columnas libres. */
+    private fun newRealPage(pages: MutableList<PageBuilder>): PageBuilder =
+        pages.last().next().also { pages.add(it) }
 
     private fun placeParagraph(
         pages: MutableList<PageBuilder>,
@@ -202,7 +239,7 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
             ),
         )
         page.hasContent = true
-        newPage(pages)
+        newRealPage(pages)
     }
 
     private fun fit(image: Image, maxWidth: Float, maxHeight: Float): Pair<Float, Float> {
@@ -372,7 +409,7 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         }
         page.section.footer?.let { footer ->
             val height = footer.paragraphs.sumOf {
-                measure(RequestBuilder.plan(document, it, page.contentWidth, pageNumber = number).request)
+                measure(RequestBuilder.plan(document, it, page.pageWidth, pageNumber = number).request)
                     .height.toDouble()
             }.toFloat()
             val top = LayoutUnits.fromTwips(setup.height) - HeaderDistance - height
@@ -390,9 +427,9 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
     ) {
         var y = top
         for (paragraph in content.paragraphs) {
-            val plan = RequestBuilder.plan(document, paragraph, page.contentWidth, pageNumber = number)
+            val plan = RequestBuilder.plan(document, paragraph, page.pageWidth, pageNumber = number)
             val result = measure(plan.request)
-            val x = page.contentLeft + plan.left
+            val x = page.pageLeft + plan.left
             page.fragments.add(
                 TextFragment(
                     position = DocPosition(0, 0),

@@ -44,6 +44,25 @@ data class NumberingRef(val numId: Int, val level: Int = 0) {
  * Propiedades de párrafo en twips (1/20 de punto). `lineSpacing` usa 240 = sencillo.
  * Una sangría de primera línea negativa es sangría francesa.
  */
+/** Cómo se alinea el texto que sigue a un tabulador. */
+enum class TabAlign { LEFT, CENTER, RIGHT }
+
+/** Relleno entre el texto y el tabulador. */
+enum class TabLeader { NONE, DOTS, LINE }
+
+/** Un tabulador personalizado; [position] se mide en twips desde el margen izquierdo. */
+data class TabStop(val position: Int, val align: TabAlign = TabAlign.LEFT, val leader: TabLeader = TabLeader.NONE) {
+    init {
+        require(position in 1..MaxPosition) { "Posición de tabulador fuera de rango" }
+    }
+
+    companion object {
+        /** 22 pulgadas, el máximo de Word. */
+        const val MaxPosition = 31_680
+        const val MaxStops = 20
+    }
+}
+
 data class ParagraphProperties(
     val alignment: Alignment? = null,
     val indentStart: Int? = null,
@@ -54,6 +73,8 @@ data class ParagraphProperties(
     val spaceAfter: Int? = null,
     val numbering: NumberingRef? = null,
     val outlineLevel: Int? = null,
+    /** Tabuladores personalizados, ordenados por posición; vacío hereda los del estilo. */
+    val tabStops: List<TabStop> = emptyList(),
 ) {
     fun over(base: ParagraphProperties): ParagraphProperties = ParagraphProperties(
         alignment = alignment ?: base.alignment,
@@ -65,5 +86,6 @@ data class ParagraphProperties(
         spaceAfter = spaceAfter ?: base.spaceAfter,
         numbering = numbering ?: base.numbering,
         outlineLevel = outlineLevel ?: base.outlineLevel,
+        tabStops = tabStops.ifEmpty { base.tabStops },
     )
 }

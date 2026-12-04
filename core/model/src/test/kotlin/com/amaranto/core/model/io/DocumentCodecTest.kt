@@ -122,11 +122,10 @@ class DocumentCodecTest {
     }
 
     @Test
-    fun unArchivoDeLaVersionUnoSigueLeyendose() {
+    fun unaVersionPosteriorALaActualSeRechaza() {
         val bytes = DocumentCodec.encode(Document())
-        // Los 4 bytes siguientes a la marca son la versión.
-        bytes[7] = 1
-        assertEquals(Document(), DocumentCodec.decode(bytes))
+        bytes[7] = 99
+        assertFailsWith<UnreadableDocumentException> { DocumentCodec.decode(bytes) }
     }
 
     @Test
@@ -188,10 +187,10 @@ class DocumentCodecTest {
     @Test
     fun avisaCuandoElModeloCambia() {
         val expected = mapOf(
-            Document::class.java to 4, Section::class.java to 4, PageSetup::class.java to 4,
+            Document::class.java to 4, Section::class.java to 4, PageSetup::class.java to 6,
             Paragraph::class.java to 6, Run::class.java to 5, Table::class.java to 3,
             TableRow::class.java to 3, TableCell::class.java to 6, Image::class.java to 8,
-            CharFormat::class.java to 9, ParagraphProperties::class.java to 9, Style::class.java to 7,
+            CharFormat::class.java to 9, ParagraphProperties::class.java to 10, Style::class.java to 7,
             StyleSheet::class.java to 3, Comment::class.java to 6, RunAnnotations::class.java to 5,
         )
         expected.forEach { (type, count) ->

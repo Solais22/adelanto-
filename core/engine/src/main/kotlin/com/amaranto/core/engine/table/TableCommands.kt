@@ -162,7 +162,34 @@ private fun insertTable(state: EditorState, args: CommandArgs): CommandResult? {
     return base.inCell(placed.document, placed.position.blockIndex - 1, 0, 0)
 }
 
+/** Un cuadro de texto es una tabla de una celda con borde y fondo: se edita igual y viaja bien a Word. */
+private fun insertTextBox(state: EditorState, @Suppress("UNUSED_PARAMETER") args: CommandArgs): CommandResult? {
+    val base = state.deleteSelection()
+    val position = base.selection.start
+    if (position.cell != null) return null
+    val section = base.document.sections[base.document.sectionIndexOf(position.blockIndex)]
+    val width = section.pageSetup.contentWidth * 3 / 4
+    val border = com.amaranto.core.model.block.Border(com.amaranto.core.model.block.BorderStyle.SINGLE, 12, 0xFF8E2A4A.toInt())
+    val cell = com.amaranto.core.model.block.TableCell(
+        borders = com.amaranto.core.model.block.CellBorders.all(border),
+        shading = 0xFFF7EEF1.toInt(),
+    )
+    val box = Table(
+        columnWidths = listOf(width),
+        rows = listOf(com.amaranto.core.model.block.TableRow(listOf(cell), minHeight = 720)),
+        alignment = com.amaranto.core.model.block.TableAlignment.CENTER,
+    )
+    val placed = base.document.placeBlock(position, box)
+    return base.inCell(placed.document, placed.position.blockIndex - 1, 0, 0)
+}
+
 internal fun tableCommands(): List<Command> = listOf(
+    command(
+        "insert.textBox",
+        "Cuadro de texto",
+        enabled = { it.selection.start.cell == null && it.selection.end.cell == null },
+        execute = ::insertTextBox,
+    ),
     command(
         "insert.table",
         "Insertar tabla",

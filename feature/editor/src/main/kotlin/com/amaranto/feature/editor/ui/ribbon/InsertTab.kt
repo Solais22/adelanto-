@@ -95,6 +95,23 @@ internal fun InsertTab(host: EditorHost) {
             )
         }
     }
+    RibbonSection("Objetos") {
+        RibbonRow {
+            val box = host.state("insert.textBox")
+            RibbonPill(
+                "Cuadro de texto",
+                onClick = { host.run("insert.textBox") },
+                enabled = box.enabled,
+                description = "Un recuadro con borde y fondo donde escribir aparte del texto",
+            )
+            RibbonPill(
+                "Nota al final",
+                onClick = { host.ui.dialog = EditorDialog.NOTE },
+                enabled = host.state("references.endnote").enabled,
+                description = "Poner un número en el texto y la nota numerada al final del documento",
+            )
+        }
+    }
     RibbonSection("Páginas") {
         RibbonRow {
             val pageBreak = host.state("insert.pageBreak")

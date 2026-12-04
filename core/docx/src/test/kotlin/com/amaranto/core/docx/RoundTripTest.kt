@@ -38,6 +38,9 @@ import com.amaranto.core.model.style.ParagraphProperties
 import com.amaranto.core.model.style.Style
 import com.amaranto.core.model.style.StyleSheet
 import com.amaranto.core.model.style.StyleType
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
+import com.amaranto.core.model.style.TabStop
 import com.amaranto.core.model.style.VerticalPosition
 import org.junit.Test
 import kotlin.test.assertContentEquals
@@ -319,5 +322,30 @@ class RoundTripTest {
         })
         assertEquals(1, Regex("ejemplo.com/a").findAll(rels).count())
         assertTrue("TargetMode=\"External\"" in rels)
+    }
+
+    @Test
+    fun lasColumnasDeLaSeccionSeConservan() {
+        val setup = PageSetup(columns = 2, columnGap = 500)
+        val document = Document(listOf(Section(listOf(Paragraph(listOf(Run("Texto")))), setup)))
+        val result = roundTrip(document)
+        assertEquals(2, result.document.sections[0].pageSetup.columns)
+        assertEquals(500, result.document.sections[0].pageSetup.columnGap)
+    }
+
+    @Test
+    fun losTabuladoresPersonalizadosSeConservan() {
+        val stops = listOf(
+            TabStop(2880),
+            TabStop(5760, TabAlign.CENTER, TabLeader.LINE),
+            TabStop(9000, TabAlign.RIGHT, TabLeader.DOTS),
+        )
+        val document = Document(
+            listOf(Section(listOf(Paragraph(listOf(Run("Total\t12\t34")), properties = ParagraphProperties(tabStops = stops))))),
+        )
+        val result = roundTrip(document)
+        val paragraph = result.document.blocks[0] as Paragraph
+        assertEquals(stops, paragraph.properties.tabStops)
+        assertEquals("Total\t12\t34", paragraph.text)
     }
 }

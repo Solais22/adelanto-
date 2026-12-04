@@ -3,6 +3,9 @@ package com.amaranto.core.docx
 import com.amaranto.core.model.review.Revision
 import com.amaranto.core.model.style.CharFormat
 import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
+import com.amaranto.core.model.style.TabStop
 import com.amaranto.core.model.style.VerticalPosition
 
 /*
@@ -72,6 +75,22 @@ internal fun XmlWriter.paragraphElements(properties: ParagraphProperties) {
         element("w:numPr") {
             element("w:ilvl", "w:val" to it.level)
             element("w:numId", "w:val" to it.numId)
+        }
+    }
+    if (properties.tabStops.isNotEmpty()) {
+        element("w:tabs") {
+            for (stop in properties.tabStops) {
+                element(
+                    "w:tab",
+                    "w:val" to stop.align.name.lowercase(),
+                    "w:leader" to when (stop.leader) {
+                        TabLeader.NONE -> null
+                        TabLeader.DOTS -> "dot"
+                        TabLeader.LINE -> "underscore"
+                    },
+                    "w:pos" to stop.position,
+                )
+            }
         }
     }
     val line = properties.lineSpacing

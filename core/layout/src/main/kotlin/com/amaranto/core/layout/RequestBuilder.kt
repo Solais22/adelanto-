@@ -104,6 +104,9 @@ internal object RequestBuilder {
             firstLineIndent = maxOf(0f, firstLine),
             otherLinesIndent = maxOf(0f, -firstLine),
             lineSpacing = spacing,
+            tabStops = properties.tabStops
+                .map { LayoutTab(LayoutUnits.fromTwips(it.position) - left, it.align, it.leader) }
+                .filter { it.position > 0f },
         )
 
         val labelPlan = if (level != null && !label.isNullOrEmpty()) {

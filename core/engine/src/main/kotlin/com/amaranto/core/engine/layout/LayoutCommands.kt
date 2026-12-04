@@ -58,7 +58,8 @@ private fun PageSetup.changedTo(
     val height = if (orientation == Orientation.PORTRAIT) size.height else size.width
     if (width - margins.start - margins.end < MinContent) return null
     if (height - margins.top - margins.bottom < MinContent) return null
-    return copy(size = size, orientation = orientation, margins = margins)
+    // Con columnas, la hoja nueva también tiene que dejar sitio a cada una.
+    return runCatching { copy(size = size, orientation = orientation, margins = margins) }.getOrNull()
 }
 
 private fun EditorState.changeSetup(change: (PageSetup) -> PageSetup?): CommandResult? {
@@ -153,6 +154,13 @@ internal fun layoutCommands(): List<Command> = listOf(
     command("layout.margins", "Márgenes") { state, args ->
         val margins = args.expect<CommandArgs.PageMargins>().margins
         state.changeSetup { it.changedTo(margins = margins) }
+    },
+    command("layout.columns", "Columnas") { state, args ->
+        val count = args.expect<CommandArgs.Number>().value
+        val setup = state.pageSetup
+        if (count !in 1..PageSetup.MaxColumns) return@command null
+        runCatching { setup.copy(columns = count) }.getOrNull()
+            ?.let { state.updateSection { section -> section.copy(pageSetup = it) } }
     },
     command("layout.pageColor", "Color de página") { state, args ->
         val color = args.expect<CommandArgs.Color>().argb

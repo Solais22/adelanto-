@@ -233,6 +233,9 @@ object DocxWriter {
                     "w:footer" to minOf(708, margins.bottom),
                     "w:gutter" to 0,
                 )
+                if (setup.columns > 1) {
+                    element("w:cols", "w:num" to setup.columns, "w:space" to setup.columnGap)
+                }
             }
         }
 

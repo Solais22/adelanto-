@@ -15,6 +15,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
+import android.text.style.ReplacementSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.TabStopSpan
 import android.text.style.UnderlineSpan
@@ -26,6 +27,8 @@ import com.amaranto.core.layout.ParagraphMeasurer
 import com.amaranto.core.layout.ParagraphRequest
 import com.amaranto.core.layout.TextStyle
 import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
 import com.amaranto.core.model.style.VerticalPosition
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -59,15 +62,32 @@ class AndroidParagraphMeasurer(
 
     override fun measure(request: ParagraphRequest): MeasuredParagraph {
         val source = request.text
-        val empty = source.isEmpty()
-        val text = SpannableString(if (empty) EmptyParagraph else source)
-
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
         paint.hinting = Paint.HINTING_OFF
         paint.color = inkColor
         paint.textSize = request.emptyStyle.size
         paint.typeface = typeface(request.emptyStyle)
 
+        val custom = request.tabStops.isNotEmpty() && source.indexOf('\t') >= 0
+        var layout = layoutOf(styledText(request, source, defaultTabs = true), paint, request)
+        if (custom) {
+            // Segunda pasada: cada tabulador se sustituye por un hueco del ancho exacto que
+            // pide su tope (izquierdo, centrado o derecho), calculado sobre la primera medida.
+            val plans = planTabs(layout, source, request)
+            if (plans.isNotEmpty()) {
+                val text = styledText(request, source, defaultTabs = false)
+                for (plan in plans) {
+                    text.setSpan(TabSpan(plan.width, plan.leader), plan.index, plan.index + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                layout = layoutOf(text, paint, request)
+            }
+        }
+        return AndroidMeasuredParagraph(source, layout, request.alignment == Alignment.JUSTIFY)
+    }
+
+    private fun styledText(request: ParagraphRequest, source: String, defaultTabs: Boolean): SpannableString {
+        val empty = source.isEmpty()
+        val text = SpannableString(if (empty) EmptyParagraph else source)
         if (empty) {
             applyStyle(text, 0, text.length, request.emptyStyle)
         } else {
@@ -78,10 +98,13 @@ class AndroidParagraphMeasurer(
                 start = end
             }
         }
-        applyParagraphSpans(text, request)
+        applyParagraphSpans(text, request, defaultTabs)
+        return text
+    }
 
+    private fun layoutOf(text: SpannableString, paint: TextPaint, request: ParagraphRequest): StaticLayout {
         val width = maxOf(1, request.width.roundToInt())
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(alignmentOf(request.alignment))
             .setIncludePad(false)
             .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
@@ -94,8 +117,47 @@ class AndroidParagraphMeasurer(
                 },
             )
             .build()
+    }
 
-        return AndroidMeasuredParagraph(source, layout, request.alignment == Alignment.JUSTIFY)
+    /** El hueco que ocupa un tabulador y el relleno que lleva. */
+    private class TabPlan(val index: Int, val width: Int, val leader: TabLeader)
+
+    private fun planTabs(layout: StaticLayout, source: String, request: ParagraphRequest): List<TabPlan> {
+        val plans = ArrayList<TabPlan>()
+        var shift = 0f
+        var index = source.indexOf('\t')
+        while (index >= 0) {
+            val line = layout.getLineForOffset(index)
+            val from = layout.getPrimaryHorizontal(index)
+            val naturalWidth = layout.getPrimaryHorizontal(index + 1) - from
+            val sameLine = layout.getLineForOffset(index + 1) == line
+            val x = from + shift
+            val stop = request.tabStops.firstOrNull { it.position > x + 0.5f }
+            if (stop != null && sameLine) {
+                // El texto que sigue al tabulador llega hasta el siguiente tabulador o fin de línea.
+                var end = source.indexOf('\t', index + 1).let { if (it < 0) source.length else it }
+                end = minOf(end, layout.getLineEnd(line))
+                if (end > 0 && source[end - 1] == '\n') end--
+                val segment = if (end > index + 1) {
+                    layout.getPrimaryHorizontal(end) - layout.getPrimaryHorizontal(index + 1)
+                } else {
+                    0f
+                }
+                val room = when (stop.align) {
+                    TabAlign.LEFT -> stop.position - x
+                    TabAlign.CENTER -> stop.position - x - segment / 2
+                    TabAlign.RIGHT -> stop.position - x - segment
+                }
+                val width = maxOf(1f, room).roundToInt()
+                plans.add(TabPlan(index, width, stop.leader))
+                shift += width - naturalWidth
+            } else {
+                // Sin tope personalizado se sigue la rejilla normal, ya aplicada en la primera pasada.
+                plans.add(TabPlan(index, maxOf(1f, naturalWidth).roundToInt(), TabLeader.NONE))
+            }
+            index = source.indexOf('\t', index + 1)
+        }
+        return plans
     }
 
     private fun applyStyle(text: SpannableString, start: Int, end: Int, style: TextStyle) {
@@ -112,14 +174,14 @@ class AndroidParagraphMeasurer(
         style.highlight?.let { add(BackgroundColorSpan(it)) }
     }
 
-    private fun applyParagraphSpans(text: SpannableString, request: ParagraphRequest) {
+    private fun applyParagraphSpans(text: SpannableString, request: ParagraphRequest, defaultTabs: Boolean) {
         fun add(span: Any) = text.setSpan(span, 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 
         val first = request.firstLineIndent.roundToInt()
         val rest = request.otherLinesIndent.roundToInt()
         if (first != 0 || rest != 0) add(LeadingMarginSpan.Standard(first, rest))
         if (request.lineSpacing != 1f) add(SpacingSpan(request.lineSpacing))
-        if (text.indexOf('\t') >= 0 && request.tabInterval >= 1f) {
+        if (defaultTabs && text.indexOf('\t') >= 0 && request.tabInterval >= 1f) {
             var stop = request.tabInterval
             while (stop < request.width) {
                 add(TabStopSpan.Standard(stop.roundToInt()))
@@ -169,6 +231,51 @@ class AndroidParagraphMeasurer(
             Typeface.BOLD_ITALIC -> if (carlito) R.font.carlito_bold_italic else R.font.arimo_bold_italic
             else -> if (carlito) R.font.carlito_regular else R.font.arimo_regular
         }
+    }
+}
+
+/**
+ * Sustituye un carácter de tabulación por un hueco de ancho fijo y, si se pide, lo rellena con
+ * puntos o con una línea hasta el texto siguiente.
+ */
+private class TabSpan(private val width: Int, private val leader: TabLeader) : ReplacementSpan() {
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int = width
+
+    override fun draw(
+        canvas: Canvas,
+        text: CharSequence?,
+        start: Int,
+        end: Int,
+        x: Float,
+        top: Int,
+        y: Int,
+        bottom: Int,
+        paint: Paint,
+    ) {
+        when (leader) {
+            TabLeader.NONE -> Unit
+            TabLeader.DOTS -> {
+                val step = paint.textSize * DotStep
+                val dot = paint.measureText(".")
+                var at = x + step / 2
+                while (at + dot <= x + width) {
+                    canvas.drawText(".", at, y.toFloat(), paint)
+                    at += step
+                }
+            }
+            TabLeader.LINE -> {
+                val saved = paint.strokeWidth
+                paint.strokeWidth = maxOf(1f, paint.textSize / LineThickness)
+                canvas.drawLine(x, y + paint.textSize * LineDrop, x + width, y + paint.textSize * LineDrop, paint)
+                paint.strokeWidth = saved
+            }
+        }
+    }
+
+    private companion object {
+        const val DotStep = 0.33f
+        const val LineThickness = 18f
+        const val LineDrop = 0.08f
     }
 }
 

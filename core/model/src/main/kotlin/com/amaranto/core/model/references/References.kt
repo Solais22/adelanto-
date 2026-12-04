@@ -15,6 +15,8 @@ object References {
     const val TOC_TITLE = "TOCHeading"
     const val CAPTION = "Caption"
     const val TOC_LEVELS = 3
+    const val NOTES_TITLE = "NoteHeading"
+    const val NOTE = "Note"
 
     /** Sangría por nivel del índice, en twips. */
     private const val TOC_INDENT = 360
@@ -54,6 +56,20 @@ object References {
                 id = CAPTION, name = "Leyenda", basedOn = StyleSheet.NORMAL, nextStyleId = StyleSheet.NORMAL,
                 charFormat = CharFormat(italic = true, fontSizeHalfPoints = 18, color = 0xFF5A5A6E.toInt()),
                 paragraphProperties = ParagraphProperties(spaceBefore = 40, spaceAfter = 200),
+            ),
+        )
+        ensure(
+            Style(
+                id = NOTES_TITLE, name = "Título de notas", basedOn = StyleSheet.NORMAL, nextStyleId = NOTE,
+                charFormat = CharFormat(bold = true, fontSizeHalfPoints = 24),
+                paragraphProperties = ParagraphProperties(spaceBefore = 360, spaceAfter = 80),
+            ),
+        )
+        ensure(
+            Style(
+                id = NOTE, name = "Nota", basedOn = StyleSheet.NORMAL, nextStyleId = NOTE,
+                charFormat = CharFormat(fontSizeHalfPoints = 18),
+                paragraphProperties = ParagraphProperties(spaceAfter = 40),
             ),
         )
         return if (sheet === document.styles) document else document.copy(styles = sheet)
@@ -144,5 +160,23 @@ object References {
         )
         val inserted = base.replaceBlocks(at, at, listOf(caption))
         return renumberCaptions(inserted) to at
+    }
+
+    /** Cuántas notas al final tiene el documento. */
+    fun noteCount(document: Document): Int =
+        document.blocks.count { it is Paragraph && it.styleId == NOTE }
+
+    /**
+     * Añade al final del documento la nota [text] con el número que le toca y devuelve el
+     * documento y ese número. La marca en el texto la pone quien llama.
+     */
+    fun appendNote(document: Document, text: String): Pair<Document, Int> {
+        val base = withStyles(document)
+        val number = noteCount(base) + 1
+        val hasTitle = base.blocks.any { it is Paragraph && it.styleId == NOTES_TITLE }
+        val added = ArrayList<Paragraph>(2)
+        if (!hasTitle) added.add(Paragraph(listOf(Run("Notas")), styleId = NOTES_TITLE))
+        added.add(Paragraph(listOf(Run("$number. ${text.trim()}")), styleId = NOTE))
+        return base.replaceBlocks(base.blockCount, base.blockCount, added) to number
     }
 }

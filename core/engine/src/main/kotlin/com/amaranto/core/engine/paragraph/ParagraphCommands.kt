@@ -11,6 +11,7 @@ import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.edit.replaceParagraph
 import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.TabStop
 
 internal fun EditorState.effective(paragraph: Paragraph): ParagraphProperties =
     document.styles.resolveParagraphProperties(paragraph.properties, paragraph.styleId)
@@ -121,7 +122,32 @@ private val specialIndent: Command = command(
     state.updateParagraphs { state.withSpecialIndent(it, kind) }
 }
 
-internal fun paragraphCommands(): List<Command> = listOf(
+/** Los tabuladores personalizados del primer párrafo seleccionado (incluidos los del estilo). */
+val EditorState.tabStops: List<TabStop>
+    get() = paragraphTargets().firstOrNull()?.let { effective(it.paragraph).tabStops }.orEmpty()
+
+private fun EditorState.withTabStops(change: (List<TabStop>) -> List<TabStop>): CommandResult =
+    updateParagraphs { paragraph ->
+        val stops = change(effective(paragraph).tabStops).sortedBy { it.position }.take(TabStop.MaxStops)
+        paragraph.copy(properties = paragraph.properties.copy(tabStops = stops))
+    }
+
+private val tabStopCommands: List<Command> = listOf(
+    command("para.tabStop", "Añadir tabulador") { state, args ->
+        val stop = args.expect<CommandArgs.TabChoice>().stop
+        state.withTabStops { stops -> stops.filterNot { it.position == stop.position } + stop }
+    },
+    command("para.tabStopRemove", "Quitar tabulador") { state, args ->
+        val position = args.expect<CommandArgs.Number>().value
+        state.withTabStops { stops -> stops.filterNot { it.position == position } }
+    },
+    command("para.tabStopsClear", "Quitar todos los tabuladores") { state, _ ->
+        // Un párrafo sin tabuladores propios hereda los del estilo, así que solo se vacían los propios.
+        state.updateParagraphs { it.copy(properties = it.properties.copy(tabStops = emptyList())) }
+    },
+)
+
+internal fun paragraphCommands(): List<Command> = tabStopCommands + listOf(
     alignment("para.alignLeft", "Alinear a la izquierda", "Ctrl+L", Alignment.START),
     alignment("para.alignCenter", "Centrar", "Ctrl+E", Alignment.CENTER),
     alignment("para.alignRight", "Alinear a la derecha", "Ctrl+R", Alignment.END),

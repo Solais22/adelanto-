@@ -29,6 +29,10 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.layout.footerText
 import com.amaranto.core.engine.layout.headerText
 import com.amaranto.core.engine.layout.pageSetup
+import com.amaranto.core.engine.paragraph.tabStops
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
+import com.amaranto.core.model.style.TabStop
 import com.amaranto.core.model.Heading
 import com.amaranto.core.model.Outline
 import com.amaranto.core.model.page.Margins
@@ -140,6 +144,98 @@ fun LinkSheet(host: EditorHost) {
         GlassTextField(address, "ejemplo.com", onImeAction = ::submit, keyboardType = KeyboardType.Uri)
         message?.let { SheetNote(it) }
         SheetAction(AmarantoIcons.Check, "Poner enlace", ::submit)
+    }
+}
+
+/** Escribir el texto de una nota al final para el punto donde está el cursor. */
+@Composable
+fun NoteSheet(host: EditorHost) {
+    val ui = host.ui
+    val dismiss = { ui.dialog = null }
+    GlassSheet(
+        visible = ui.dialog == EditorDialog.NOTE,
+        title = "Nota al final",
+        onDismiss = dismiss,
+    ) {
+        val note = remember { TextFieldState() }
+        var message by remember { mutableStateOf<String?>(null) }
+        fun submit() {
+            if (host.run("references.endnote", CommandArgs.Text(note.text.toString()))) {
+                note.edit { replace(0, length, "") }
+                dismiss()
+            } else {
+                message = "Escribe el texto de la nota."
+            }
+        }
+        SheetNote("Se pone un número en el cursor y la nota aparece al final del documento.")
+        GlassTextField(note, "Texto de la nota", onImeAction = ::submit)
+        message?.let { SheetNote(it) }
+        SheetAction(AmarantoIcons.Check, "Insertar nota", ::submit)
+    }
+}
+
+/** Tabuladores del párrafo: lista de los que hay, quitarlos y añadir uno con su alineación y relleno. */
+@Composable
+fun TabStopsSheet(host: EditorHost) {
+    val ui = host.ui
+    val dismiss = { ui.dialog = null }
+    GlassSheet(
+        visible = ui.dialog == EditorDialog.TABS,
+        title = "Tabuladores",
+        onDismiss = dismiss,
+    ) {
+        val stops = host.observe { state.tabStops }
+        val position = remember { TextFieldState() }
+        var align by remember { mutableStateOf(TabAlign.LEFT) }
+        var leader by remember { mutableStateOf(TabLeader.NONE) }
+        var message by remember { mutableStateOf<String?>(null) }
+        if (stops.isEmpty()) {
+            SheetNote("Este párrafo no tiene tabuladores propios.")
+        } else {
+            stops.forEach { stop ->
+                val alignName = when (stop.align) {
+                    TabAlign.LEFT -> "izquierda"
+                    TabAlign.CENTER -> "centro"
+                    TabAlign.RIGHT -> "derecha"
+                }
+                val leaderName = when (stop.leader) {
+                    TabLeader.NONE -> ""
+                    TabLeader.DOTS -> ", con puntos"
+                    TabLeader.LINE -> ", con línea"
+                }
+                SheetAction(
+                    AmarantoIcons.Trash,
+                    "Quitar el de ${Measures.cmText(stop.position)} cm ($alignName$leaderName)",
+                    onClick = { host.run("para.tabStopRemove", CommandArgs.Number(stop.position)) },
+                )
+            }
+        }
+        SheetNote("Posición desde el margen izquierdo, en centímetros")
+        GlassTextField(position, "5", imeAction = ImeAction.Done, keyboardType = KeyboardType.Decimal)
+        SheetNote("Alineación")
+        Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S)) {
+            listOf(TabAlign.LEFT to "Izquierda", TabAlign.CENTER to "Centro", TabAlign.RIGHT to "Derecha").forEach { (value, label) ->
+                SheetAction(AmarantoIcons.Check, label, onClick = { align = value }, modifier = Modifier.weight(1f), selected = align == value)
+            }
+        }
+        SheetNote("Relleno")
+        Row(horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S)) {
+            listOf(TabLeader.NONE to "Ninguno", TabLeader.DOTS to "Puntos", TabLeader.LINE to "Línea").forEach { (value, label) ->
+                SheetAction(AmarantoIcons.Check, label, onClick = { leader = value }, modifier = Modifier.weight(1f), selected = leader == value)
+            }
+        }
+        message?.let { SheetNote(it) }
+        SheetAction(AmarantoIcons.Check, "Añadir tabulador", onClick = {
+            val twips = Measures.parseCm(position.text.toString())
+            if (twips == null || twips !in 1..TabStop.MaxPosition) {
+                message = BadNumber
+            } else {
+                message = null
+                host.run("para.tabStop", CommandArgs.TabChoice(TabStop(twips, align, leader)))
+                position.edit { replace(0, length, "") }
+            }
+        })
+        SheetAction(AmarantoIcons.Trash, "Quitar todos", onClick = { host.run("para.tabStopsClear") })
     }
 }
 

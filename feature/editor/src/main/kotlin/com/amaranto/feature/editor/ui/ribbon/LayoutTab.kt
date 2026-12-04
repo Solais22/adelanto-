@@ -63,6 +63,7 @@ internal fun LayoutTab(host: EditorHost) {
             )
         }
     }
+    ColumnsSection(host)
     PaperSection(host)
     RibbonSection("Saltos") {
         RibbonRow {
@@ -165,6 +166,23 @@ private fun IndentSection(host: EditorHost) {
                 onLess = { change("para.indentEnd", end, -1) },
                 onMore = { change("para.indentEnd", end, 1) },
             )
+        }
+    }
+}
+
+@Composable
+private fun ColumnsSection(host: EditorHost) {
+    val columns = host.observe { state.pageSetup.columns }
+    RibbonSection("Columnas") {
+        RibbonRow {
+            for (count in 1..3) {
+                RibbonPill(
+                    if (count == 1) "Una columna" else "$count columnas",
+                    onClick = { if (!host.run("layout.columns", CommandArgs.Number(count))) host.ui.notify("Las columnas no caben en esta hoja") },
+                    selected = columns == count,
+                    description = "El texto de esta sección se reparte en $count columna(s)",
+                )
+            }
         }
     }
 }

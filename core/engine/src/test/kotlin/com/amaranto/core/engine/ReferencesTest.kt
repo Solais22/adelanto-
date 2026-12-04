@@ -103,4 +103,35 @@ class ReferencesTest {
         assertNotNull(editor.document.styles[References.TOC_TITLE])
         assertEquals(editor.document.styles, References.withStyles(editor.document).styles)
     }
+
+    @Test
+    fun `una nota al final pone la marca en el texto y la nota numerada al final`() {
+        val editor = editor("Hola mundo", "otro")
+        editor.select(0, 4)
+        assertTrue(editor.run("references.endnote", "Fuente uno"))
+        editor.select(1, 4)
+        assertTrue(editor.run("references.endnote", "Fuente dos"))
+        assertEquals(listOf("Hola1 mundo", "otro2", "Notas", "1. Fuente uno", "2. Fuente dos"), editor.texts)
+        assertEquals("Note", editor.paragraph(4).styleId)
+        assertEquals(1, editor.cursor.blockIndex)
+    }
+
+    @Test
+    fun `una nota vacia se rechaza`() {
+        val editor = editor("Hola")
+        assertFalse(editor.run("references.endnote", "  "))
+        assertEquals(listOf("Hola"), editor.texts)
+    }
+
+    @Test
+    fun `el cuadro de texto es una tabla de una celda con borde y el cursor dentro`() {
+        val editor = editor("Hola")
+        editor.select(0, 4)
+        assertTrue(editor.execute("insert.textBox"))
+        val box = editor.state.document.blocks.filterIsInstance<com.amaranto.core.model.block.Table>().single()
+        assertEquals(1, box.rows.size)
+        assertEquals(1, box.columnCount)
+        assertNotNull(box.rows[0].cells[0].shading)
+        assertNotNull(editor.cursor.cell)
+    }
 }

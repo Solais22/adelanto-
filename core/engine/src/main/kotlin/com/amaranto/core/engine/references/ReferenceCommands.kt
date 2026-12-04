@@ -7,6 +7,9 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.CommandResult
 import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.command.expect
+import com.amaranto.core.model.edit.insertText
+import com.amaranto.core.model.style.CharFormat
+import com.amaranto.core.model.style.VerticalPosition
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
 import com.amaranto.core.model.position.DocPosition
@@ -21,6 +24,21 @@ internal fun referenceCommands(): List<Command> = listOf(
     },
     command("references.updateToc", "Actualizar índice", enabled = { it.hasToc() }) { state, _ ->
         References.updateToc(state.document)?.let { CommandResult(state.copy(document = it, typingFormat = null)) }
+    },
+    command("references.endnote", "Insertar nota al final") { state, args ->
+        val text = args.expect<CommandArgs.Text>().value.trim()
+        if (text.isEmpty()) return@command null
+        val base = state.deleteSelection()
+        val position = base.selection.start
+        // Primero se añade la nota al final: así los índices de bloque del cursor no cambian.
+        val (withNote, number) = References.appendNote(base.document, text)
+        val marker = withNote.insertText(
+            position,
+            number.toString(),
+            (base.caretFormat()?.format ?: CharFormat()).copy(verticalPosition = VerticalPosition.SUPERSCRIPT),
+            base.caretFormat()?.styleId,
+        )
+        CommandResult(base.copy(document = marker.document, selection = Selection(marker.position), typingFormat = null))
     },
     command("references.caption", "Insertar leyenda") { state, args ->
         val label = args.expect<CommandArgs.Text>().value

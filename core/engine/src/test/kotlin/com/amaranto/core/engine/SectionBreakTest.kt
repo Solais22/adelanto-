@@ -52,4 +52,19 @@ class SectionBreakTest {
         assertEquals(1, editor.document.sections.size)
         assertEquals(listOf("Uno"), editor.texts)
     }
+
+    @Test
+    fun `las columnas se ponen por seccion y se rechazan valores fuera de rango`() {
+        val editor = editor("Uno", "Dos")
+        editor.select(1, 0)
+        editor.execute("layout.sectionBreak")
+        editor.run("layout.columns", 2)
+        assertEquals(2, editor.state.pageSetup.columns)
+        editor.select(0, 0)
+        assertEquals(1, editor.state.pageSetup.columns)
+        editor.select(2, 0)
+        assertEquals(2, editor.state.pageSetup.columns)
+        assertFalse(editor.run("layout.columns", 4))
+        assertEquals(2, editor.state.pageSetup.columns)
+    }
 }

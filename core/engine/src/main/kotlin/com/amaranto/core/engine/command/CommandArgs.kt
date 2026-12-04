@@ -17,6 +17,7 @@ import com.amaranto.core.model.position.DocRange
 import com.amaranto.core.model.position.Selection
 import com.amaranto.core.model.search.SearchOptions
 import com.amaranto.core.model.style.Style
+import com.amaranto.core.model.style.TabStop
 
 /** Argumentos de un comando. Son datos puros para poder grabarlos como macros. */
 sealed interface CommandArgs {
@@ -49,6 +50,7 @@ sealed interface CommandArgs {
     data class ImageAlign(val alignment: Alignment) : CommandArgs
 
     data class TableAlign(val alignment: TableAlignment) : CommandArgs
+    data class TabChoice(val stop: TabStop) : CommandArgs
     data class Page(val setup: PageSetup) : CommandArgs
     data class PageMargins(val margins: Margins) : CommandArgs
     data class StyleDefinition(val style: Style) : CommandArgs

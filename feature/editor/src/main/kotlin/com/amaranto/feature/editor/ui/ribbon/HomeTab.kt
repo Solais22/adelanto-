@@ -12,10 +12,12 @@ import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.input.EditorSession
 import com.amaranto.core.engine.paragraph.SpecialIndent
+import com.amaranto.core.engine.paragraph.tabStops
 import com.amaranto.core.model.style.FontSizes
 import com.amaranto.core.model.style.StyleType
 import com.amaranto.feature.editor.ui.BarButton
 import com.amaranto.feature.editor.ui.CommandButton
+import com.amaranto.feature.editor.ui.EditorDialog
 import com.amaranto.feature.editor.ui.EditorHost
 import kotlin.math.roundToInt
 
@@ -71,6 +73,7 @@ internal fun HomeTab(host: EditorHost) {
     LineSpacingSection(host)
     SpacingSection(host)
     SpecialIndentSection(host)
+    TabsSection(host)
     RibbonRow {
         ActionPill(host, "format.copy", "Copiar formato")
         ActionPill(host, "format.paste", "Pegar formato")
@@ -290,6 +293,25 @@ private fun SpecialIndentSection(host: EditorHost) {
                     enabled = state.enabled,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TabsSection(host: EditorHost) {
+    val count = host.observe { state.tabStops.size }
+    RibbonSection("Tabuladores") {
+        RibbonRow {
+            RibbonPill(
+                "Insertar tabulador",
+                onClick = { host.run("edit.insertText", CommandArgs.Text("\t")) },
+                description = "Escribe un tabulador en el cursor",
+            )
+            RibbonPill(
+                if (count == 0) "Tabuladores…" else "Tabuladores ($count)…",
+                onClick = { host.ui.dialog = EditorDialog.TABS },
+                description = "Elige dónde se detienen los tabuladores del párrafo",
+            )
         }
     }
 }

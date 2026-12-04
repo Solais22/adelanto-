@@ -3,6 +3,9 @@ package com.amaranto.core.docx
 import com.amaranto.core.model.style.CharFormat
 import com.amaranto.core.model.style.NumberingRef
 import com.amaranto.core.model.style.ParagraphProperties
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
+import com.amaranto.core.model.style.TabStop
 import com.amaranto.core.model.style.VerticalPosition
 
 /** Fuentes del tema del documento: "Cuerpo" y "Encabezados" en Word. */
@@ -57,7 +60,7 @@ internal class PropertyReader(private val theme: ThemeFonts, private val losses:
 
     fun paragraphProperties(properties: XmlNode?): ParagraphProperties {
         if (properties == null) return ParagraphProperties()
-        if (properties.child("w:tabs") != null || properties.child("w:pBdr") != null ||
+        if (properties.child("w:pBdr") != null ||
             Ooxml.color(properties.child("w:shd")?.get("w:fill")) != null
         ) {
             losses.add(Loss.FORMATTING)
@@ -81,7 +84,29 @@ internal class PropertyReader(private val theme: ThemeFonts, private val losses:
             spaceAfter = Ooxml.twips(spacing?.get("w:after"))?.coerceIn(0, MaxTwips),
             numbering = numbering(properties.child("w:numPr")),
             outlineLevel = properties.value("w:outlineLvl")?.toIntOrNull()?.takeIf { it in 0..8 },
+            tabStops = tabStops(properties.child("w:tabs")),
         )
+    }
+
+    /** Tabuladores izquierdo, centrado y derecho; los decimales y de barra se leen como izquierdos. */
+    private fun tabStops(tabs: XmlNode?): List<TabStop> {
+        val stops = tabs?.children.orEmpty().filter { it.name == "w:tab" }.mapNotNull { tab ->
+            val position = Ooxml.twips(tab["w:pos"])?.takeIf { it in 1..TabStop.MaxPosition } ?: return@mapNotNull null
+            val kind = tab["w:val"]
+            if (kind == "clear" || kind == "bar") return@mapNotNull null
+            val align = when (kind) {
+                "center" -> TabAlign.CENTER
+                "right", "end" -> TabAlign.RIGHT
+                else -> TabAlign.LEFT
+            }
+            val leader = when (tab["w:leader"]) {
+                "dot", "middleDot" -> TabLeader.DOTS
+                "underscore", "hyphen", "heavy" -> TabLeader.LINE
+                else -> TabLeader.NONE
+            }
+            TabStop(position, align, leader)
+        }
+        return stops.sortedBy { it.position }.distinctBy { it.position }.take(TabStop.MaxStops)
     }
 
     private fun within(twips: Int?): Int? = twips?.coerceIn(-MaxTwips, MaxTwips)

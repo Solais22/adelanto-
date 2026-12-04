@@ -142,11 +142,19 @@ object DocxReader {
 
         val (top, bottom) = fit(margin("top"), margin("bottom"), height)
         val (start, end) = fit(margin("left", "start"), margin("right", "end"), width)
+        val contentWidth = width - start - end
+        val cols = settings?.child("w:cols")
+        val count = (cols?.get("w:num")?.toIntOrNull() ?: 1).coerceIn(1, PageSetup.MaxColumns)
+        val gap = (Ooxml.twips(cols?.get("w:space")) ?: PageSetup.DefaultColumnGap).coerceAtLeast(0)
+            .coerceAtMost((contentWidth - PageSetup.MinColumnWidth * count) / maxOf(1, count - 1))
+            .coerceAtLeast(0)
         return PageSetup(
             size = if (landscape) PageSize(height, width) else PageSize(width, height),
             orientation = if (landscape) Orientation.LANDSCAPE else Orientation.PORTRAIT,
             margins = Margins(top, bottom, start, end),
             color = color,
+            columns = if (count > 1 && contentWidth - gap * (count - 1) >= PageSetup.MinColumnWidth * count) count else 1,
+            columnGap = gap,
         )
     }
 

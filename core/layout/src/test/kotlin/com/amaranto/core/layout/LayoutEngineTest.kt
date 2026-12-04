@@ -332,4 +332,31 @@ class LayoutEngineTest {
         assertTrue("titulo" !in onFirst, "el título pasa a la página siguiente junto a su texto")
         assertTrue("titulo" in layout.pages[1].fragments.filterIsInstance<TextFragment>().map { it.text })
     }
+
+    @Test
+    fun `con columnas el texto llena una columna y pasa a la siguiente antes de cambiar de pagina`() {
+        // Columnas de 180 unidades (9 caracteres) y 2 líneas de alto; la segunda empieza en x = 260.
+        val setup = smallPage.copy(columns = 2, columnGap = 200)
+        val layout = layoutOf(documentOf(p("uno"), p("dos"), p("tres"), p("cuatro"), p("cinco"), setup = setup))
+        assertEquals(2, layout.pages.size)
+        val first = layout.pages[0].fragments.filterIsInstance<TextFragment>()
+        assertEquals(listOf(40f, 40f, 260f, 260f), first.map { it.x })
+        assertEquals(listOf(40f, 80f, 40f, 80f), first.map { it.bounds.top })
+        val second = layout.pages[1].fragments.filterIsInstance<TextFragment>().single()
+        assertEquals(40f, second.x)
+    }
+
+    @Test
+    fun `un salto de pagina con columnas pasa a la pagina siguiente y no a la otra columna`() {
+        val setup = smallPage.copy(columns = 2, columnGap = 200)
+        val layout = layoutOf(documentOf(p("uno"), PageBreak, p("dos"), setup = setup))
+        assertEquals(2, layout.pages.size)
+        assertEquals(40f, (layout.pages[1].fragments.filterIsInstance<TextFragment>().single()).x)
+    }
+
+    @Test
+    fun `las columnas no caben si la hoja es demasiado estrecha`() {
+        val error = runCatching { smallPage.copy(columns = 3, columnGap = 500) }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+    }
 }

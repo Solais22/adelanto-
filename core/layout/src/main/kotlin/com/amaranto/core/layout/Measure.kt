@@ -1,6 +1,8 @@
 package com.amaranto.core.layout
 
 import com.amaranto.core.model.style.Alignment
+import com.amaranto.core.model.style.TabAlign
+import com.amaranto.core.model.style.TabLeader
 import com.amaranto.core.model.style.VerticalPosition
 
 /** Formato de un tramo ya resuelto: ningún valor queda por heredar. Tamaños en unidades. */
@@ -19,6 +21,9 @@ data class TextStyle(
 
 data class StyledRun(val text: String, val style: TextStyle)
 
+/** Un tabulador personalizado ya en unidades de maquetación. */
+data class LayoutTab(val position: Float, val align: TabAlign, val leader: TabLeader)
+
 /**
  * Todo lo que influye en la forma de un párrafo. Es la clave de la caché: dos peticiones
  * iguales producen la misma maquetación.
@@ -36,6 +41,8 @@ data class ParagraphRequest(
     val lineSpacing: Float = 1f,
     /** Distancia entre tabuladores. */
     val tabInterval: Float = DefaultTabInterval,
+    /** Tabuladores personalizados, ordenados, medidos desde el borde izquierdo del párrafo. */
+    val tabStops: List<LayoutTab> = emptyList(),
 ) {
     val text: String get() = runs.joinToString("") { it.text }
 
