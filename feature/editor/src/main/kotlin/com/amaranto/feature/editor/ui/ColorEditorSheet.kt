@@ -29,7 +29,6 @@ import com.amaranto.core.designsystem.components.GlassSheet
 import com.amaranto.core.designsystem.components.GlassSlider
 import com.amaranto.core.designsystem.components.GlassTextField
 import com.amaranto.core.designsystem.components.SheetAction
-import com.amaranto.core.designsystem.components.SheetNote
 import com.amaranto.core.designsystem.icons.AmarantoIcons
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.tokens.GlassTokens

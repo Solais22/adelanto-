@@ -44,7 +44,7 @@ private const val BadNumber = "Escribe números en centímetros, por ejemplo 2,5
 
 /** Texto pequeño dentro de una ventana: rótulos y avisos. */
 @Composable
-private fun SheetNote(text: String, modifier: Modifier = Modifier) {
+internal fun SheetNote(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
