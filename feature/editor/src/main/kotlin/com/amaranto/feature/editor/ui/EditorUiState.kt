@@ -28,6 +28,9 @@ class EditorUiState {
     /** Abre la galería para elegir una imagen; la pantalla lo conecta con el selector. */
     var pickImage: () -> Unit = {}
 
+    /** Inserta una forma con el color dado; la pantalla lo conecta con el modelo. */
+    var insertShape: (com.amaranto.feature.editor.media.ShapeKind, Int) -> Unit = { _, _ -> }
+
     var findVisible by mutableStateOf(false)
         private set
 

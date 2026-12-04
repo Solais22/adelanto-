@@ -30,6 +30,8 @@ import com.amaranto.core.model.block.Image
 import com.amaranto.feature.editor.export.PdfExporter
 import com.amaranto.feature.editor.media.ImageStore
 import com.amaranto.feature.editor.media.PixelSize
+import com.amaranto.feature.editor.media.ShapeKind
+import com.amaranto.feature.editor.media.ShapePicture
 import com.amaranto.feature.editor.export.PdfNames
 import java.io.File
 import com.amaranto.feature.editor.text.AndroidParagraphMeasurer
@@ -223,6 +225,24 @@ class EditorViewModel @Inject constructor(
                 error.message ?: "No se pudo insertar la imagen"
             }
             if (notice != null) exportNotice = notice
+        }
+    }
+
+    /** Inserta una forma ([kind] con el color [argb]) en el cursor, como una imagen del documento. */
+    fun insertShape(kind: ShapeKind, argb: Int) {
+        viewModelScope.launch {
+            if (loadState != LoadState.READY) {
+                exportNotice = "El documento todavía se está preparando"
+                return@launch
+            }
+            val bytes = withContext(Dispatchers.Default) { ShapePicture.render(kind, argb) }
+            val id = "forma-" + java.util.UUID.randomUUID().toString().take(12)
+            documents.addMedia(documentId, id, bytes)
+            images.put(id, bytes)
+            val pixels = ShapePicture.sizeOf(kind)
+            // Una forma nace de unos 7 cm de ancho: la mitad de los píxeles al tamaño de pantalla.
+            val image = Image(id, pixels.width * TwipsPerPixel / 2, pixels.height * TwipsPerPixel / 2, altText = kind.label)
+            session.execute("insert.image", CommandArgs.Picture(image))
         }
     }
 

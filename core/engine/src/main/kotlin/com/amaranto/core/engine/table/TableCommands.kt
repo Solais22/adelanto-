@@ -162,6 +162,22 @@ private fun insertTable(state: EditorState, args: CommandArgs): CommandResult? {
     return base.inCell(placed.document, placed.position.blockIndex - 1, 0, 0)
 }
 
+/** Estilos listos del cuadro de texto: borde de los cuatro lados (o solo del inicio) y fondo. */
+private fun textBoxCell(preset: String, content: List<com.amaranto.core.model.block.Block>): com.amaranto.core.model.block.TableCell? {
+    val none = com.amaranto.core.model.block.Border(com.amaranto.core.model.block.BorderStyle.NONE)
+    fun line(width: Int, color: Int) =
+        com.amaranto.core.model.block.Border(com.amaranto.core.model.block.BorderStyle.SINGLE, width, color)
+    val (borders, fill) = when (preset) {
+        "frame" -> com.amaranto.core.model.block.CellBorders.all(line(12, 0xFF8E2A4A.toInt())) to 0xFFF7EEF1.toInt()
+        "plain" -> com.amaranto.core.model.block.CellBorders.all(none) to null
+        "note" -> com.amaranto.core.model.block.CellBorders.all(line(8, 0xFFE0B100.toInt())) to 0xFFFFF6CC.toInt()
+        "quote" -> com.amaranto.core.model.block.CellBorders(none, none, line(24, 0xFF8E2A4A.toInt()), none) to 0xFFF3F3F3.toInt()
+        "highlight" -> com.amaranto.core.model.block.CellBorders.all(line(8, 0xFF8E2A4A.toInt())) to 0xFFEBD2DA.toInt()
+        else -> return null
+    }
+    return com.amaranto.core.model.block.TableCell(blocks = content, borders = borders, shading = fill)
+}
+
 /** Un cuadro de texto es una tabla de una celda con borde y fondo: se edita igual y viaja bien a Word. */
 private fun insertTextBox(state: EditorState, @Suppress("UNUSED_PARAMETER") args: CommandArgs): CommandResult? {
     val base = state.deleteSelection()
@@ -169,21 +185,52 @@ private fun insertTextBox(state: EditorState, @Suppress("UNUSED_PARAMETER") args
     if (position.cell != null) return null
     val section = base.document.sections[base.document.sectionIndexOf(position.blockIndex)]
     val width = section.pageSetup.contentWidth * 3 / 4
-    val border = com.amaranto.core.model.block.Border(com.amaranto.core.model.block.BorderStyle.SINGLE, 12, 0xFF8E2A4A.toInt())
-    val cell = com.amaranto.core.model.block.TableCell(
-        borders = com.amaranto.core.model.block.CellBorders.all(border),
-        shading = 0xFFF7EEF1.toInt(),
-    )
     val box = Table(
         columnWidths = listOf(width),
-        rows = listOf(com.amaranto.core.model.block.TableRow(listOf(cell), minHeight = 720)),
+        rows = listOf(com.amaranto.core.model.block.TableRow(listOf(textBoxCell("frame", listOf(Paragraph()))!!), minHeight = 720)),
         alignment = com.amaranto.core.model.block.TableAlignment.CENTER,
     )
     val placed = base.document.placeBlock(position, box)
     return base.inCell(placed.document, placed.position.blockIndex - 1, 0, 0)
 }
 
-internal fun tableCommands(): List<Command> = listOf(
+/** Un cuadro de texto es una tabla de una sola celda. */
+private val Table.isTextBox: Boolean get() = columnCount == 1 && rows.size == 1
+
+private fun textBoxCommand(
+    id: String,
+    title: String,
+    execute: (EditorState, TableContext, Table, CommandArgs) -> CommandResult?,
+): Command = tableCommand(id, title, enabled = { it.table.isTextBox }) { state, context, args ->
+    execute(state, context, context.table, args)
+}
+
+private fun textBoxCommands(): List<Command> = listOf(
+    textBoxCommand("box.preset", "Estilo del cuadro de texto") { state, context, table, args ->
+        val cell = table.rows[0].cells[0]
+        val styled = textBoxCell(args.expect<CommandArgs.Text>().value, cell.blocks) ?: return@textBoxCommand null
+        state.reshaped(context, table.copy(rows = listOf(table.rows[0].copy(cells = listOf(styled)))))
+    },
+    textBoxCommand("box.borderStyle", "Tipo de borde del cuadro") { state, context, table, args ->
+        val style = runCatching {
+            com.amaranto.core.model.block.BorderStyle.valueOf(args.expect<CommandArgs.Text>().value)
+        }.getOrNull() ?: return@textBoxCommand null
+        val cell = table.rows[0].cells[0]
+        fun restyled(border: com.amaranto.core.model.block.Border) =
+            if (style == com.amaranto.core.model.block.BorderStyle.NONE) border.copy(style = style)
+            else border.copy(style = style, color = border.color ?: 0xFF8E2A4A.toInt())
+        val b = cell.borders
+        val borders = com.amaranto.core.model.block.CellBorders(restyled(b.top), restyled(b.bottom), restyled(b.start), restyled(b.end))
+        state.reshaped(context, table.copy(rows = listOf(table.rows[0].copy(cells = listOf(cell.copy(borders = borders))))))
+    },
+    textBoxCommand("box.width", "Ancho del cuadro") { state, context, table, args ->
+        val limit = state.pageWidthFor(context)
+        val width = args.expect<CommandArgs.Number>().value.coerceIn(minOf(1440, limit), limit)
+        state.reshaped(context, table.copy(columnWidths = listOf(width)))
+    },
+)
+
+internal fun tableCommands(): List<Command> = textBoxCommands() + listOf(
     command(
         "insert.textBox",
         "Cuadro de texto",

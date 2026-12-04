@@ -204,6 +204,7 @@ fun EditorScreen(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri -> uri?.let(viewModel::insertImage) }
     SideEffect {
+        ui.insertShape = viewModel::insertShape
         ui.pickImage = {
             try {
                 imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

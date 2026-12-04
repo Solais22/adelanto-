@@ -95,6 +95,8 @@ internal fun InsertTab(host: EditorHost) {
             )
         }
     }
+    ShapesSection(host)
+    TextBoxFormatSection(host)
     RibbonSection("Objetos") {
         RibbonRow {
             val box = host.state("insert.textBox")
@@ -558,6 +560,88 @@ private fun LinkSection(host: EditorHost) {
                 description = destination ?: "Pon el cursor sobre un enlace",
             )
             RibbonPill("Quitar enlace", onClick = { host.run("insert.removeLink") }, enabled = remove.enabled)
+        }
+    }
+}
+
+/** Formato del cuadro de texto: solo aparece con el cursor dentro de uno. */
+@Composable
+private fun TextBoxFormatSection(host: EditorHost) {
+    if (!host.state("box.preset").enabled) return
+    val width = host.observe { state.pageSetup.contentWidth }
+    val current = host.observe {
+        (state.document.block(state.selection.anchor.blockIndex) as? com.amaranto.core.model.block.Table)?.columnWidths?.firstOrNull()
+    } ?: width
+    RibbonSection("Formato del cuadro de texto") {
+        RibbonRow {
+            listOf(
+                "frame" to "Marco",
+                "plain" to "Sin borde",
+                "note" to "Nota",
+                "quote" to "Cita",
+                "highlight" to "Destacado",
+            ).forEach { (id, label) ->
+                RibbonPill(label, onClick = { host.run("box.preset", CommandArgs.Text(id)) }, description = "Estilo del cuadro: $label")
+            }
+        }
+        RibbonRow {
+            listOf(
+                "NONE" to "Sin línea",
+                "SINGLE" to "Línea simple",
+                "DOUBLE" to "Línea doble",
+                "DASHED" to "Línea discontinua",
+            ).forEach { (id, label) ->
+                RibbonPill(label, onClick = { host.run("box.borderStyle", CommandArgs.Text(id)) }, description = "Tipo de borde: $label")
+            }
+            RibbonPill(
+                "Color de fondo",
+                onClick = { host.ui.ribbon.show(RibbonPage.CELL_SHADING) },
+                icon = AmarantoIcons.Palette,
+            )
+        }
+        RibbonRow {
+            val step = maxOf(360, width / 10)
+            RibbonPill("Más ancho", onClick = { host.run("box.width", CommandArgs.Number(current + step)) })
+            RibbonPill("Más estrecho", onClick = { host.run("box.width", CommandArgs.Number(current - step)) })
+            listOf(
+                com.amaranto.core.model.block.TableAlignment.START to "A la izquierda",
+                com.amaranto.core.model.block.TableAlignment.CENTER to "Centrado",
+                com.amaranto.core.model.block.TableAlignment.END to "A la derecha",
+            ).forEach { (value, label) ->
+                RibbonPill(label, onClick = { host.run("table.alignment", CommandArgs.TableAlign(value)) })
+            }
+        }
+    }
+}
+
+/** Formas básicas: se elige el color y se toca la forma para ponerla en el cursor. */
+@Composable
+private fun ShapesSection(host: EditorHost) {
+    val colors = listOf(
+        "Guinda" to 0xFF8E2A4A.toInt(),
+        "Azul" to 0xFF2F5FA8.toInt(),
+        "Verde" to 0xFF2E7D4F.toInt(),
+        "Naranja" to 0xFFD9822B.toInt(),
+        "Gris" to 0xFF5A5A6E.toInt(),
+        "Negro" to 0xFF1C1C24.toInt(),
+    )
+    val chosen = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val enabled = host.state("insert.image").enabled
+    RibbonSection("Formas") {
+        RibbonRow {
+            com.amaranto.feature.editor.media.ShapeKind.entries.forEach { kind ->
+                RibbonPill(
+                    kind.label,
+                    onClick = { host.ui.insertShape(kind, colors[chosen.intValue].second) },
+                    enabled = enabled,
+                    description = "Insertar ${kind.label.lowercase()} en el cursor",
+                )
+            }
+        }
+        RibbonRow {
+            colors.forEachIndexed { index, (name, _) ->
+                RibbonPill(name, onClick = { chosen.intValue = index }, selected = chosen.intValue == index, description = "Color de la forma: $name")
+            }
         }
     }
 }

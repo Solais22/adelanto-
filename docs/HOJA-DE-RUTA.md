@@ -15,8 +15,8 @@ Las fases van ordenadas por dependencia técnica. Cada versión cierra un bloque
 - [x] Word, PDF, texto y Markdown; biblioteca, plantillas, actualizaciones
 
 ## Fase B · Objetos (0.17 y 0.18)
-- [ ] Formato del cuadro de texto: contorno, relleno, ancho, posición, estilos listos
-- [ ] Formas básicas (rectángulo, óvalo, línea, flecha) con su formato
+- [x] Formato del cuadro de texto: contorno, relleno, ancho, posición, estilos listos (0.17)
+- [x] Formas básicas (rectángulo, óvalo, triángulo, línea, flecha) con color (0.17); formato avanzado de formas, en 0.18
 - [ ] Ajuste de texto alrededor de imágenes y objetos
 - [ ] Posición libre de imágenes y objetos
 - [ ] Pegar imágenes del portapapeles
