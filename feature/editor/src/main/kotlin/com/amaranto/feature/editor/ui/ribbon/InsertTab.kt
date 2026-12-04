@@ -568,7 +568,7 @@ private fun LinkSection(host: EditorHost) {
 @Composable
 private fun TextBoxFormatSection(host: EditorHost) {
     if (!host.state("box.preset").enabled) return
-    val width = host.observe { state.pageSetup.contentWidth }
+    val width = host.observe<Int?> { state.pageSetup.contentWidth }
     val current = host.observe {
         (state.document.block(state.selection.anchor.blockIndex) as? com.amaranto.core.model.block.Table)?.columnWidths?.firstOrNull()
     } ?: width
