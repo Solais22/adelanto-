@@ -1,0 +1,67 @@
+# Hoja de ruta de Amaranto
+
+Las fases van ordenadas por dependencia técnica. Cada versión cierra un bloque de su fase; lo nuevo que se pida se anota en la fase que le corresponde. Al terminar cada fase se prueba en un teléfono antes de pasar a la siguiente.
+
+## Fase A · Base (hecha, 0.1 a 0.16)
+- [x] Escritura, selección, portapapeles, deshacer y rehacer, buscar y reemplazar
+- [x] Formato de texto (fuente, tamaño, estilos, color, resaltado, tachado, sub y superíndice, mayúsculas, copiar formato)
+- [x] Párrafos: alineación, sangrías, espaciado, interlineado, tabuladores con relleno, viudas y huérfanas
+- [x] Listas con viñetas, números y letras
+- [x] Tablas (insertar, combinar, bordes, estilos, ordenar, encabezado repetido)
+- [x] Imágenes: insertar, tamaño, recorte, giro, alineación
+- [x] Páginas: márgenes, orientación, tamaño, color, columnas, saltos de página y de sección, encabezado, pie, números
+- [x] Índice, leyendas, nota al final simple, enlaces
+- [x] Revisión: ortografía, comentarios, control de cambios
+- [x] Word, PDF, texto y Markdown; biblioteca, plantillas, actualizaciones
+
+## Fase B · Objetos (0.17 y 0.18)
+- [ ] Formato del cuadro de texto: contorno, relleno, ancho, posición, estilos listos
+- [ ] Formas básicas (rectángulo, óvalo, línea, flecha) con su formato
+- [ ] Ajuste de texto alrededor de imágenes y objetos
+- [ ] Posición libre de imágenes y objetos
+- [ ] Pegar imágenes del portapapeles
+- [ ] Brillo, contraste y estilos de imagen
+
+## Fase C · Texto y párrafo completos (0.19)
+- [ ] Bordes y sombreado de párrafo
+- [ ] Espaciado de caracteres y versalitas
+- [ ] Listas multinivel, fijar valor y formatos propios
+- [ ] Galería de estilos, conjuntos de estilos y temas
+- [ ] Autocorrección y comillas inteligentes
+- [ ] Mantener con siguiente y control de saltos en la interfaz
+
+## Fase D · Página y documento (0.20)
+- [ ] Primera página distinta y encabezados par e impar
+- [ ] Marca de agua, bordes de página, números de línea
+- [ ] Letra capital y guiones automáticos
+- [ ] Filas de tabla que se parten entre páginas
+- [ ] Fórmulas de tabla y texto a tabla
+
+## Fase E · Referencias (0.21)
+- [ ] Notas al pie reales con renumeración automática
+- [ ] Referencias cruzadas
+- [ ] Números de página en el índice
+- [ ] Tabla de figuras
+- [ ] Citas y bibliografía
+- [ ] Índice analítico
+
+## Fase F · Revisión (0.22)
+- [ ] Gramática y tesauro
+- [ ] Subrayado de errores mientras se escribe
+- [ ] Comparar documentos
+- [ ] Restringir edición
+- [ ] Comprobador de accesibilidad
+
+## Fase G · Archivos (0.23)
+- [ ] Importar y exportar .odt, .rtf y .html
+- [ ] Leer .doc antiguo
+- [ ] Exportar páginas como imagen
+- [ ] PDF a Word (opcional)
+
+## Fase H · Interfaz y vista (0.24 y después)
+- [ ] Modo lectura y modo enfoque
+- [ ] Reglas y cuadrícula
+- [ ] Más idiomas de interfaz
+- [ ] Rediseño visual: guinda y tema claro
+- [ ] Combinar correspondencia, sobres y etiquetas
+- [ ] Versión de escritorio
