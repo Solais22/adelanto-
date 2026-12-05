@@ -59,6 +59,16 @@ fun Ribbon(
     modifier: Modifier = Modifier,
 ) {
     val ribbon = host.ui.ribbon
+    // La pestaña «Figura» existe solo mientras hay una figura o imagen seleccionada.
+    val figure = host.observe { state.selectedPicture != null }
+    LaunchedEffect(figure) {
+        if (figure) {
+            // Al seleccionar una figura con el panel abierto, se pasa a sus herramientas.
+            if (ribbon.expanded && ribbon.tab == RibbonTab.INSERT && ribbon.page == null) ribbon.open(RibbonTab.FIGURE)
+        } else {
+            ribbon.leaveFigure()
+        }
+    }
     val settings = LocalGlassSettings.current
     // En una pantalla baja (apaisada) el panel no puede comerse la hoja.
     val window = LocalWindowInfo.current.containerSize
@@ -89,7 +99,7 @@ fun Ribbon(
                     .padding(horizontal = GlassTokens.Space.S),
                 horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
             ) {
-                RibbonTab.entries.forEach { tab ->
+                RibbonTab.entries.filter { it != RibbonTab.FIGURE || figure }.forEach { tab ->
                     val inView = remember { BringIntoViewRequester() }
                     val chosen = tab == ribbon.tab && ribbon.expanded
                     // La pestaña abierta se trae entera a la vista.
@@ -190,6 +200,7 @@ private fun TabContent(
         RibbonTab.LAYOUT -> LayoutTab(host)
         RibbonTab.REVIEW -> ReviewTab(host)
         RibbonTab.VIEW -> ViewTab(host, zoomIndicator, onZoomIndicator)
+        RibbonTab.FIGURE -> FigureTab(host)
     }
 }
 

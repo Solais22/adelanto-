@@ -53,8 +53,6 @@ internal fun InsertTab(host: EditorHost) {
     // Las herramientas de tabla solo aparecen con el cursor dentro de una, y entonces van
     // primero: es lo que se viene a buscar.
     if (host.state("table.delete").enabled) TableToolsSection(host)
-    // Con una imagen seleccionada, sus herramientas van primero.
-    if (host.state("image.rotate").enabled) ImageToolsSection(host)
     TableSection(host)
     RibbonSection("Imagen") {
         RibbonRow {
@@ -381,8 +379,8 @@ private fun TableToolsSection(host: EditorHost) {
 }
 
 @Composable
-private fun ImageToolsSection(host: EditorHost) {
-    RibbonSection("Imagen seleccionada") {
+internal fun ImageToolsSection(host: EditorHost) {
+    RibbonSection("Posición y ajuste") {
         RibbonRow {
             for (percent in ImageScales) {
                 RibbonPill(

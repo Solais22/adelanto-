@@ -33,10 +33,12 @@ Las fases van ordenadas por dependencia técnica. Cada versión cierra un bloque
 - [x] Mover con el dedo, «dejar aquí» y alinear (0.22)
 - [x] Asas de ancho y alto por separado en figuras; editar la forma al tocarla (0.22)
 - [ ] Agrupar y desagrupar; panel de selección; giro libre; capas más finas que delante/detrás
-- [ ] Selector de color visual: rueda, deslizadores R G B, anterior y actual, transparente
+- [x] Selector de color visual: rueda, deslizadores R G B, anterior y actual, transparente, quitar de «Mis colores» (0.23)
+- [x] Pestaña contextual «Figura» con todas las características de la figura o imagen (0.23)
+- [ ] Mover tablas y cuadros de texto libremente y ajuste de texto libre con reacomodo en vivo (0.24)
 - [ ] Más formas y degradados
 
-## Fase C · Texto y párrafo completos (0.24)
+## Fase C · Texto y párrafo completos (0.25)
 - [ ] Bordes y sombreado de párrafo
 - [ ] Espaciado de caracteres y versalitas
 - [ ] Listas multinivel, fijar valor y formatos propios

@@ -189,6 +189,10 @@ object GlassTokens {
         val Swatch = 40.dp
         /** Alto de la muestra grande del editor de color. */
         val ColorPreview = 72.dp
+        /** Diámetro de la rueda de color del editor. */
+        val ColorWheel = 220.dp
+        /** Diámetro del marcador sobre la rueda. */
+        val WheelMarker = 20.dp
         /** Lado de cada cuadrito del fondo de ajedrez que deja ver la transparencia. */
         val Checker = 8.dp
         val SheetHandleWidth = 40.dp

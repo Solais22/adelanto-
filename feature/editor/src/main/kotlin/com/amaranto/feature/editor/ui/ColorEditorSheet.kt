@@ -2,6 +2,15 @@ package com.amaranto.feature.editor.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -90,26 +99,135 @@ private fun EditorBody(host: EditorHost, request: ColorRequest, dismiss: () -> U
         }
     }
 
+    // Mover los deslizadores R, G o B recalcula tono, intensidad y brillo.
+    fun setRgb(red: Int, green: Int, blue: Int) {
+        val hsv = FloatArray(3)
+        android.graphics.Color.RGBToHSV(red, green, blue, hsv)
+        // En gris o negro el tono no existe: se conserva el que había.
+        if (hsv[1] > 0f && hsv[2] > 0f) hue.intValue = hsv[0].toInt().coerceIn(0, 359)
+        saturation.intValue = (hsv[1] * 100).toInt().coerceIn(0, 100)
+        brightness.intValue = (hsv[2] * 100).toInt().coerceIn(0, 100)
+        syncHex()
+    }
+
     val color = Color(current())
+    val argb = current()
     Preview(color)
-    SheetNote("Tono")
-    GlassSlider(hue.intValue, 0..359, { hue.intValue = it; syncHex() }, "Tono", valueText = { "$it grados" })
-    SheetNote("Intensidad")
-    GlassSlider(saturation.intValue, 0..100, { saturation.intValue = it; syncHex() }, "Intensidad")
+    BeforeAfter(Color(request.initial), color)
+    ColorWheel(hue.intValue, saturation.intValue, brightness.intValue) { h, s ->
+        hue.intValue = h
+        saturation.intValue = s
+        syncHex()
+    }
     SheetNote("Brillo")
     GlassSlider(brightness.intValue, 0..100, { brightness.intValue = it; syncHex() }, "Brillo")
     if (request.allowAlpha) {
         SheetNote("Opacidad (0 % es transparente)")
         GlassSlider(opacity.intValue, 0..100, { opacity.intValue = it }, "Opacidad")
     }
+    SheetNote("Rojo, verde y azul")
+    val red = android.graphics.Color.red(argb)
+    val green = android.graphics.Color.green(argb)
+    val blue = android.graphics.Color.blue(argb)
+    GlassSlider(red, 0..255, { setRgb(it, green, blue) }, "Rojo", valueText = { "$it" })
+    GlassSlider(green, 0..255, { setRgb(red, it, blue) }, "Verde", valueText = { "$it" })
+    GlassSlider(blue, 0..255, { setRgb(red, green, it) }, "Azul", valueText = { "$it" })
     SheetNote("Código de color (seis cifras hexadecimales)")
     GlassTextField(hex, "8E2A4A", leading = { Text("#", color = LocalGlassPalette.current.contentSecondary) })
+    if (custom.saved.isNotEmpty()) {
+        SheetNote("Mis colores (toca uno para usarlo aquí)")
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+            verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
+        ) {
+            custom.saved.forEach { saved ->
+                Box(
+                    modifier = Modifier
+                        .size(GlassTokens.Size.Swatch)
+                        .clip(RoundedCornerShape(GlassTokens.Space.S))
+                        .background(Color(saved or (0xFF shl 24)))
+                        .clickable(onClickLabel = "Usar este color") {
+                            setRgb(
+                                android.graphics.Color.red(saved),
+                                android.graphics.Color.green(saved),
+                                android.graphics.Color.blue(saved),
+                            )
+                        },
+                )
+            }
+        }
+        if (custom.saved.contains(argb)) {
+            SheetAction(AmarantoIcons.Trash, "Quitar este color de Mis colores", onClick = { custom.forget(argb) })
+        }
+    }
     SheetAction(AmarantoIcons.Check, "Usar este color", onClick = {
         request.onPick(current())
         dismiss()
     })
     if (custom.saved.isNotEmpty()) {
         SheetAction(AmarantoIcons.Trash, "Vaciar mis colores", onClick = { custom.clear() })
+    }
+}
+
+/** El color con que se abrió el editor frente al que se está eligiendo. */
+@Composable
+private fun BeforeAfter(before: Color, after: Color) {
+    val palette = LocalGlassPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.S),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Antes", style = MaterialTheme.typography.labelMedium, color = palette.contentSecondary)
+        Box(
+            Modifier.weight(1f).height(GlassTokens.Size.Swatch)
+                .clip(RoundedCornerShape(GlassTokens.Space.S)).background(Color.White).background(before),
+        )
+        Box(
+            Modifier.weight(1f).height(GlassTokens.Size.Swatch)
+                .clip(RoundedCornerShape(GlassTokens.Space.S)).background(Color.White).background(after),
+        )
+        Text("Ahora", style = MaterialTheme.typography.labelMedium, color = palette.contentSecondary)
+    }
+}
+
+/**
+ * Rueda de color: el ángulo es el tono y la distancia al centro la intensidad. El brillo
+ * oscurece la rueda. Se elige tocando o arrastrando.
+ */
+@Composable
+private fun ColorWheel(hue: Int, saturation: Int, brightness: Int, onChange: (Int, Int) -> Unit) {
+    val palette = LocalGlassPalette.current
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier
+                .size(GlassTokens.Size.ColorWheel)
+                .semantics { contentDescription = "Rueda de color: tono $hue grados, intensidad $saturation por ciento" }
+                .pointerInput(Unit) {
+                    detectTapGestures { onChange.pick(it, size.width) }
+                }
+                .pointerInput(Unit) {
+                    detectDragGestures(onDragStart = { onChange.pick(it, size.width) }) { change, _ ->
+                        change.consume()
+                        onChange.pick(change.position, size.width)
+                    }
+                },
+        ) {
+            val radius = size.minDimension / 2f
+            val hues = (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }
+            drawCircle(Brush.sweepGradient(hues, center))
+            drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), center, radius))
+            drawCircle(Color.Black.copy(alpha = 1f - brightness / 100f))
+            val angle = Math.toRadians(hue.toDouble())
+            val distance = radius * saturation / 100f
+            val marker = Offset(
+                center.x + (kotlin.math.cos(angle) * distance).toFloat(),
+                center.y + (kotlin.math.sin(angle) * distance).toFloat(),
+            )
+            val markerRadius = GlassTokens.Size.WheelMarker.toPx() / 2f
+            drawCircle(Color.White, markerRadius + 2f, marker)
+            drawCircle(palette.content, markerRadius, marker, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+        }
     }
 }
 
@@ -187,4 +305,15 @@ private fun parseHex(text: String): Int? {
     val clean = text.trim().removePrefix("#")
     if (clean.length != 6) return null
     return clean.toIntOrNull(16)
+}
+
+/** Traduce un punto de la rueda (de [side] píxeles de lado) en tono (0 a 359) e intensidad (0 a 100). */
+private fun ((Int, Int) -> Unit).pick(at: Offset, side: Int) {
+    val radius = side / 2f
+    val dx = at.x - radius
+    val dy = at.y - radius
+    var degrees = Math.toDegrees(kotlin.math.atan2(dy, dx).toDouble()).toFloat()
+    if (degrees < 0f) degrees += 360f
+    val distance = (kotlin.math.hypot(dx, dy) / radius).coerceIn(0f, 1f)
+    this(degrees.toInt().coerceIn(0, 359), (distance * 100).toInt())
 }

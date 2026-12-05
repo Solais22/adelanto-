@@ -1,0 +1,141 @@
+package com.amaranto.feature.editor.ui.ribbon
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.engine.command.CommandArgs
+import com.amaranto.core.engine.insert.selectedPicture
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ShapeSpec
+import com.amaranto.feature.editor.media.ShapeKind
+import com.amaranto.feature.editor.ui.EditorHost
+
+/** Cuánto cambia el ancho o el alto con cada toque: un 10 %. */
+private const val SizeStepPercent = 10
+
+/**
+ * Pestaña «Figura»: reúne todo lo que se puede cambiar de la figura o imagen seleccionada.
+ * Una figura muestra además su forma, relleno, contorno y grosor; ambas, el tamaño, el orden,
+ * el ajuste del texto, la posición, el brillo y el giro.
+ */
+@Composable
+internal fun FigureTab(host: EditorHost) {
+    val spec = host.observe<ShapeSpec?> { state.selectedPicture?.shape }
+    if (spec != null) ShapeFormatSection(host, spec)
+    SizeSection(host)
+    OrderSection(host)
+    ImageToolsSection(host)
+}
+
+@Composable
+private fun ShapeFormatSection(host: EditorHost, spec: ShapeSpec) {
+    RibbonSection("Forma") {
+        RibbonRow {
+            ShapeKind.entries.forEach { kind ->
+                RibbonPill(
+                    kind.label,
+                    icon = shapeIcon(kind),
+                    onClick = { host.restyle(spec.copy(kind = kind.name)) },
+                    selected = spec.kind == kind.name,
+                    description = "Cambiar la figura a ${kind.label.lowercase()}",
+                )
+            }
+        }
+        RibbonRow {
+            RibbonPill(
+                "Contorno",
+                icon = AmarantoIcons.Swatch,
+                iconTint = if (spec.strokeWidth > 0) Color(spec.stroke) else null,
+                onClick = { host.ui.ribbon.show(RibbonPage.SHAPE_STROKE) },
+                description = "Color del contorno de la figura",
+            )
+            RibbonPill(
+                "Relleno",
+                icon = AmarantoIcons.Swatch,
+                iconTint = spec.fill?.let { Color(it) },
+                onClick = { host.ui.ribbon.show(RibbonPage.SHAPE_FILL) },
+                description = "Color de relleno de la figura; un color propio puede ser translúcido",
+            )
+            RibbonPill(
+                "Sin relleno",
+                icon = AmarantoIcons.LineNone,
+                onClick = { host.restyle(spec.copy(fill = null)) },
+                selected = spec.fill == null,
+                description = "Dejar la figura transparente por dentro",
+            )
+            RibbonPill(
+                "Sin contorno",
+                icon = AmarantoIcons.BoxPlain,
+                onClick = { host.restyle(spec.copy(strokeWidth = 0)) },
+                selected = spec.strokeWidth == 0,
+                description = "Quitar la línea alrededor de la figura",
+            )
+        }
+        RibbonRow {
+            Stepper(
+                name = "grosor del contorno",
+                value = "${spec.strokeWidth / 2}",
+                onLess = { host.restyle(spec.copy(strokeWidth = maxOf(0, spec.strokeWidth - 4))) },
+                onMore = { host.restyle(spec.copy(strokeWidth = minOf(ShapeSpec.MaxStroke, spec.strokeWidth + 4))) },
+            )
+        }
+    }
+}
+
+/** Ancho y alto por separado, de 10 % en 10 %, y tamaño proporcional o al ancho de la hoja. */
+@Composable
+private fun SizeSection(host: EditorHost) {
+    val size = host.observe<Pair<Int, Int>?> { state.selectedPicture?.let { it.width to it.height } } ?: return
+    RibbonSection("Tamaño") {
+        RibbonRow {
+            Stepper(
+                name = "ancho",
+                value = "${size.first}",
+                onLess = { resize(host, -SizeStepPercent, 0) },
+                onMore = { resize(host, SizeStepPercent, 0) },
+            )
+            Stepper(
+                name = "alto",
+                value = "${size.second}",
+                onLess = { resize(host, 0, -SizeStepPercent) },
+                onMore = { resize(host, 0, SizeStepPercent) },
+            )
+        }
+    }
+}
+
+private fun resize(host: EditorHost, widthPercent: Int, heightPercent: Int) {
+    val image: Image = host.session.state.selectedPicture ?: return
+    val width = image.width + image.width * widthPercent / 100
+    val height = image.height + image.height * heightPercent / 100
+    host.run("image.reshape", CommandArgs.ImageShape(width, height, image.crop))
+}
+
+@Composable
+private fun OrderSection(host: EditorHost) {
+    RibbonSection("Orden") {
+        RibbonRow {
+            RibbonPill(
+                "Traer al frente",
+                icon = AmarantoIcons.BringFront,
+                onClick = { host.run("image.front") },
+                description = "Poner la figura delante del texto",
+            )
+            RibbonPill(
+                "Enviar atrás",
+                icon = AmarantoIcons.SendBack,
+                onClick = { host.run("image.back") },
+                description = "Poner la figura detrás del texto",
+            )
+        }
+    }
+}
+
+internal fun shapeIcon(kind: ShapeKind) = when (kind) {
+    ShapeKind.RECTANGLE -> AmarantoIcons.ShapeRectangle
+    ShapeKind.ROUNDED -> AmarantoIcons.ShapeRounded
+    ShapeKind.OVAL -> AmarantoIcons.ShapeOval
+    ShapeKind.TRIANGLE -> AmarantoIcons.ShapeTriangle
+    ShapeKind.LINE -> AmarantoIcons.ShapeLine
+    ShapeKind.ARROW -> AmarantoIcons.ShapeArrow
+}

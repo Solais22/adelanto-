@@ -40,6 +40,11 @@ class CustomColors {
         onChange(saved.toList())
     }
 
+    /** Quita [argb] de «Mis colores». */
+    fun forget(argb: Int) {
+        if (saved.remove(argb)) onChange(saved.toList())
+    }
+
     fun clear() {
         saved.clear()
         onChange(emptyList())

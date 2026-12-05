@@ -15,6 +15,9 @@ enum class RibbonTab(val label: String) {
     LAYOUT("Disposición"),
     REVIEW("Revisar"),
     VIEW("Vista"),
+
+    /** Solo se ofrece con una figura o imagen seleccionada. */
+    FIGURE("Figura"),
 }
 
 /** Elecciones que necesitan todo el panel; se vuelve de ellas a la pestaña. */
@@ -69,6 +72,14 @@ class RibbonState {
             tab = next
             page = null
             expanded = true
+        }
+    }
+
+    /** La figura se deseleccionó: si estaba abierta su pestaña, se vuelve a Insertar. */
+    fun leaveFigure() {
+        if (tab == RibbonTab.FIGURE) {
+            tab = RibbonTab.INSERT
+            page = null
         }
     }
 
