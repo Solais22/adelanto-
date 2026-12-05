@@ -18,6 +18,9 @@ enum class RibbonTab(val label: String) {
 
     /** Solo se ofrece con una figura o imagen seleccionada. */
     FIGURE("Figura"),
+
+    /** Solo se ofrece con el cursor dentro de una tabla. */
+    TABLE("Tabla"),
 }
 
 /** Elecciones que necesitan todo el panel; se vuelve de ellas a la pestaña. */
@@ -25,7 +28,7 @@ enum class RibbonPage(val title: String) {
     FONT("Fuente"),
     TEXT_COLOR("Color de letra"),
     HIGHLIGHT("Resaltado"),
-    CELL_SHADING("Color de celda"),
+    CELL_SHADING("Color de relleno"),
     BORDER_COLOR("Color de borde"),
     SHAPE_STROKE("Contorno de la forma"),
     SHAPE_FILL("Relleno de la forma"),
@@ -75,9 +78,9 @@ class RibbonState {
         }
     }
 
-    /** La figura se deseleccionó: si estaba abierta su pestaña, se vuelve a Insertar. */
-    fun leaveFigure() {
-        if (tab == RibbonTab.FIGURE) {
+    /** Se acabó el contexto de [contextual] (figura o tabla): si su pestaña estaba abierta, se vuelve a Insertar. */
+    fun leave(contextual: RibbonTab) {
+        if (tab == contextual) {
             tab = RibbonTab.INSERT
             page = null
         }

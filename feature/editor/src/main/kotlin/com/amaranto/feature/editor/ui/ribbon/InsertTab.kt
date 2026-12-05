@@ -50,9 +50,7 @@ private const val GridColumns = 7
 
 @Composable
 internal fun InsertTab(host: EditorHost) {
-    // Las herramientas de tabla solo aparecen con el cursor dentro de una, y entonces van
-    // primero: es lo que se viene a buscar.
-    if (host.state("table.delete").enabled) TableToolsSection(host)
+    // Las herramientas de una tabla ya puesta están en la pestaña «Tabla».
     TableSection(host)
     RibbonSection("Imagen") {
         RibbonRow {
@@ -273,7 +271,7 @@ private fun TableGrid(ribbon: RibbonState) {
 
 /** Lo que se hace con la tabla donde está el cursor. */
 @Composable
-private fun TableToolsSection(host: EditorHost) {
+internal fun TableToolsSection(host: EditorHost) {
     RibbonSection("Filas y columnas") {
         RibbonRow {
             TableButton(host, "table.insertRowAbove", AmarantoIcons.TableRowAbove, "Insertar fila encima")

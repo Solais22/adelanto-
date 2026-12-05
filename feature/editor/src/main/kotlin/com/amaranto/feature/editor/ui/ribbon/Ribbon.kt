@@ -67,8 +67,17 @@ fun Ribbon(
             // Al seleccionar una figura con el panel abierto, se pasa a sus herramientas.
             if (ribbon.expanded && ribbon.tab == RibbonTab.INSERT && ribbon.page == null) ribbon.open(RibbonTab.FIGURE)
         } else {
-            ribbon.leaveFigure()
+            ribbon.leave(RibbonTab.FIGURE)
             host.context.ui.cropMode = false
+        }
+    }
+    // Y la pestaña «Tabla», mientras el cursor está dentro de una tabla.
+    val inTable = host.state("table.delete").enabled
+    LaunchedEffect(inTable) {
+        if (inTable) {
+            if (ribbon.expanded && ribbon.tab == RibbonTab.INSERT && ribbon.page == null) ribbon.open(RibbonTab.TABLE)
+        } else {
+            ribbon.leave(RibbonTab.TABLE)
         }
     }
     val settings = LocalGlassSettings.current
@@ -101,7 +110,7 @@ fun Ribbon(
                     .padding(horizontal = GlassTokens.Space.S),
                 horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
             ) {
-                RibbonTab.entries.filter { it != RibbonTab.FIGURE || figure }.forEach { tab ->
+                RibbonTab.entries.filter { (it != RibbonTab.FIGURE || figure) && (it != RibbonTab.TABLE || inTable) }.forEach { tab ->
                     val inView = remember { BringIntoViewRequester() }
                     val chosen = tab == ribbon.tab && ribbon.expanded
                     // La pestaña abierta se trae entera a la vista.
@@ -203,6 +212,7 @@ private fun TabContent(
         RibbonTab.REVIEW -> ReviewTab(host)
         RibbonTab.VIEW -> ViewTab(host, zoomIndicator, onZoomIndicator)
         RibbonTab.FIGURE -> FigureTab(host)
+        RibbonTab.TABLE -> TableTab(host)
     }
 }
 
