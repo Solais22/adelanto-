@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +39,13 @@ import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
 import com.amaranto.core.designsystem.tokens.MotionTokens
+import com.amaranto.core.designsystem.icons.AmarantoIcons
+import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.input.PlainClipboard
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.TextWrap
+import com.amaranto.feature.editor.canvas.ObjectMenuMode
+import com.amaranto.feature.editor.ui.ribbon.RibbonPage
 import com.amaranto.core.layout.DocumentLayout
 import com.amaranto.feature.editor.canvas.CanvasContext
 import kotlin.math.abs
@@ -56,8 +65,15 @@ fun ContextMenu(
     revision: () -> Int,
     clipboard: PlainClipboard,
     onFormat: () -> Unit,
+    onObjectFormat: (RibbonPage?) -> Unit,
 ) {
     val settings = LocalGlassSettings.current
+    val picture by remember(context) {
+        derivedStateOf {
+            revision()
+            context.selectedImage()?.second?.image
+        }
+    }
     val hasSelection by remember(context) {
         derivedStateOf {
             revision()
@@ -69,12 +85,17 @@ fun ContextMenu(
         modifier = Modifier.fillMaxSize(),
         content = {
             AnimatedVisibility(
-                visible = context.ui.menuVisible && context.ui.drag == null,
+                visible = context.ui.menuVisible && context.ui.drag == null && context.ui.objectDrag == null,
                 enter = fadeIn(settings.fadeSpec()) +
                     scaleIn(settings.motionSpring(), initialScale = MotionTokens.PressScale),
                 exit = fadeOut(settings.fadeSpec()),
             ) {
-                MenuRow(context, hasSelection, clipboard, onFormat)
+                val image = picture
+                if (image != null) {
+                    ObjectMenuRow(context, image, onObjectFormat)
+                } else {
+                    MenuRow(context, hasSelection, clipboard, onFormat)
+                }
             }
         },
     ) { measurables, constraints ->
@@ -104,6 +125,14 @@ fun ContextMenu(
 
 /** Zona de la selección dentro de la parte visible de la hoja, en coordenadas de la pantalla. */
 private fun selectionAnchor(context: CanvasContext, area: Rect): Rect? {
+    context.selectedImage()?.let { (page, fragment) ->
+        val viewport = context.viewport
+        if (!viewport.ready || page >= viewport.stack.count) return null
+        val corner = viewport.toScreen(page, fragment.bounds.left, fragment.bounds.top)
+        val far = viewport.toScreen(page, fragment.bounds.right, fragment.bounds.bottom)
+        val x = area.left + (corner.x + far.x) / 2f
+        return Rect(x, area.top + corner.y.coerceIn(0f, area.height), x, area.top + far.y.coerceIn(0f, area.height))
+    }
     val selection = context.session.state.selection
     val start = context.caretOnScreen(selection.start) ?: return null
     val end = context.caretOnScreen(selection.end) ?: return null
@@ -163,8 +192,79 @@ private fun MenuRow(
     }
 }
 
+/**
+ * El menú de una imagen o figura: lo principal, o la página que se haya abierto (ajuste del
+ * texto, alineado) o el aviso que sale tras soltar el objeto.
+ */
 @Composable
-private fun MenuItem(label: String, onClick: () -> Unit, description: String? = null) {
+private fun ObjectMenuRow(context: CanvasContext, image: Image, onObjectFormat: (RibbonPage?) -> Unit) {
+    val palette = LocalGlassPalette.current
+    val ui = context.ui
+    val session = context.session
+    fun close(action: () -> Unit): () -> Unit = {
+        action()
+        ui.menuVisible = false
+    }
+    fun go(mode: ObjectMenuMode): () -> Unit = { ui.objectMode = mode }
+    fun align(horizontal: Int?, vertical: Int?): () -> Unit = {
+        context.alignSelected(horizontal, vertical)
+        ui.objectMode = ObjectMenuMode.PLACED
+    }
+
+    Row(
+        modifier = Modifier
+            .semantics { paneTitle = "Menú del objeto" }
+            .glass(
+                shape = CircleShape,
+                elevation = GlassElevation.Floating,
+                tint = palette.sheet.copy(alpha = GlassTokens.Alpha.SheetTint),
+            )
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = GlassTokens.Space.Xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (ui.objectMode) {
+            ObjectMenuMode.MAIN -> {
+                MenuItem("Mover", close { session.execute("image.move", CommandArgs.Nudge(0, 0)) }, AmarantoIcons.MoveFree, "Mover libremente: arrastra el objeto con el dedo")
+                MenuItem("Al frente", { session.execute("image.front") }, AmarantoIcons.BringFront, "Traer al frente, delante del texto")
+                MenuItem("Atrás", { session.execute("image.back") }, AmarantoIcons.SendBack, "Enviar atrás, detrás del texto")
+                MenuItem("Alinear", go(ObjectMenuMode.ALIGN), AmarantoIcons.ObjectAlign)
+                MenuItem("Ajuste", go(ObjectMenuMode.WRAP), AmarantoIcons.WrapSquare, "Ajuste del texto alrededor")
+                if (image.shape != null) {
+                    MenuItem("Editar", close { onObjectFormat(RibbonPage.SHAPE_STROKE) }, AmarantoIcons.Edit, "Editar contorno, relleno y transparencia de la forma")
+                } else {
+                    MenuItem("Formato", close { onObjectFormat(null) }, AmarantoIcons.Edit, "Brillo, contraste, giro y más")
+                }
+                MenuItem("Borrar", close { session.execute("edit.deleteBackward") }, AmarantoIcons.Trash)
+            }
+            ObjectMenuMode.WRAP -> {
+                MenuItem("Atrás", go(ObjectMenuMode.MAIN), AmarantoIcons.Back, "Volver al menú del objeto")
+                MenuItem("En línea", { session.execute("image.wrap", CommandArgs.Wrapping(TextWrap.INLINE)) }, AmarantoIcons.WrapInline)
+                MenuItem("Alrededor", { session.execute("image.wrap", CommandArgs.Wrapping(TextWrap.SQUARE)) }, AmarantoIcons.WrapSquare)
+                MenuItem("Arriba y abajo", { session.execute("image.wrap", CommandArgs.Wrapping(TextWrap.TOP_AND_BOTTOM)) }, AmarantoIcons.WrapTopBottom)
+                MenuItem("Detrás", { session.execute("image.wrap", CommandArgs.Wrapping(TextWrap.BEHIND)) }, AmarantoIcons.WrapBehind)
+                MenuItem("Delante", { session.execute("image.wrap", CommandArgs.Wrapping(TextWrap.IN_FRONT)) }, AmarantoIcons.WrapFront)
+            }
+            ObjectMenuMode.ALIGN -> {
+                MenuItem("Atrás", go(ObjectMenuMode.MAIN), AmarantoIcons.Back, "Volver al menú del objeto")
+                MenuItem("Izquierda", align(-1, null), AmarantoIcons.AlignStart)
+                MenuItem("Centro", align(0, null), AmarantoIcons.AlignCenter)
+                MenuItem("Derecha", align(1, null), AmarantoIcons.AlignEnd)
+                MenuItem("Arriba", align(null, -1), AmarantoIcons.AlignTop)
+                MenuItem("Medio", align(null, 0), AmarantoIcons.AlignMiddle)
+                MenuItem("Abajo", align(null, 1), AmarantoIcons.AlignBottom)
+            }
+            ObjectMenuMode.PLACED -> {
+                MenuItem("Dejar aquí", close { }, AmarantoIcons.Check, "Dejar el objeto donde está")
+                MenuItem("Alinear", go(ObjectMenuMode.ALIGN), AmarantoIcons.ObjectAlign)
+                MenuItem("Más", go(ObjectMenuMode.MAIN), AmarantoIcons.More, "Más opciones del objeto")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuItem(label: String, onClick: () -> Unit, icon: ImageVector? = null, description: String? = null) {
     Box(
         modifier = Modifier
             .pressClickable(onClick = onClick)
@@ -173,11 +273,16 @@ private fun MenuItem(label: String, onClick: () -> Unit, description: String? = 
             .padding(horizontal = GlassTokens.Space.M),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = LocalGlassPalette.current.content,
-            maxLines = 1,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs)) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = LocalGlassPalette.current.content)
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = LocalGlassPalette.current.content,
+                maxLines = 1,
+            )
+        }
     }
 }

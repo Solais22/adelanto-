@@ -7,6 +7,7 @@ import com.amaranto.core.engine.command.CommandResult
 import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.command.expect
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Table
@@ -86,8 +87,7 @@ private fun Image.scaledToWidth(width: Int): Image =
     copy(width = width, height = maxOf(1, (height.toLong() * width / this.width).toInt()))
 
 /** Solo las imágenes detrás o delante del texto se mueven libremente. */
-private fun isFree(image: Image) = image.wrap == com.amaranto.core.model.block.TextWrap.BEHIND ||
-    image.wrap == com.amaranto.core.model.block.TextWrap.IN_FRONT
+private fun isFree(image: Image) = image.wrap == TextWrap.BEHIND || image.wrap == TextWrap.IN_FRONT
 
 private const val MaxOffset = 20000
 
@@ -157,16 +157,24 @@ internal fun imageCommands(): List<Command> = listOf(
     command(
         "image.move",
         "Mover imagen",
-        enabled = { it.selectedImage()?.let(::isFree) == true },
+        enabled = { it.selectedImage() != null },
     ) { state, args ->
-        val image = state.selectedImage()?.takeIf(::isFree) ?: return@command null
+        val image = state.selectedImage() ?: return@command null
         val move = args.expect<CommandArgs.Nudge>()
         val at = state.selection.start
+        // Mover libremente saca la imagen del renglón: una imagen en línea pasa a flotar delante del texto.
         val moved = image.copy(
+            wrap = if (isFree(image)) image.wrap else TextWrap.IN_FRONT,
             offsetX = (image.offsetX + move.dx).coerceIn(-MaxOffset, MaxOffset),
             offsetY = (image.offsetY + move.dy).coerceIn(-MaxOffset, MaxOffset),
         )
         CommandResult(state.copy(document = state.document.replaceInContainer(at, at.localIndex, at.localIndex + 1, listOf(moved))))
+    },
+    imageCommand("image.front", "Traer al frente") { image, _ ->
+        image.copy(wrap = TextWrap.IN_FRONT)
+    },
+    imageCommand("image.back", "Enviar atrás") { image, _ ->
+        image.copy(wrap = TextWrap.BEHIND)
     },
     imageCommand("image.align", "Alinear imagen") { image, args ->
         image.copy(align = args.expect<CommandArgs.ImageAlign>().alignment)

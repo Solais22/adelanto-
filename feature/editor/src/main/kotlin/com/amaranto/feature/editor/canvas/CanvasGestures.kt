@@ -17,7 +17,7 @@ import com.amaranto.core.model.position.DocPosition
 import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.model.position.Selection
 
-private enum class Decision { TAP, MOVE, TABLE, CANCEL }
+private enum class Decision { TAP, MOVE, TABLE, OBJECT, CANCEL }
 
 /** Lo que señaló el primer toque de una serie, tal como estaba la hoja en ese momento. */
 private data class TapTarget(val position: DocPosition?, val onText: Boolean)
@@ -116,6 +116,9 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
             )
         }
 
+        // Una imagen que ya flota se mueve arrastrando su cuerpo, sin tener que mantenerla presionada.
+        val body = !follows && context.freeImageBodyAt(down.position)
+
         var released = down
         // withTimeoutOrNull devuelve null cuando se agota el tiempo: es una pulsación larga.
         val decision = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -132,7 +135,11 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
                         Decision.TAP
                     }
                     (change.position - down.position).getDistance() > viewConfiguration.touchSlop ->
-                        if (table?.accepts(change.position - down.position) == true) Decision.TABLE else Decision.MOVE
+                        when {
+                            body -> Decision.OBJECT
+                            table?.accepts(change.position - down.position) == true -> Decision.TABLE
+                            else -> Decision.MOVE
+                        }
                     else -> null
                 }
             }
@@ -159,6 +166,11 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
                 taps.reset()
                 moveSheet(context, down)
             }
+            Decision.OBJECT -> {
+                taps.reset()
+                dragObject(context, down)
+                if (wasMoving) settle(viewport)
+            }
             Decision.TABLE -> {
                 taps.reset()
                 table?.let { dragTable(context, down, it) }
@@ -167,8 +179,17 @@ suspend fun PointerInputScope.documentGestures(context: CanvasContext, onLongPre
             null -> {
                 taps.reset()
                 onLongPress()
-                // Quien mantiene un punto de la tabla quiere arrastrarlo, no seleccionar texto.
-                if (table?.onDot == true) dragTable(context, down, table) else longPress(context, down)
+                // Quien mantiene una imagen quiere moverla; quien mantiene un punto de la tabla, arrastrarlo.
+                val picture = context.imageAt(down.position)
+                if (picture != null) {
+                    if (context.selectedImage()?.second?.position != picture) context.selectImage(picture)
+                    context.input.hideKeyboard()
+                    dragObject(context, down)
+                } else if (table?.onDot == true) {
+                    dragTable(context, down, table)
+                } else {
+                    longPress(context, down)
+                }
                 if (wasMoving) settle(viewport)
             }
             Decision.CANCEL -> if (wasMoving) settle(viewport)
@@ -193,10 +214,12 @@ private fun tap(context: CanvasContext, at: Offset, target: TapTarget, count: In
     if (count == 1) {
         // Tocar una imagen la selecciona entera: así se le pueden cambiar tamaño y giro.
         context.imageAt(at)?.let { image ->
-            val chosen = Selection(image.copy(offset = 0), image.copy(offset = 1))
-            context.session.execute("select.set", CommandArgs.Select(chosen))
-            ui.menuVisible = false
+            context.selectImage(image)
+            // Tocar un objeto abre su propio menú: mover, capas, alinear, ajuste y formato.
+            ui.objectMode = ObjectMenuMode.MAIN
+            ui.menuVisible = true
             ui.caretHandle = false
+            context.input.hideKeyboard()
             return false
         }
     }
@@ -354,6 +377,46 @@ private suspend fun AwaitPointerEventScope.dragImage(
         ui.imageDrag = null
     }
     if (released) context.finishImageDrag(last)
+}
+
+/**
+ * Mueve libremente el objeto seleccionado con el dedo. Si se suelta sin haberse movido solo se
+ * abre su menú; si se movió, el menú ofrece dejarlo ahí o alinearlo.
+ */
+private suspend fun AwaitPointerEventScope.dragObject(context: CanvasContext, down: PointerInputChange) {
+    val ui = context.ui
+    ui.menuVisible = false
+    val (page, fragment) = context.selectedImage() ?: return
+    var moved = false
+    var released = false
+    var last: ObjectDrag? = null
+    try {
+        while (!released) {
+            val event = awaitPointerEvent()
+            // Un segundo dedo cancela: sirve para arrepentirse.
+            if (event.changes.count { it.pressed } > 1) break
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            change.consume()
+            released = !change.pressed
+            val delta = change.position - down.position
+            if (delta.getDistance() > viewConfiguration.touchSlop) moved = true
+            if (moved) {
+                val current = ObjectDrag(page, fragment, delta)
+                context.moveObjectDrag(current)
+                last = current
+            }
+        }
+    } finally {
+        ui.objectDrag = null
+    }
+    if (!released) return
+    if (moved && last != null) {
+        context.finishObjectDrag(last)
+        ui.objectMode = ObjectMenuMode.PLACED
+    } else {
+        ui.objectMode = ObjectMenuMode.MAIN
+    }
+    ui.menuVisible = true
 }
 
 private suspend fun AwaitPointerEventScope.dragTable(

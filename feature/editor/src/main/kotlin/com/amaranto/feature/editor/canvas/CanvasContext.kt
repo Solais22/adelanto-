@@ -77,7 +77,19 @@ class CanvasState {
 
     /** El arrastre de un punto de imagen en curso, con el hueco que tendría. */
     var imageDrag by mutableStateOf<ImageDrag?>(null)
+
+    /** Lo que muestra el menú de un objeto (imagen o figura) seleccionado. */
+    var objectMode by mutableStateOf(ObjectMenuMode.MAIN)
+
+    /** El objeto que el dedo está moviendo libremente, con lo que lleva recorrido. */
+    var objectDrag by mutableStateOf<ObjectDrag?>(null)
 }
+
+/** Páginas del menú de un objeto: lo principal, el ajuste, el alineado y el aviso tras soltarlo. */
+enum class ObjectMenuMode { MAIN, WRAP, ALIGN, PLACED }
+
+/** Un objeto que se mueve con el dedo; [delta] son los píxeles recorridos desde que se tocó. */
+data class ObjectDrag(val page: Int, val fragment: ImageFragment, val delta: Offset)
 
 /** Un punto de una imagen que el dedo arrastra; [preview] es el hueco que tendría al soltar. */
 data class ImageDrag(
@@ -212,6 +224,77 @@ class CanvasContext(
         val image = drag.fragment.image
         if (result.width == image.width && result.height == image.height && result.crop == image.crop) return
         session.execute("image.reshape", CommandArgs.ImageShape(result.width, result.height, result.crop))
+    }
+
+    /** Selecciona entera la imagen de [position], para darle formato o moverla. */
+    fun selectImage(position: DocPosition) {
+        val chosen = Selection(position.copy(offset = 0), position.copy(offset = 1))
+        session.execute("select.set", CommandArgs.Select(chosen))
+    }
+
+    private fun isFree(image: com.amaranto.core.model.block.Image) =
+        image.wrap == com.amaranto.core.model.block.TextWrap.BEHIND ||
+            image.wrap == com.amaranto.core.model.block.TextWrap.IN_FRONT
+
+    /** Si [screen] cae sobre la imagen seleccionada y esta ya flota: se mueve arrastrando su cuerpo. */
+    fun freeImageBodyAt(screen: Offset): Boolean {
+        if (!viewport.ready) return false
+        val (page, fragment) = selectedImage() ?: return false
+        if (!isFree(fragment.image)) return false
+        val point = viewport.toPage(screen)
+        return point.page == page && fragment.bounds.contains(point.x, point.y)
+    }
+
+    /** Anota cuánto lleva recorrido el objeto que se mueve, para dibujar dónde quedaría. */
+    fun moveObjectDrag(drag: ObjectDrag) {
+        ui.objectDrag = drag
+    }
+
+    /** Aplica el movimiento de una vez, como un solo paso de deshacer. */
+    fun finishObjectDrag(drag: ObjectDrag) {
+        val dx = LayoutUnits.toTwips(viewport.toUnits(drag.delta.x))
+        val dy = LayoutUnits.toTwips(viewport.toUnits(drag.delta.y))
+        if (dx == 0 && dy == 0) return
+        session.execute("image.move", CommandArgs.Nudge(dx, dy))
+    }
+
+    /**
+     * Alinea el objeto seleccionado con la página: [horizontal] de -1 (izquierda) a 1 (derecha)
+     * y [vertical] de -1 (arriba) a 1 (abajo), 0 es el centro; null deja ese eje como está.
+     */
+    fun alignSelected(horizontal: Int?, vertical: Int?) {
+        val (page, fragment) = selectedImage() ?: return
+        val setup = layout()?.pages?.getOrNull(page)?.setup ?: return
+        val box = fragment.bounds
+        if (horizontal != null && !isFree(fragment.image) && vertical == null) {
+            // Una imagen que va en el renglón se alinea como un párrafo.
+            val side = when (horizontal) {
+                -1 -> com.amaranto.core.model.style.Alignment.START
+                0 -> com.amaranto.core.model.style.Alignment.CENTER
+                else -> com.amaranto.core.model.style.Alignment.END
+            }
+            session.execute("image.align", CommandArgs.ImageAlign(side))
+            return
+        }
+        val left = LayoutUnits.fromTwips(setup.margins.start)
+        val contentWidth = LayoutUnits.fromTwips(setup.contentWidth)
+        val top = LayoutUnits.fromTwips(setup.margins.top)
+        val bottom = LayoutUnits.fromTwips(setup.height - setup.margins.bottom)
+        val dx = when (horizontal) {
+            null -> 0f
+            -1 -> left - box.left
+            0 -> left + (contentWidth - box.width) / 2 - box.left
+            else -> left + contentWidth - box.width - box.left
+        }
+        val dy = when (vertical) {
+            null -> 0f
+            -1 -> top - box.top
+            0 -> top + (bottom - top - box.height) / 2 - box.top
+            else -> bottom - box.height - box.top
+        }
+        val moveX = LayoutUnits.toTwips(dx)
+        val moveY = LayoutUnits.toTwips(dy)
+        if (moveX != 0 || moveY != 0) session.execute("image.move", CommandArgs.Nudge(moveX, moveY))
     }
 
     /** La posición de la imagen que hay bajo un punto de la pantalla, si la hay. */

@@ -391,6 +391,11 @@ fun EditorScreen(
                     input.hideKeyboard()
                     ribbon.open(RibbonTab.HOME)
                 },
+                onObjectFormat = { page ->
+                    canvas.ui.menuVisible = false
+                    input.hideKeyboard()
+                    ribbon.open(RibbonTab.INSERT, onPage = page)
+                },
             )
             EditorSheets(
                 host = host,

@@ -109,8 +109,21 @@ private fun DrawScope.drawImageControls(context: CanvasContext, accent: Color) {
     val viewport = context.viewport
     if (!viewport.ready) return
     val drag = context.ui.imageDrag
-    val (page, fragment) = if (drag != null) drag.page to drag.fragment else context.selectedImage() ?: return
+    val move = context.ui.objectDrag
+    val (page, fragment) = when {
+        drag != null -> drag.page to drag.fragment
+        move != null -> move.page to move.fragment
+        else -> context.selectedImage() ?: return
+    }
     if (page !in viewport.visiblePages() || page >= viewport.stack.count) return
+    if (move != null) {
+        // El contorno acompaña al dedo; el objeto se coloca al soltar.
+        val bounds = fragment.bounds
+        val corner = viewport.toScreen(page, bounds.left, bounds.top) + move.delta
+        val far = viewport.toScreen(page, bounds.right, bounds.bottom) + move.delta
+        drawRect(accent, corner, androidx.compose.ui.geometry.Size(far.x - corner.x, far.y - corner.y), style = Stroke(GlassTokens.Editor.CaretWidth.toPx()))
+        return
+    }
     val radius = GlassTokens.Editor.ImageGripRadius.toPx()
     val stroke = GlassTokens.Editor.CaretWidth.toPx()
     val box = drag?.preview ?: fragment.bounds

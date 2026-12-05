@@ -29,9 +29,10 @@ Las fases van ordenadas por dependencia técnica. Cada versión cierra un bloque
 - [x] Registro de actividad y errores en Ajustes, con copiar, compartir y borrar (0.21)
 
 ## Fase B2 · Objetos con el dedo y color visual (0.22 y 0.23)
-- [ ] Menú propio del objeto: mover libremente, traer al frente, enviar atrás, alinear, editar
-- [ ] Mover con el dedo, «dejar aquí» y alinear
-- [ ] Asas de ancho y alto por separado; editar la forma al tocarla; agrupar; panel de selección
+- [x] Menú propio del objeto: mover libremente, traer al frente, enviar atrás, alinear, ajuste, editar (0.22)
+- [x] Mover con el dedo, «dejar aquí» y alinear (0.22)
+- [x] Asas de ancho y alto por separado en figuras; editar la forma al tocarla (0.22)
+- [ ] Agrupar y desagrupar; panel de selección; giro libre; capas más finas que delante/detrás
 - [ ] Selector de color visual: rueda, deslizadores R G B, anterior y actual, transparente
 - [ ] Más formas y degradados
 

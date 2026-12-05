@@ -40,15 +40,31 @@ class ImageAdjustTest {
     }
 
     @Test
-    fun `solo las imagenes detras o delante del texto se mueven`() {
-        assertFalse(conImagen(TextWrap.INLINE).commandState("image.move").enabled)
-        assertFalse(conImagen(TextWrap.SQUARE).commandState("image.move").enabled)
-        val editor = conImagen(TextWrap.BEHIND)
+    fun `mover una imagen en linea la deja flotando delante del texto`() {
+        val editor = conImagen(TextWrap.INLINE)
         assertTrue(editor.commandState("image.move").enabled)
         editor.execute("image.move", CommandArgs.Nudge(300, -100))
+        assertEquals(TextWrap.IN_FRONT, editor.state.selectedPicture?.wrap)
+        assertEquals(300, editor.state.selectedPicture?.offsetX)
+    }
+
+    @Test
+    fun `mover una imagen suelta suma desplazamientos y conserva su capa`() {
+        val editor = conImagen(TextWrap.BEHIND)
         editor.execute("image.move", CommandArgs.Nudge(300, -100))
+        editor.execute("image.move", CommandArgs.Nudge(300, -100))
+        assertEquals(TextWrap.BEHIND, editor.state.selectedPicture?.wrap)
         assertEquals(600, editor.state.selectedPicture?.offsetX)
         assertEquals(-200, editor.state.selectedPicture?.offsetY)
+    }
+
+    @Test
+    fun `traer al frente y enviar atras cambian de capa`() {
+        val editor = conImagen(TextWrap.BEHIND)
+        editor.execute("image.front")
+        assertEquals(TextWrap.IN_FRONT, editor.state.selectedPicture?.wrap)
+        editor.execute("image.back")
+        assertEquals(TextWrap.BEHIND, editor.state.selectedPicture?.wrap)
     }
 
     @Test

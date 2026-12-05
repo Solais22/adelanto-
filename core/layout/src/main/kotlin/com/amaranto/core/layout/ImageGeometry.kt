@@ -53,6 +53,8 @@ object ImageGeometry {
     fun reshape(image: Image, bounds: LayoutRect, grip: ImageGrip, dx: Float, dy: Float, maxWidth: Float): ImageReshape {
         val width = bounds.width
         val height = bounds.height
+        // Las figuras no se recortan: sus lados las estiran solo a lo ancho o a lo alto.
+        if (!grip.isCorner && image.shape != null) return stretch(image, bounds, grip, dx, dy, maxWidth)
         if (!grip.isCorner) return crop(image, grip, if (grip == ImageGrip.LEFT) dx else -dx, if (grip == ImageGrip.TOP) dy else -dy, width, height)
         val growX = if (grip == ImageGrip.TOP_RIGHT || grip == ImageGrip.BOTTOM_RIGHT) dx else -dx
         val growY = if (grip == ImageGrip.BOTTOM_LEFT || grip == ImageGrip.BOTTOM_RIGHT) dy else -dy
@@ -65,6 +67,20 @@ object ImageGeometry {
             height = maxOf(1, (image.height * scale).toInt()),
             crop = image.crop,
         )
+    }
+
+    /** Cambia solo el ancho (lados izquierdo y derecho) o solo el alto (arriba y abajo). */
+    private fun stretch(image: Image, bounds: LayoutRect, grip: ImageGrip, dx: Float, dy: Float, maxWidth: Float): ImageReshape {
+        val horizontal = grip == ImageGrip.LEFT || grip == ImageGrip.RIGHT
+        if (horizontal) {
+            val grow = if (grip == ImageGrip.RIGHT) dx else -dx
+            val scale = ((bounds.width + grow) / bounds.width)
+                .coerceAtLeast(MinSide / bounds.width).coerceAtMost(maxOf(1f, maxWidth / bounds.width))
+            return ImageReshape(maxOf(1, (image.width * scale).toInt()), image.height, image.crop)
+        }
+        val grow = if (grip == ImageGrip.BOTTOM) dy else -dy
+        val scale = ((bounds.height + grow) / bounds.height).coerceAtLeast(MinSide / bounds.height)
+        return ImageReshape(image.width, maxOf(1, (image.height * scale).toInt()), image.crop)
     }
 
     /** El hueco que ocupará la imagen tras [reshape]; el punto opuesto al elegido se queda quieto. */

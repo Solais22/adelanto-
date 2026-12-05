@@ -94,3 +94,45 @@ class FreePositionTest {
         assertEquals(a.top, b.top, 0.01f)
     }
 }
+
+/** Los lados de una figura la estiran en una sola dirección; los de una foto la recortan. */
+class ShapeStretchTest {
+    private val bounds = LayoutRect(0f, 0f, 100f, 50f)
+    private val shape = com.amaranto.core.model.block.ShapeSpec("RECT", -65536, null, 14)
+    private val figure = Image("f", 1000, 500, shape = shape)
+    private val photo = Image("p", 1000, 500)
+
+    @Test
+    fun `el lado derecho de una figura solo cambia el ancho`() {
+        val result = ImageGeometry.reshape(figure, bounds, ImageGrip.RIGHT, 50f, 30f, 1000f)
+        assertEquals(1500, result.width)
+        assertEquals(500, result.height)
+        assertEquals(figure.crop, result.crop)
+    }
+
+    @Test
+    fun `el lado de abajo de una figura solo cambia el alto`() {
+        val result = ImageGeometry.reshape(figure, bounds, ImageGrip.BOTTOM, 30f, 25f, 1000f)
+        assertEquals(1000, result.width)
+        assertEquals(750, result.height)
+    }
+
+    @Test
+    fun `el lado izquierdo achica sin pasar del minimo`() {
+        val result = ImageGeometry.reshape(figure, bounds, ImageGrip.LEFT, 500f, 0f, 1000f)
+        assertTrue(result.width >= 1)
+        assertEquals(120, result.width)
+    }
+
+    @Test
+    fun `el lado de una foto sigue recortando`() {
+        val result = ImageGeometry.reshape(photo, bounds, ImageGrip.RIGHT, -50f, 0f, 1000f)
+        assertTrue(result.crop.right > 0f)
+    }
+
+    @Test
+    fun `una figura no se estira mas del ancho de la columna`() {
+        val result = ImageGeometry.reshape(figure, bounds, ImageGrip.RIGHT, 5000f, 0f, 200f)
+        assertEquals(2000, result.width)
+    }
+}

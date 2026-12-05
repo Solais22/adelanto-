@@ -815,6 +815,22 @@ object AmarantoIcons {
     val MoveLeft by lazy { icon("MoveLeft") { moveTo(19f, 12f); lineTo(6f, 12f); moveTo(11f, 7f); lineTo(6f, 12f); lineTo(11f, 17f) } }
     val MoveRight by lazy { icon("MoveRight") { moveTo(5f, 12f); lineTo(18f, 12f); moveTo(13f, 7f); lineTo(18f, 12f); lineTo(13f, 17f) } }
 
+    // --- Menú del objeto ---
+    val MoveFree by lazy {
+        icon("MoveFree") {
+            moveTo(12f, 3f); lineTo(12f, 21f); moveTo(3f, 12f); lineTo(21f, 12f)
+            moveTo(9f, 6f); lineTo(12f, 3f); lineTo(15f, 6f); moveTo(9f, 18f); lineTo(12f, 21f); lineTo(15f, 18f)
+            moveTo(6f, 9f); lineTo(3f, 12f); lineTo(6f, 15f); moveTo(18f, 9f); lineTo(21f, 12f); lineTo(18f, 15f)
+        }
+    }
+    val BringFront by lazy { icon("BringFront") { roundRect(4f, 4f, 11f, 11f, 1.5f); roundRect(9f, 9f, 11f, 11f, 1.5f) } }
+    val SendBack by lazy { icon("SendBack") { roundRect(9f, 9f, 11f, 11f, 1.5f); roundRect(4f, 4f, 11f, 11f, 1.5f) } }
+    val AlignTop by lazy { icon("AlignTop") { moveTo(4f, 5f); lineTo(20f, 5f); roundRect(7f, 8f, 4f, 10f, 1f); roundRect(13f, 8f, 4f, 6f, 1f) } }
+    val AlignMiddle by lazy { icon("AlignMiddle") { moveTo(4f, 12f); lineTo(20f, 12f); roundRect(7f, 6f, 4f, 12f, 1f); roundRect(13f, 8f, 4f, 8f, 1f) } }
+    val AlignBottom by lazy { icon("AlignBottom") { moveTo(4f, 19f); lineTo(20f, 19f); roundRect(7f, 6f, 4f, 10f, 1f); roundRect(13f, 10f, 4f, 6f, 1f) } }
+    val ObjectAlign by lazy { icon("ObjectAlign") { moveTo(4f, 4f); lineTo(4f, 20f); roundRect(7f, 6f, 12f, 4f, 1f); roundRect(7f, 14f, 8f, 4f, 1f) } }
+    val Back by lazy { icon("Back") { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) } }
+
     // --- Formato del cuadro de texto ---
     val BoxFrame by lazy { icon("BoxFrame") { roundRect(4f, 6f, 16f, 12f, 2f); roundRect(7f, 9f, 10f, 6f, 1f) } }
     val BoxPlain by lazy {
