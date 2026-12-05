@@ -77,17 +77,23 @@ fun LogsScreen(onBack: () -> Unit) {
         }
         item(key = "acciones") {
             Column(verticalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs)) {
-                SheetAction(AmarantoIcons.Share, "Compartir el registro") {
-                    share(context, shareText(context))
-                }
-                SheetAction(AmarantoIcons.Copy, "Copiar el registro") {
-                    copy(context, shareText(context))
-                    notice = "Registro copiado"
-                }
-                SheetAction(AmarantoIcons.Trash, "Borrar el registro") {
-                    AppLog.clear()
-                    notice = "Registro borrado"
-                }
+                SheetAction(AmarantoIcons.Share, "Compartir el registro", onClick = { share(context, shareText(context)) })
+                SheetAction(
+                    AmarantoIcons.Copy,
+                    "Copiar el registro",
+                    onClick = {
+                        copy(context, shareText(context))
+                        notice = "Registro copiado"
+                    },
+                )
+                SheetAction(
+                    AmarantoIcons.Trash,
+                    "Borrar el registro",
+                    onClick = {
+                        AppLog.clear()
+                        notice = "Registro borrado"
+                    },
+                )
             }
         }
         notice?.let { text ->
