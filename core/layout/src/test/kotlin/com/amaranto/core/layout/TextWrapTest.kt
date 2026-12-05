@@ -126,7 +126,7 @@ class ShapeStretchTest {
 
     @Test
     fun `el lado de una foto sigue recortando`() {
-        val result = ImageGeometry.reshape(photo, bounds, ImageGrip.RIGHT, -50f, 0f, 1000f)
+        val result = ImageGeometry.reshape(photo, bounds, ImageGrip.RIGHT, -50f, 0f, 1000f, cropMode = true)
         assertTrue(result.crop.right > 0f)
     }
 

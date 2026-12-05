@@ -3,7 +3,7 @@ package com.amaranto.core.layout
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Image
 
-/** Los ocho puntos que se arrastran en una imagen: las esquinas cambian el tamaño y los lados recortan. */
+/** Los ocho puntos que se arrastran en una imagen: las esquinas cambian el tamaño sin deformar, los lados estiran el ancho o el alto y, en modo recorte, recortan. */
 enum class ImageGrip(val isCorner: Boolean) {
     TOP_LEFT(true), TOP(false), TOP_RIGHT(true), RIGHT(false),
     BOTTOM_RIGHT(true), BOTTOM(false), BOTTOM_LEFT(true), LEFT(false),
@@ -47,14 +47,23 @@ object ImageGeometry {
 
     /**
      * La imagen después de mover [grip] una distancia ([dx], [dy]) en unidades de maquetación.
-     * Las esquinas escalan sin deformar; los lados recortan (solo sin girar) y encogen el hueco
-     * para que lo que queda a la vista no se estire. [maxWidth] es el ancho disponible.
+     * Las esquinas escalan sin deformar y los lados estiran solo el ancho o solo el alto. Con
+     * [cropMode] los lados recortan (solo fotos) y encogen el hueco para que lo que queda a la
+     * vista no se estire. [maxWidth] es el ancho disponible.
      */
-    fun reshape(image: Image, bounds: LayoutRect, grip: ImageGrip, dx: Float, dy: Float, maxWidth: Float): ImageReshape {
+    fun reshape(
+        image: Image,
+        bounds: LayoutRect,
+        grip: ImageGrip,
+        dx: Float,
+        dy: Float,
+        maxWidth: Float,
+        cropMode: Boolean = false,
+    ): ImageReshape {
         val width = bounds.width
         val height = bounds.height
-        // Las figuras no se recortan: sus lados las estiran solo a lo ancho o a lo alto.
-        if (!grip.isCorner && image.shape != null) return stretch(image, bounds, grip, dx, dy, maxWidth)
+        // Las figuras nunca se recortan, y una foto solo en modo recorte: si no, el lado estira.
+        if (!grip.isCorner && (image.shape != null || !cropMode)) return stretch(image, bounds, grip, dx, dy, maxWidth)
         if (!grip.isCorner) return crop(image, grip, if (grip == ImageGrip.LEFT) dx else -dx, if (grip == ImageGrip.TOP) dy else -dy, width, height)
         val growX = if (grip == ImageGrip.TOP_RIGHT || grip == ImageGrip.BOTTOM_RIGHT) dx else -dx
         val growY = if (grip == ImageGrip.BOTTOM_LEFT || grip == ImageGrip.BOTTOM_RIGHT) dy else -dy

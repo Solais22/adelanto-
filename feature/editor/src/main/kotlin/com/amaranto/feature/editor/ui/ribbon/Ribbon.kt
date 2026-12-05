@@ -68,6 +68,7 @@ fun Ribbon(
             if (ribbon.expanded && ribbon.tab == RibbonTab.INSERT && ribbon.page == null) ribbon.open(RibbonTab.FIGURE)
         } else {
             ribbon.leaveFigure()
+            host.context.ui.cropMode = false
         }
     }
     val settings = LocalGlassSettings.current

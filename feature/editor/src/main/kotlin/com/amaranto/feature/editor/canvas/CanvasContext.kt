@@ -78,6 +78,9 @@ class CanvasState {
     /** El arrastre de un punto de imagen en curso, con el hueco que tendría. */
     var imageDrag by mutableStateOf<ImageDrag?>(null)
 
+    /** Con una foto seleccionada, sus lados recortan en vez de estirar. */
+    var cropMode by mutableStateOf(false)
+
     /** Lo que muestra el menú de un objeto (imagen o figura) seleccionado. */
     var objectMode by mutableStateOf(ObjectMenuMode.MAIN)
 
@@ -213,7 +216,7 @@ class CanvasContext(
     fun moveImageDrag(drag: ImageDrag, delta: Offset) {
         val result = ImageGeometry.reshape(
             drag.fragment.image, drag.fragment.bounds, drag.grip,
-            viewport.toUnits(delta.x), viewport.toUnits(delta.y), drag.maxWidth,
+            viewport.toUnits(delta.x), viewport.toUnits(delta.y), drag.maxWidth, ui.cropMode,
         )
         val preview = ImageGeometry.resultingBounds(drag.fragment.image, drag.fragment.bounds, drag.grip, result)
         ui.imageDrag = drag.copy(preview = preview, result = result)

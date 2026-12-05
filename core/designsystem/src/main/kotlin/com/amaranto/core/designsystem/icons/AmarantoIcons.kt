@@ -824,6 +824,7 @@ object AmarantoIcons {
         }
     }
     val BringFront by lazy { icon("BringFront") { roundRect(4f, 4f, 11f, 11f, 1.5f); roundRect(9f, 9f, 11f, 11f, 1.5f) } }
+    val CropTool by lazy { icon("CropTool") { moveTo(7f, 3f); lineTo(7f, 17f); lineTo(21f, 17f); moveTo(3f, 7f); lineTo(17f, 7f); lineTo(17f, 21f) } }
     val SendBack by lazy { icon("SendBack") { roundRect(9f, 9f, 11f, 11f, 1.5f); roundRect(4f, 4f, 11f, 11f, 1.5f) } }
     val AlignTop by lazy { icon("AlignTop") { moveTo(4f, 5f); lineTo(20f, 5f); roundRect(7f, 8f, 4f, 10f, 1f); roundRect(13f, 8f, 4f, 6f, 1f) } }
     val AlignMiddle by lazy { icon("AlignMiddle") { moveTo(4f, 12f); lineTo(20f, 12f); roundRect(7f, 6f, 4f, 12f, 1f); roundRect(13f, 8f, 4f, 8f, 1f) } }

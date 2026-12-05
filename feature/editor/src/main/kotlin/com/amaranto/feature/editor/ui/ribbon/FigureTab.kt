@@ -86,6 +86,7 @@ private fun ShapeFormatSection(host: EditorHost, spec: ShapeSpec) {
 @Composable
 private fun SizeSection(host: EditorHost) {
     val size = host.observe<Pair<Int, Int>?> { state.selectedPicture?.let { it.width to it.height } } ?: return
+    val isPhoto = host.observe { state.selectedPicture?.shape == null }
     RibbonSection("Tamaño") {
         RibbonRow {
             Stepper(
@@ -100,6 +101,18 @@ private fun SizeSection(host: EditorHost) {
                 onLess = { resize(host, 0, -SizeStepPercent) },
                 onMore = { resize(host, 0, SizeStepPercent) },
             )
+        }
+        if (isPhoto) {
+            val cropping = host.context.ui.cropMode
+            RibbonRow {
+                RibbonPill(
+                    "Recortar",
+                    icon = AmarantoIcons.CropTool,
+                    onClick = { host.context.ui.cropMode = !cropping },
+                    selected = cropping,
+                    description = "Con el recorte activo, arrastrar un lado de la foto la recorta; sin él, la estira",
+                )
+            }
         }
     }
 }

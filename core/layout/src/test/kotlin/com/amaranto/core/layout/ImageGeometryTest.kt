@@ -46,21 +46,21 @@ class ImageGeometryTest {
 
     @Test
     fun `un lado recorta y encoge el hueco para no estirar lo que queda`() {
-        val cropped = ImageGeometry.reshape(image, bounds, ImageGrip.LEFT, 50f, 0f, maxWidth = 1000f)
+        val cropped = ImageGeometry.reshape(image, bounds, ImageGrip.LEFT, 50f, 0f, maxWidth = 1000f, cropMode = true)
         assertEquals(0.25f, cropped.crop.left, 0.001f)
         assertEquals(1500, cropped.width)
         assertEquals(1000, cropped.height)
         // Arrastrar hacia fuera devuelve lo recortado, sin pasar de cero.
-        val back = ImageGeometry.reshape(image.copy(width = 1500, crop = cropped.crop), LayoutRect(100f, 100f, 250f, 200f), ImageGrip.LEFT, -500f, 0f, maxWidth = 1000f)
+        val back = ImageGeometry.reshape(image.copy(width = 1500, crop = cropped.crop), LayoutRect(100f, 100f, 250f, 200f), ImageGrip.LEFT, -500f, 0f, maxWidth = 1000f, cropMode = true)
         assertEquals(0f, back.crop.left, 0.001f)
         assertEquals(2000, back.width)
     }
 
     @Test
     fun `el recorte nunca cubre toda la imagen`() {
-        val cut = ImageGeometry.reshape(image, bounds, ImageGrip.RIGHT, -5000f, 0f, maxWidth = 1000f)
+        val cut = ImageGeometry.reshape(image, bounds, ImageGrip.RIGHT, -5000f, 0f, maxWidth = 1000f, cropMode = true)
         assertTrue(cut.crop.right <= 0.9f)
-        val both = ImageGeometry.reshape(image.copy(crop = Crop(left = 0.5f)), bounds, ImageGrip.RIGHT, -5000f, 0f, maxWidth = 1000f)
+        val both = ImageGeometry.reshape(image.copy(crop = Crop(left = 0.5f)), bounds, ImageGrip.RIGHT, -5000f, 0f, maxWidth = 1000f, cropMode = true)
         assertTrue(both.crop.left + both.crop.right <= 0.9f + 0.0001f)
     }
 
@@ -71,5 +71,17 @@ class ImageGeometryTest {
         assertEquals(bounds.right, box.right, 0.01f)
         assertEquals(bounds.bottom, box.bottom, 0.01f)
         assertEquals(300f, box.width, 0.01f)
+    }
+
+    @Test
+    fun `sin modo recorte el lado de una foto la estira sin recortar`() {
+        val wider = ImageGeometry.reshape(image, bounds, ImageGrip.RIGHT, 50f, 0f, maxWidth = 1000f)
+        assertTrue(wider.width > image.width)
+        assertEquals(image.height, wider.height)
+        assertEquals(image.crop, wider.crop)
+        val shorter = ImageGeometry.reshape(image, bounds, ImageGrip.BOTTOM, 0f, -20f, maxWidth = 1000f)
+        assertTrue(shorter.height < image.height)
+        assertEquals(image.width, shorter.width)
+        assertEquals(image.crop, shorter.crop)
     }
 }
