@@ -415,8 +415,8 @@ def table_tour():
     tap("Insertar fila debajo")
     tap("Insertar columna a la derecha")
     alive("al añadir filas y columnas")
-    # Se cierra el panel para dejar la hoja libre.
-    tap("Insertar")
+    # Se cierra el panel para dejar la hoja libre (con la tabla, el panel está en «Tabla»).
+    tap("Recoger las herramientas")
     time.sleep(5)
     created = set(saved_files()) - before
     assert len(created) == 1, f"Se esperaba un documento nuevo: {created}"
