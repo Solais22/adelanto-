@@ -21,7 +21,8 @@ private val ImagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG
 fun Canvas.drawImageFragment(fragment: ImageFragment, bitmap: Bitmap) {
     val bounds = fragment.bounds
     val image = fragment.image
-    val crop = image.crop
+    // Una figura nunca se recorta: así su marco se ve entero aunque se haya achicado antes.
+    val crop = if (image.shape != null) com.amaranto.core.model.block.Crop() else image.crop
     val source = Rect(
         (bitmap.width * crop.left).toInt(),
         (bitmap.height * crop.top).toInt(),

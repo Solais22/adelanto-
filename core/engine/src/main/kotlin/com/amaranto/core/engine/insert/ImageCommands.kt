@@ -6,6 +6,7 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.CommandResult
 import com.amaranto.core.engine.command.command
 import com.amaranto.core.engine.command.expect
+import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.PageBreak
@@ -136,10 +137,15 @@ internal fun imageCommands(): List<Command> = listOf(
     },
     imageCommand("image.reshape", "Cambiar imagen") { image, args ->
         val shape = args.expect<CommandArgs.ImageShape>()
-        image.copy(width = maxOf(MinWidth, shape.width), height = maxOf(1, shape.height), crop = shape.crop)
+        image.copy(
+            width = maxOf(MinWidth, shape.width),
+            height = maxOf(1, shape.height),
+            crop = if (image.shape != null) Crop() else shape.crop,
+        )
     },
     imageCommand("image.crop", "Recortar imagen") { image, args ->
-        image.copy(crop = args.expect<CommandArgs.Cropping>().crop)
+        // Las figuras no se recortan: se estiran.
+        if (image.shape != null) image else image.copy(crop = args.expect<CommandArgs.Cropping>().crop)
     },
     imageCommand("image.wrap", "Ajuste de texto") { image, args ->
         image.copy(wrap = args.expect<CommandArgs.Wrapping>().wrap)

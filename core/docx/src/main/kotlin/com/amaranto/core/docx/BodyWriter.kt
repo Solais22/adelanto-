@@ -3,6 +3,7 @@ package com.amaranto.core.docx
 import com.amaranto.core.model.block.Block
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.FieldType
+import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.Image
 import com.amaranto.core.model.block.ImageTone
 import com.amaranto.core.model.style.Alignment
@@ -250,7 +251,7 @@ internal class BodyWriter(
                             }
                             if (image.tone == ImageTone.GRAYSCALE) element("a:grayscl")
                         }
-                        val crop = image.crop
+                        val crop = if (image.shape != null) Crop() else image.crop
                         element(
                             "a:srcRect",
                             "l" to cropValue(crop.left), "t" to cropValue(crop.top),

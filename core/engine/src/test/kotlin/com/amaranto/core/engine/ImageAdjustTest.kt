@@ -75,3 +75,31 @@ class ImageAdjustTest {
         assertEquals(-20000, editor.state.selectedPicture?.offsetY)
     }
 }
+
+class ShapeNoCropTest {
+    private fun conFigura(): Editor {
+        val editor = editor("Hola")
+        editor.select(0, 4)
+        val spec = com.amaranto.core.model.block.ShapeSpec("RECT", -65536, null, 14)
+        editor.execute("insert.image", CommandArgs.Picture(Image("forma-1", 2000, 1000, shape = spec)))
+        return editor
+    }
+
+    @Test
+    fun `una figura no admite recorte`() {
+        val editor = conFigura()
+        editor.execute("image.crop", CommandArgs.Cropping(com.amaranto.core.model.block.Crop(0.1f, 0f, 0.2f, 0f)))
+        assertEquals(com.amaranto.core.model.block.Crop(), editor.state.selectedPicture?.crop)
+    }
+
+    @Test
+    fun `cambiar el tamano de una figura borra cualquier recorte previo`() {
+        val editor = conFigura()
+        editor.execute(
+            "image.reshape",
+            CommandArgs.ImageShape(1500, 800, com.amaranto.core.model.block.Crop(0f, 0f, 0.3f, 0.3f)),
+        )
+        assertEquals(1500, editor.state.selectedPicture?.width)
+        assertEquals(com.amaranto.core.model.block.Crop(), editor.state.selectedPicture?.crop)
+    }
+}
