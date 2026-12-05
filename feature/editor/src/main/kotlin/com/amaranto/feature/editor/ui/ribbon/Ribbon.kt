@@ -65,7 +65,7 @@ fun Ribbon(
     LaunchedEffect(figure) {
         if (figure) {
             // Al seleccionar una figura con el panel abierto, se pasa a sus herramientas.
-            if (ribbon.expanded && ribbon.tab == RibbonTab.INSERT && ribbon.page == null) ribbon.open(RibbonTab.FIGURE)
+            if (ribbon.expanded && ribbon.tab != RibbonTab.FIGURE && ribbon.page == null) ribbon.open(RibbonTab.FIGURE)
         } else {
             ribbon.leave(RibbonTab.FIGURE)
             host.context.ui.cropMode = false
@@ -73,9 +73,14 @@ fun Ribbon(
     }
     // Y la pestaña «Tabla», mientras el cursor está dentro de una tabla.
     val inTable = host.state("table.delete").enabled
+    val tabScroll = rememberScrollState()
+    // Las pestañas contextuales van primero y, al aparecer, la fila vuelve al principio.
+    LaunchedEffect(figure, inTable) {
+        if (figure || inTable) tabScroll.animateScrollTo(0)
+    }
     LaunchedEffect(inTable) {
         if (inTable) {
-            if (ribbon.expanded && ribbon.tab == RibbonTab.INSERT && ribbon.page == null) ribbon.open(RibbonTab.TABLE)
+            if (ribbon.expanded && ribbon.tab != RibbonTab.TABLE && ribbon.page == null) ribbon.open(RibbonTab.TABLE)
         } else {
             ribbon.leave(RibbonTab.TABLE)
         }
@@ -98,7 +103,6 @@ fun Ribbon(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val tabScroll = rememberScrollState()
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -110,7 +114,9 @@ fun Ribbon(
                     .padding(horizontal = GlassTokens.Space.S),
                 horizontalArrangement = Arrangement.spacedBy(GlassTokens.Space.Xs),
             ) {
-                RibbonTab.entries.filter { (it != RibbonTab.FIGURE || figure) && (it != RibbonTab.TABLE || inTable) }.forEach { tab ->
+                (listOf(RibbonTab.TABLE, RibbonTab.FIGURE) + RibbonTab.entries.filter { it != RibbonTab.TABLE && it != RibbonTab.FIGURE })
+                    .filter { (it != RibbonTab.FIGURE || figure) && (it != RibbonTab.TABLE || inTable) }
+                    .forEach { tab ->
                     val inView = remember { BringIntoViewRequester() }
                     val chosen = tab == ribbon.tab && ribbon.expanded
                     // La pestaña abierta se trae entera a la vista.
