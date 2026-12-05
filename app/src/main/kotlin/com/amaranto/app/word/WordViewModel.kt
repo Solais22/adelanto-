@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amaranto.data.documents.DocumentRepository
+import com.amaranto.core.model.log.AppLog
 import com.amaranto.data.word.WordTransfer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -50,6 +51,7 @@ class WordViewModel @Inject constructor(
         viewModelScope.launch {
             state.value = try {
                 val opened = transfer.open(uri)
+                AppLog.i("Word", "Archivo abierto; avisos: ${opened.warnings.size}")
                 val notice = opened.warnings.takeIf { it.isNotEmpty() }?.let {
                     WordNotice(
                         "Se abrió con cambios",
@@ -59,6 +61,7 @@ class WordViewModel @Inject constructor(
                 }
                 WordUiState(notice = notice, documentToOpen = opened.documentId)
             } catch (error: IOException) {
+                AppLog.e("Word", "Fallo de archivo", error)
                 failure(OpenFailed, error)
             }
         }
@@ -87,6 +90,7 @@ class WordViewModel @Inject constructor(
                     )
                 }
             } catch (error: IOException) {
+                AppLog.e("Word", "Fallo de archivo", error)
                 failure(SaveFailed, error)
             }
         }

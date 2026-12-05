@@ -39,6 +39,7 @@ import com.amaranto.app.update.WhatsNewScreen
 import com.amaranto.feature.settings.AboutScreen
 import com.amaranto.feature.settings.AppearanceScreen
 import com.amaranto.feature.settings.EditingScreen
+import com.amaranto.feature.settings.LogsScreen
 import com.amaranto.feature.settings.PendingSection
 import com.amaranto.feature.settings.SettingsScreen
 import com.amaranto.feature.settings.StageNoticeScreen
@@ -174,7 +175,7 @@ private fun NavGraphBuilder.settingsGraph(
         StageNoticeScreen(PendingSection.Backup, onBack = rememberBack(navController))
     }
     screen(Routes.Logs, bottomPadding) {
-        StageNoticeScreen(PendingSection.Logs, onBack = rememberBack(navController))
+        LogsScreen(onBack = rememberBack(navController))
     }
     screen(Routes.WhatsNew, bottomPadding) {
         WhatsNewScreen(

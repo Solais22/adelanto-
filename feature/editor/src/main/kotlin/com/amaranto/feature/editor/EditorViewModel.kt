@@ -11,6 +11,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.model.log.AppLog
 import com.amaranto.core.engine.Editor
 import com.amaranto.core.engine.input.EditorSession
 import com.amaranto.core.engine.input.LineMove
@@ -173,9 +174,11 @@ class EditorViewModel @Inject constructor(
                     "No se pudo guardar: el documento ya no existe"
                 } else {
                     word.save(uri, documentId, content, name)
+                    AppLog.i("Archivo", "Guardado como Word")
                     "Guardado como Word"
                 }
             } catch (error: IOException) {
+                AppLog.e("Editor", "Fallo de archivo", error)
                 error.message ?: "No se pudo guardar el archivo"
             }
         }
@@ -197,6 +200,7 @@ class EditorViewModel @Inject constructor(
                     if (markdown) "Guardado como Markdown" else "Guardado como texto"
                 }
             } catch (error: IOException) {
+                AppLog.e("Editor", "Fallo de archivo", error)
                 error.message ?: "No se pudo guardar el archivo"
             }
         }
@@ -224,6 +228,7 @@ class EditorViewModel @Inject constructor(
                     null
                 }
             } catch (error: IOException) {
+                AppLog.e("Editor", "Fallo de archivo", error)
                 error.message ?: "No se pudo insertar la imagen"
             }
             if (notice != null) exportNotice = notice
@@ -238,6 +243,7 @@ class EditorViewModel @Inject constructor(
         val uri = item?.uri
         val isImage = clip?.description?.hasMimeType("image/*") == true
         if (uri == null || !isImage) {
+            AppLog.w("Imagen", "Pegar imagen: no hay ninguna imagen en el portapapeles")
             exportNotice = "No hay ninguna imagen copiada"
             return
         }
@@ -318,8 +324,10 @@ class EditorViewModel @Inject constructor(
                         ?: throw IOException("No se pudo escribir el archivo")
                     output.use { out -> made.file.inputStream().use { it.copyTo(out) } }
                 }
+                AppLog.i("Archivo", "Guardado como PDF")
                 "Guardado como PDF"
             } catch (error: IOException) {
+                AppLog.e("Editor", "Fallo de archivo", error)
                 error.message ?: "No se pudo guardar el PDF"
             }
         }
@@ -336,6 +344,7 @@ class EditorViewModel @Inject constructor(
             try {
                 buildPdf()?.let(then)
             } catch (error: IOException) {
+                AppLog.e("Editor", "Fallo de archivo", error)
                 exportNotice = error.message ?: "No se pudo preparar el PDF"
             }
         }
@@ -419,8 +428,10 @@ class EditorViewModel @Inject constructor(
                     session.open(content)
                     pending.value = session.state.document
                     loadState = LoadState.READY
+                    AppLog.i("Editor", "Documento abierto: ${session.state.document.sections.sumOf { it.blocks.size }} bloques, ${savedPages} páginas")
                 }
-            } catch (_: IOException) {
+            } catch (error: IOException) {
+                AppLog.e("Editor", "No se pudo abrir el documento", error)
                 // No se abre ni se guarda nada: el archivo se queda como está.
                 loadState = LoadState.UNREADABLE
             }

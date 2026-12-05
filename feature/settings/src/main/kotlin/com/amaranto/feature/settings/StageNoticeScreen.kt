@@ -24,17 +24,12 @@ enum class PendingSection(val title: String, val message: String) {
         "Copia de seguridad",
         "La copia de seguridad y la restauración llegan en una etapa posterior.",
     ),
-    Logs(
-        "Registros",
-        "El registro de actividad y errores llega en una etapa posterior.",
-    ),
 }
 
 private val PendingSection.icon: ImageVector
     get() = when (this) {
         PendingSection.Saving -> AmarantoIcons.Save
         PendingSection.Backup -> AmarantoIcons.Cloud
-        PendingSection.Logs -> AmarantoIcons.Logs
     }
 
 @Composable

@@ -9,6 +9,7 @@ import com.amaranto.core.engine.command.CommandArgs
 import com.amaranto.core.engine.command.CommandState
 import com.amaranto.core.engine.input.EditorSession
 import com.amaranto.core.engine.input.PlainClipboard
+import com.amaranto.core.model.log.AppLog
 import com.amaranto.feature.editor.canvas.CanvasContext
 
 /**
@@ -24,7 +25,12 @@ class EditorHost(
 ) {
     val session: EditorSession get() = context.session
 
-    fun run(command: String, args: CommandArgs = CommandArgs.None): Boolean = session.execute(command, args)
+    fun run(command: String, args: CommandArgs = CommandArgs.None): Boolean {
+        val done = session.execute(command, args)
+        // Un botón que no hace nada es justo lo que hay que poder contar: queda en el registro.
+        if (!done) AppLog.w("Comando", "No se pudo ejecutar $command")
+        return done
+    }
 
     /**
      * Lee algo del documento y vuelve a componer solo cuando ese algo cambia. Si [read]

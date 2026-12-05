@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amaranto.app.BuildConfig
+import com.amaranto.core.model.log.AppLog
 import com.amaranto.data.update.ReleaseNote
 import com.amaranto.data.update.ReleaseParser
 import com.amaranto.data.update.UpdateChecker
@@ -190,6 +191,7 @@ class UpdateViewModel @Inject constructor(
                     }
                 }
             } catch (error: IOException) {
+                AppLog.e("Actualización", "Fallo de archivo", error)
                 state.update { it.copy(progress = null, message = error.message ?: "No se pudo descargar") }
             }
         }
