@@ -44,6 +44,7 @@ import com.amaranto.core.designsystem.motion.motionSpring
 import com.amaranto.core.designsystem.theme.LocalGlassPalette
 import com.amaranto.core.designsystem.theme.LocalGlassSettings
 import com.amaranto.core.designsystem.tokens.GlassTokens
+import com.amaranto.core.engine.insert.selectedPicture
 import com.amaranto.feature.editor.ui.BarButton
 import com.amaranto.feature.editor.ui.EditorHost
 
