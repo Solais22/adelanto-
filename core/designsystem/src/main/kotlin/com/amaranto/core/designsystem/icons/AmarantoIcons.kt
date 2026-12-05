@@ -829,7 +829,6 @@ object AmarantoIcons {
     val AlignMiddle by lazy { icon("AlignMiddle") { moveTo(4f, 12f); lineTo(20f, 12f); roundRect(7f, 6f, 4f, 12f, 1f); roundRect(13f, 8f, 4f, 8f, 1f) } }
     val AlignBottom by lazy { icon("AlignBottom") { moveTo(4f, 19f); lineTo(20f, 19f); roundRect(7f, 6f, 4f, 10f, 1f); roundRect(13f, 10f, 4f, 6f, 1f) } }
     val ObjectAlign by lazy { icon("ObjectAlign") { moveTo(4f, 4f); lineTo(4f, 20f); roundRect(7f, 6f, 12f, 4f, 1f); roundRect(7f, 14f, 8f, 4f, 1f) } }
-    val Back by lazy { icon("Back") { moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f) } }
 
     // --- Formato del cuadro de texto ---
     val BoxFrame by lazy { icon("BoxFrame") { roundRect(4f, 6f, 16f, 12f, 2f); roundRect(7f, 9f, 10f, 6f, 1f) } }
