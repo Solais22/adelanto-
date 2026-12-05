@@ -21,11 +21,18 @@ Las fases van ordenadas por dependencia técnica. Cada versión cierra un bloque
 - [x] Formato de formas editable: contorno, relleno, transparencia, grosor (0.18)
 - [x] Iconos propios en los botones de texto (0.18)
 - [x] Ajuste de texto alrededor de imágenes: alrededor, arriba y abajo, detrás, delante (0.19)
-- [ ] Posición libre de imágenes y objetos (0.20)
+- [x] Posición de imágenes sueltas con botones (0.20); mover con el dedo, en 0.21
 - [x] Pegar imágenes del portapapeles (0.19)
-- [ ] Brillo, contraste y estilos de imagen (0.20)
+- [x] Brillo, contraste y estilos de color de imagen (0.20)
 
-## Fase C · Texto y párrafo completos (0.21)
+## Fase B2 · Objetos con el dedo y color visual (0.21 y 0.22)
+- [ ] Menú propio del objeto: mover libremente, traer al frente, enviar atrás, alinear, editar
+- [ ] Mover con el dedo, «dejar aquí» y alinear
+- [ ] Asas de ancho y alto por separado; editar la forma al tocarla; agrupar; panel de selección
+- [ ] Selector de color visual: rueda, deslizadores R G B, anterior y actual, transparente
+- [ ] Más formas y degradados
+
+## Fase C · Texto y párrafo completos (0.23)
 - [ ] Bordes y sombreado de párrafo
 - [ ] Espaciado de caracteres y versalitas
 - [ ] Listas multinivel, fijar valor y formatos propios

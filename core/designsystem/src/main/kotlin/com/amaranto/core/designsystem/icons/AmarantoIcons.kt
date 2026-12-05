@@ -785,6 +785,36 @@ object AmarantoIcons {
         }
     }
 
+    // --- Ajustes de imagen y posición ---
+    val BrightnessUp by lazy {
+        icon("BrightnessUp") {
+            circle(12f, 12f, 3.5f)
+            moveTo(12f, 3f); lineTo(12f, 5.5f); moveTo(12f, 18.5f); lineTo(12f, 21f)
+            moveTo(3f, 12f); lineTo(5.5f, 12f); moveTo(18.5f, 12f); lineTo(21f, 12f)
+        }
+    }
+    val BrightnessDown by lazy {
+        icon("BrightnessDown") {
+            circle(12f, 12f, 3.5f)
+            moveTo(6f, 6f); lineTo(7.5f, 7.5f); moveTo(16.5f, 16.5f); lineTo(18f, 18f)
+            moveTo(18f, 6f); lineTo(16.5f, 7.5f); moveTo(7.5f, 16.5f); lineTo(6f, 18f)
+        }
+    }
+    val ContrastUp by lazy {
+        icon("ContrastUp") { circle(12f, 12f, 8f); moveTo(12f, 4f); lineTo(12f, 20f); moveTo(8f, 9f); lineTo(8f, 15f) }
+    }
+    val ContrastDown by lazy {
+        icon("ContrastDown") { circle(12f, 12f, 8f); moveTo(12f, 4f); lineTo(12f, 20f); moveTo(16f, 12f); lineTo(18f, 12f) }
+    }
+    val ToneNormal by lazy { icon("ToneNormal") { roundRect(4f, 5f, 16f, 14f, 2f); circle(9f, 10f, 1.5f); moveTo(5f, 17f); lineTo(10f, 13f); lineTo(14f, 16f); lineTo(19f, 11f) } }
+    val ToneGray by lazy { icon("ToneGray") { roundRect(4f, 5f, 16f, 14f, 2f); moveTo(12f, 5f); lineTo(12f, 19f); moveTo(4f, 12f); lineTo(20f, 12f) } }
+    val ToneSepia by lazy { icon("ToneSepia") { roundRect(4f, 5f, 16f, 14f, 2f); moveTo(4f, 15f); lineTo(8f, 11f); lineTo(12f, 15f); lineTo(16f, 10f); lineTo(20f, 14f) } }
+    val ToneInvert by lazy { icon("ToneInvert", filled = true) { roundRect(4f, 5f, 16f, 14f, 2f) } }
+    val MoveUp by lazy { icon("MoveUp") { moveTo(12f, 19f); lineTo(12f, 6f); moveTo(7f, 11f); lineTo(12f, 6f); lineTo(17f, 11f) } }
+    val MoveDown by lazy { icon("MoveDown") { moveTo(12f, 5f); lineTo(12f, 18f); moveTo(7f, 13f); lineTo(12f, 18f); lineTo(17f, 13f) } }
+    val MoveLeft by lazy { icon("MoveLeft") { moveTo(19f, 12f); lineTo(6f, 12f); moveTo(11f, 7f); lineTo(6f, 12f); lineTo(11f, 17f) } }
+    val MoveRight by lazy { icon("MoveRight") { moveTo(5f, 12f); lineTo(18f, 12f); moveTo(13f, 7f); lineTo(18f, 12f); lineTo(13f, 17f) } }
+
     // --- Formato del cuadro de texto ---
     val BoxFrame by lazy { icon("BoxFrame") { roundRect(4f, 6f, 16f, 12f, 2f); roundRect(7f, 9f, 10f, 6f, 1f) } }
     val BoxPlain by lazy {

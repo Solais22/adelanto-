@@ -28,6 +28,7 @@ import com.amaranto.core.engine.insert.linkUnderCaret
 import com.amaranto.core.engine.command.ToggleState
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.BorderStyle
+import com.amaranto.core.model.block.ImageTone
 import com.amaranto.core.model.block.TextWrap
 import com.amaranto.core.model.block.TableAlignment
 import com.amaranto.core.model.style.Alignment
@@ -429,6 +430,30 @@ private fun ImageToolsSection(host: EditorHost) {
             )
         }
         RibbonRow {
+            AdjustPill(host, "Más brillo", AmarantoIcons.BrightnessUp, 10, 0)
+            AdjustPill(host, "Menos brillo", AmarantoIcons.BrightnessDown, -10, 0)
+            AdjustPill(host, "Más contraste", AmarantoIcons.ContrastUp, 0, 10)
+            AdjustPill(host, "Menos contraste", AmarantoIcons.ContrastDown, 0, -10)
+        }
+        RibbonRow {
+            for ((tone, label, icon) in ToneChoices) {
+                RibbonPill(
+                    label,
+                    onClick = { host.run("image.tone", CommandArgs.ImageToneChoice(tone)) },
+                    icon = icon,
+                    description = "Estilo de color de la imagen: $label",
+                )
+            }
+        }
+        if (host.state("image.move").enabled) {
+            RibbonRow {
+                MovePill(host, "Subir", AmarantoIcons.MoveUp, 0, -MoveStep)
+                MovePill(host, "Bajar", AmarantoIcons.MoveDown, 0, MoveStep)
+                MovePill(host, "A la izquierda", AmarantoIcons.MoveLeft, -MoveStep, 0)
+                MovePill(host, "A la derecha", AmarantoIcons.MoveRight, MoveStep, 0)
+            }
+        }
+        RibbonRow {
             RibbonPill(
                 "Girar a la izquierda",
                 onClick = { host.run("image.rotate", CommandArgs.Number(270)) },
@@ -449,6 +474,40 @@ private fun ImageToolsSection(host: EditorHost) {
             )
         }
     }
+}
+
+/** Estilos de color de una imagen: valor, rótulo e icono. */
+private val ToneChoices = listOf(
+    Triple(ImageTone.NORMAL, "Original", AmarantoIcons.ToneNormal),
+    Triple(ImageTone.GRAYSCALE, "Grises", AmarantoIcons.ToneGray),
+    Triple(ImageTone.SEPIA, "Sepia", AmarantoIcons.ToneSepia),
+    Triple(ImageTone.INVERT, "Invertir", AmarantoIcons.ToneInvert),
+)
+
+/** Cuánto se mueve una imagen suelta con cada toque: unos 0,5 cm. */
+private const val MoveStep = 280
+
+@Composable
+private fun AdjustPill(host: EditorHost, label: String, icon: ImageVector, brightness: Int, contrast: Int) {
+    RibbonPill(
+        label,
+        onClick = {
+            val image = host.session.state.selectedPicture ?: return@RibbonPill
+            host.run("image.adjust", CommandArgs.ImageAdjust(image.brightness + brightness, image.contrast + contrast))
+        },
+        icon = icon,
+        description = "$label de la imagen (de 10 en 10, hasta 100)",
+    )
+}
+
+@Composable
+private fun MovePill(host: EditorHost, label: String, icon: ImageVector, dx: Int, dy: Int) {
+    RibbonPill(
+        label,
+        onClick = { host.run("image.move", CommandArgs.Nudge(dx, dy)) },
+        icon = icon,
+        description = "Mover la imagen: $label",
+    )
 }
 
 /** Porcentajes del tamaño actual que se ofrecen. */

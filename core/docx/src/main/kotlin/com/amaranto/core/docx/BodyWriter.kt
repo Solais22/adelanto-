@@ -4,6 +4,7 @@ import com.amaranto.core.model.block.Block
 import com.amaranto.core.model.block.Border
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ImageTone
 import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
@@ -209,8 +210,11 @@ internal class BodyWriter(
             "locked" to 0, "layoutInCell" to 1, "allowOverlap" to 1,
         ) {
             element("wp:simplePos", "x" to 0, "y" to 0)
-            element("wp:positionH", "relativeFrom" to "column") { element("wp:posOffset") { text("0") } }
-            element("wp:positionV", "relativeFrom" to "paragraph") { element("wp:posOffset") { text("0") } }
+            val free = image.wrap == TextWrap.BEHIND || image.wrap == TextWrap.IN_FRONT
+            val offsetX = if (free) image.offsetX.toLong() * Ooxml.EmuPerTwip else 0L
+            val offsetY = if (free) image.offsetY.toLong() * Ooxml.EmuPerTwip else 0L
+            element("wp:positionH", "relativeFrom" to "column") { element("wp:posOffset") { text(offsetX.toString()) } }
+            element("wp:positionV", "relativeFrom" to "paragraph") { element("wp:posOffset") { text(offsetY.toString()) } }
             element("wp:extent", "cx" to width, "cy" to height)
             val wrap = "wp:" + Ooxml.Wraps.getValue(image.wrap)
             when (image.wrap) {
@@ -240,7 +244,12 @@ internal class BodyWriter(
                         element("pic:cNvPicPr")
                     }
                     element("pic:blipFill") {
-                        element("a:blip", "r:embed" to relation)
+                        element("a:blip", "r:embed" to relation) {
+                            if (image.brightness != 0 || image.contrast != 0) {
+                                element("a:lum", "bright" to (image.brightness * 1000).takeIf { it != 0 }, "contrast" to (image.contrast * 1000).takeIf { it != 0 })
+                            }
+                            if (image.tone == ImageTone.GRAYSCALE) element("a:grayscl")
+                        }
                         val crop = image.crop
                         element(
                             "a:srcRect",

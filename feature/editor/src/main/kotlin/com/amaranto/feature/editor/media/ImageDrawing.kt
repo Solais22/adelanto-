@@ -2,10 +2,14 @@ package com.amaranto.feature.editor.media
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import com.amaranto.core.layout.ImageFragment
+import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ImageTone
 
 /** Un solo [Paint] para imágenes: suavizado al escalar. */
 private val ImagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -32,6 +36,46 @@ fun Canvas.drawImageFragment(fragment: ImageFragment, bitmap: Bitmap) {
     save()
     translate(centerX, centerY)
     rotate(image.rotationDegrees.toFloat())
-    drawBitmap(bitmap, source, RectF(-width / 2, -height / 2, width / 2, height / 2), ImagePaint)
+    drawBitmap(bitmap, source, RectF(-width / 2, -height / 2, width / 2, height / 2), paintFor(image))
     restore()
+}
+
+/** El pincel normal, o uno con el brillo, el contraste y el estilo de color de [image]. */
+private fun paintFor(image: Image): Paint {
+    if (image.brightness == 0 && image.contrast == 0 && image.tone == ImageTone.NORMAL) return ImagePaint
+    val matrix = ColorMatrix()
+    when (image.tone) {
+        ImageTone.NORMAL -> Unit
+        ImageTone.GRAYSCALE -> matrix.setSaturation(0f)
+        ImageTone.SEPIA -> matrix.set(
+            floatArrayOf(
+                0.393f, 0.769f, 0.189f, 0f, 0f,
+                0.349f, 0.686f, 0.168f, 0f, 0f,
+                0.272f, 0.534f, 0.131f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+        ImageTone.INVERT -> matrix.set(
+            floatArrayOf(
+                -1f, 0f, 0f, 0f, 255f,
+                0f, -1f, 0f, 0f, 255f,
+                0f, 0f, -1f, 0f, 255f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+    }
+    // Contraste: escala alrededor del gris medio; brillo: suma o resta luz.
+    val scale = 1f + image.contrast / 100f
+    val shift = 128f * (1f - scale) + image.brightness / 100f * 255f
+    matrix.postConcat(
+        ColorMatrix(
+            floatArrayOf(
+                scale, 0f, 0f, 0f, shift,
+                0f, scale, 0f, 0f, shift,
+                0f, 0f, scale, 0f, shift,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        ),
+    )
+    return Paint(ImagePaint).apply { colorFilter = ColorMatrixColorFilter(matrix) }
 }

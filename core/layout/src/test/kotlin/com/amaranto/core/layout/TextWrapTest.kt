@@ -69,3 +69,28 @@ class TextWrapTest {
         assertEquals(20, layout.text().measured.lines[0].end)
     }
 }
+
+/** Posición libre de las imágenes detrás o delante del texto. */
+class FreePositionTest {
+    @Test
+    fun `una imagen suelta se corre lo que se le pidio`() {
+        val base = layoutOf(documentOf(Image("m", 500, 150, wrap = TextWrap.BEHIND), p("hola")))
+        val moved = layoutOf(
+            documentOf(Image("m", 500, 150, wrap = TextWrap.BEHIND, offsetX = 500, offsetY = 100), p("hola")),
+        )
+        val a = base.pages[0].fragments.filterIsInstance<ImageFragment>().single().bounds
+        val b = moved.pages[0].fragments.filterIsInstance<ImageFragment>().single().bounds
+        // 500 twips son 100 unidades de diseño.
+        assertEquals(a.left + 100f, b.left, 0.01f)
+        assertEquals(a.top + 20f, b.top, 0.01f)
+    }
+
+    @Test
+    fun `una imagen en linea ignora el desplazamiento`() {
+        val layout = layoutOf(documentOf(Image("m", 500, 150, offsetX = 500, offsetY = 500)))
+        val a = layoutOf(documentOf(Image("m", 500, 150))).pages[0].fragments.filterIsInstance<ImageFragment>().single().bounds
+        val b = layout.pages[0].fragments.filterIsInstance<ImageFragment>().single().bounds
+        assertEquals(a.left, b.left, 0.01f)
+        assertEquals(a.top, b.top, 0.01f)
+    }
+}

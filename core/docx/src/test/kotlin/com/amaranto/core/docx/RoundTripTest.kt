@@ -7,6 +7,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ImageTone
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
 import com.amaranto.core.model.block.Run
@@ -227,6 +228,8 @@ class RoundTripTest {
             add(Image("foto.png", 2880, 2160, altText = "Una foto <bonita>"))
             add(Image("otra.jpg", 1440, 720, rotationDegrees = 90, crop = Crop(0.1f, 0.2f, 0.3f, 0.25f)))
             TextWrap.entries.forEach { add(Image("foto.png", 1000, 1000, wrap = it)) }
+            add(Image("foto.png", 1000, 600, brightness = 30, contrast = -20, tone = ImageTone.GRAYSCALE))
+            add(Image("foto.png", 900, 500, wrap = TextWrap.BEHIND, offsetX = 1200, offsetY = -400))
             add(Image("foto.png", 1000, 600, align = Alignment.CENTER))
             add(Image("otra.jpg", 1000, 600, align = Alignment.END))
             add(Table(listOf(4000), listOf(TableRow(listOf(TableCell(listOf(Image("otra.jpg", 600, 600))))))))

@@ -18,6 +18,9 @@ data class Crop(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f
 
 enum class TextWrap { INLINE, SQUARE, TIGHT, TOP_AND_BOTTOM, BEHIND, IN_FRONT }
 
+/** Estilo de color de una imagen, aplicado al dibujarla sin tocar sus bytes. */
+enum class ImageTone { NORMAL, GRAYSCALE, SEPIA, INVERT }
+
 /**
  * Cómo se dibujó una forma: así se puede volver a dibujar con otro contorno o relleno.
  * [kind] es el nombre de la forma, [stroke] el color del contorno (ARGB), [fill] el del
@@ -51,10 +54,22 @@ data class Image(
     val align: Alignment = Alignment.START,
     /** Si la imagen es una forma dibujada por la aplicación, cómo se dibujó. */
     val shape: ShapeSpec? = null,
+    /** Brillo y contraste de -100 a 100; 0 deja la imagen como está. */
+    val brightness: Int = 0,
+    val contrast: Int = 0,
+    val tone: ImageTone = ImageTone.NORMAL,
+    /** Desplazamiento en twips de una imagen suelta (detrás o delante del texto). */
+    val offsetX: Int = 0,
+    val offsetY: Int = 0,
 ) : Block {
     init {
+        require(brightness in -MaxAdjust..MaxAdjust && contrast in -MaxAdjust..MaxAdjust) { "Brillo y contraste van de -100 a 100" }
         require(width > 0 && height > 0) { "La imagen necesita un tamaño positivo" }
         require(rotationDegrees in 0..359) { "La rotación va de 0 a 359 grados" }
+    }
+
+    companion object {
+        const val MaxAdjust = 100
     }
 }
 

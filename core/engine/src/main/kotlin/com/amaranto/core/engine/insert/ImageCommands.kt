@@ -85,6 +85,12 @@ private fun EditorState.withImage(image: Image): CommandResult {
 private fun Image.scaledToWidth(width: Int): Image =
     copy(width = width, height = maxOf(1, (height.toLong() * width / this.width).toInt()))
 
+/** Solo las imágenes detrás o delante del texto se mueven libremente. */
+private fun isFree(image: Image) = image.wrap == com.amaranto.core.model.block.TextWrap.BEHIND ||
+    image.wrap == com.amaranto.core.model.block.TextWrap.IN_FRONT
+
+private const val MaxOffset = 20000
+
 private fun imageCommand(id: String, title: String, change: (Image, CommandArgs) -> Image): Command =
     command(id, title, enabled = { it.selectedImage() != null }) { state, args ->
         state.selectedImage()?.let { image ->
@@ -137,6 +143,30 @@ internal fun imageCommands(): List<Command> = listOf(
     },
     imageCommand("image.wrap", "Ajuste de texto") { image, args ->
         image.copy(wrap = args.expect<CommandArgs.Wrapping>().wrap)
+    },
+    imageCommand("image.adjust", "Brillo y contraste") { image, args ->
+        val adjust = args.expect<CommandArgs.ImageAdjust>()
+        image.copy(
+            brightness = adjust.brightness.coerceIn(-Image.MaxAdjust, Image.MaxAdjust),
+            contrast = adjust.contrast.coerceIn(-Image.MaxAdjust, Image.MaxAdjust),
+        )
+    },
+    imageCommand("image.tone", "Estilo de color de la imagen") { image, args ->
+        image.copy(tone = args.expect<CommandArgs.ImageToneChoice>().tone)
+    },
+    command(
+        "image.move",
+        "Mover imagen",
+        enabled = { it.selectedImage()?.let(::isFree) == true },
+    ) { state, args ->
+        val image = state.selectedImage()?.takeIf(::isFree) ?: return@command null
+        val move = args.expect<CommandArgs.Nudge>()
+        val at = state.selection.start
+        val moved = image.copy(
+            offsetX = (image.offsetX + move.dx).coerceIn(-MaxOffset, MaxOffset),
+            offsetY = (image.offsetY + move.dy).coerceIn(-MaxOffset, MaxOffset),
+        )
+        CommandResult(state.copy(document = state.document.replaceInContainer(at, at.localIndex, at.localIndex + 1, listOf(moved))))
     },
     imageCommand("image.align", "Alinear imagen") { image, args ->
         image.copy(align = args.expect<CommandArgs.ImageAlign>().alignment)

@@ -301,7 +301,13 @@ class LayoutEngine(private val measurer: ParagraphMeasurer) {
         }
         val (width, height) = size
         val left = page.contentLeft + alignedOffset(image, page.contentWidth, width)
-        val rect = LayoutRect(left, page.y, left + width, page.y + height)
+        val free = image.wrap == TextWrap.BEHIND || image.wrap == TextWrap.IN_FRONT
+        // Una imagen suelta se corre lo que pidió, sin salirse de la columna ni de la hoja.
+        val dx = if (free) LayoutUnits.fromTwips(image.offsetX) else 0f
+        val dy = if (free) LayoutUnits.fromTwips(image.offsetY) else 0f
+        val shiftedLeft = (left + dx).coerceIn(0f, maxOf(0f, page.pageLeft + page.pageWidth - width))
+        val shiftedTop = maxOf(0f, page.y + dy)
+        val rect = LayoutRect(shiftedLeft, shiftedTop, shiftedLeft + width, shiftedTop + height)
         val fragment = ImageFragment(position, image, rect)
         when {
             image.wrap == TextWrap.BEHIND -> {

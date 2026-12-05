@@ -44,6 +44,13 @@ sealed interface CommandArgs {
     data class ImageShape(val width: Int, val height: Int, val crop: Crop) : CommandArgs
     data class Wrapping(val wrap: TextWrap) : CommandArgs
 
+    /** Brillo y contraste de una imagen, de -100 a 100. */
+    data class ImageAdjust(val brightness: Int, val contrast: Int) : CommandArgs
+    data class ImageToneChoice(val tone: com.amaranto.core.model.block.ImageTone) : CommandArgs
+
+    /** Cuánto mover una imagen suelta, en twips. */
+    data class Nudge(val dx: Int, val dy: Int) : CommandArgs
+
     /** Una forma ya redibujada: la imagen nueva y cómo se dibujó. */
     data class ShapeChange(val mediaId: String, val spec: com.amaranto.core.model.block.ShapeSpec) : CommandArgs
     data class Borders(val borders: CellBorders) : CommandArgs

@@ -7,6 +7,7 @@ import com.amaranto.core.model.block.CellBorders
 import com.amaranto.core.model.block.Crop
 import com.amaranto.core.model.block.FieldType
 import com.amaranto.core.model.block.Image
+import com.amaranto.core.model.block.ImageTone
 import com.amaranto.core.model.style.Alignment
 import com.amaranto.core.model.block.PageBreak
 import com.amaranto.core.model.block.Paragraph
@@ -370,12 +371,17 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
                     rotationDegrees = ((degrees % 360) + 360) % 360,
                     crop = crop(frame.find("a:srcRect")),
                     wrap = wrap(frame),
+                    offsetX = if (wrap(frame).isFree()) offset(frame.child("wp:positionH")) else 0,
+                    offsetY = if (wrap(frame).isFree()) offset(frame.child("wp:positionV")) else 0,
                     align = when (pieces.properties.alignment) {
                         Alignment.CENTER -> Alignment.CENTER
                         Alignment.END -> Alignment.END
                         else -> Alignment.START
                     },
                     altText = frame.child("wp:docPr")?.get("descr").orEmpty(),
+                    brightness = percent(blip.child("a:lum")?.get("bright")),
+                    contrast = percent(blip.child("a:lum")?.get("contrast")),
+                    tone = if (blip.child("a:grayscl") != null) ImageTone.GRAYSCALE else ImageTone.NORMAL,
                 ),
             )
         }
@@ -426,6 +432,17 @@ internal class BodyReader(private val context: ReadContext, relationships: List<
 
     private fun emu(word: String?): Int? = word?.toLongOrNull()
         ?.let { ((it + Ooxml.EmuPerTwip / 2) / Ooxml.EmuPerTwip).coerceIn(1L, MaxImageTwips.toLong()).toInt() }
+
+    private fun TextWrap.isFree() = this == TextWrap.BEHIND || this == TextWrap.IN_FRONT
+
+    /** Desplazamiento (`wp:posOffset`, en EMU) de una posición, en twips; 0 si no hay. */
+    private fun offset(position: XmlNode?): Int {
+        val emus = position?.child("wp:posOffset")?.text?.trim()?.toLongOrNull() ?: return 0
+        return (emus / Ooxml.EmuPerTwip).coerceIn(-20000L, 20000L).toInt()
+    }
+
+    /** Porcentaje de DrawingML (milésimas de por ciento) a -100..100. */
+    private fun percent(value: String?): Int = ((value?.toLongOrNull() ?: 0L) / 1000).toInt().coerceIn(-100, 100)
 
     private fun crop(node: XmlNode?): Crop {
         if (node == null) return Crop()
